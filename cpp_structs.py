@@ -13,26 +13,8 @@ class UIHeader(cstruct.MemCStruct):
 
 # Enum replacement: UI_MSG_TYPE
 UI_MSG_TYPE_BASE_PRICE_UPDATE = 1
-UI_MSG_TYPE_INSTRUMENT_PARAMS_UPDATE = 2
-UI_MSG_TYPE_INSTRUMENT_GREEKS_UPDATE = 3
-UI_MSG_TYPE_START_UI_INFO = 4
-
-class UnderlyingInfo(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            char mUnderlying[16];
-            uint32_t mUnderlyingIndex;
-        }
-    """
-
-class UnderlyingMappingUI(cstruct.MemCStruct):
-    __def__ = """
-        typedef struct UnderlyingInfo UnderlyingInfo;
-        struct {
-            uint32_t mCount;
-            UnderlyingInfo mUnderlyingInfo[10];
-        }
-    """
+UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE = 2
+UI_MSG_TYPE_METADATA_UPDATE = 3
 
 class BasePriceUI(cstruct.MemCStruct):
     __def__ = """
@@ -46,22 +28,17 @@ class BasePriceUI(cstruct.MemCStruct):
         }
     """
 
-class InstrumentParamsUI(cstruct.MemCStruct):
+class InstrumentInfoUI(cstruct.MemCStruct):
     __def__ = """
         struct {
             char mSymbol[24];
             uint32_t mInstrumentIndex;
             uint32_t mExpiryDate;
+            uint32_t mSpotPrice;
             double mBidPrice;
             double mAskPrice;
+            double mFairPrice;
             double mPositionSize;
-        }
-    """
-
-class InstrumentGreeksUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mExpiryDate;
             double mStrikePrice;
             uint8_t mIsOption;
             uint8_t mIsCall;
@@ -70,14 +47,16 @@ class InstrumentGreeksUI(cstruct.MemCStruct):
             double mTheta;
             double mVega;
             double mIV;
+            double mFairIV;
         }
     """
 
-class StartUIInfo(cstruct.MemCStruct):
+class MetadataUI(cstruct.MemCStruct):
     __def__ = """
         struct {
             char mUnderlying[16];
             uint32_t mNumExpiries;
             uint32_t mExpiries[30];
+            uint32_t mNumInstruments[30];
         }
     """

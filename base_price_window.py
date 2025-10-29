@@ -1,4 +1,5 @@
-from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem
+from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem, QLabel
+from PyQt6.QtCore import QDateTime
 
 
 class BasePriceWindow(QWidget):
@@ -23,13 +24,16 @@ class BasePriceWindow(QWidget):
             ]
         )
         self.base_price_layout = QVBoxLayout(self)
+        self.time_label = QLabel("Time: 00:00:00")
+        self.base_price_layout.addWidget(self.time_label)
         self.base_price_layout.addWidget(self.base_price_table_widget)
 
         self.base_price_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
 
 
-    def update_base_price(self, base_price):
+    def update_base_price(self, timestamp, base_price):
+        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp).toString("HH:mm:ss"))
         self.data[base_price.mExpiryDate] = base_price
         if self.base_price_table_widget.rowCount() < len(self.data):
             self.base_price_table_widget.setRowCount(len(self.data))
@@ -45,4 +49,4 @@ class BasePriceWindow(QWidget):
             self.base_price_table_widget.setItem(index, 5, QTableWidgetItem(f"{self.data[expiry_date].mInterestRate:.4f}"))
             self.base_price_table_widget.setItem(index, 6, QTableWidgetItem(f"{self.data[expiry_date].mTimeToExpiry:.4f}"))
             index += 1
-        self.base_price_table_widget.repaint()
+        self.base_price_table_widget.update()

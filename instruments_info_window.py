@@ -1,7 +1,11 @@
 from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem
-from PyQt6.QtWidgets import QHBoxLayout, QRadioButton, QLabel, QButtonGroup
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QHBoxLayout, QRadioButton, QLabel, QButtonGroup, QPushButton
+from PyQt6.QtCore import pyqtSignal, QDateTime
 import time
+
+from PyQt6.QtGui import QKeySequence, QShortcut
+
+
 
 
 class InstrumentsInfoWindow(QWidget):
@@ -10,6 +14,32 @@ class InstrumentsInfoWindow(QWidget):
     last_updated = 0
     REFRESH_INTERVAL = 1.0 # seconds
     tab_change_signal = pyqtSignal(str)
+    HEADER_LIST = [
+        "C_Delta",
+        "C_Gamma",
+        "C_Theta",
+        "C_Vega",
+        "C_IV",
+        "C_FairIV",
+        "C_Bid",
+        "C_FairPrice",
+        "C_Ask",
+        "C_Position",
+        "Strike",
+        "P_Position",
+        "P_Bid",
+        "P_FairPrice",
+        "P_Ask",
+        "P_Delta",
+        "P_Gamma",
+        "P_Theta",
+        "P_Vega",
+        "P_IV",
+        "P_FairIV"
+    ]
+    HEADER_LIST_ENUM_MAP = {name : i for i, name in enumerate(HEADER_LIST)}
+    spot_price = 0
+    multiplier = True
 
     def __init__(self):
         super().__init__()
@@ -21,33 +51,45 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_radio_layout = QHBoxLayout()
         self.expiry_radio_group = QButtonGroup(self)
         self.expiry_radio_buttons = []
-
+        self.time_label = QLabel("Time: 00:00:00")
+        self.expiry_radio_layout.addWidget(self.time_label)
+        self.multiplier_button = QPushButton("USD" if self.multiplier else "BTC")
+        self.multiplier_button.clicked.connect(self.on_multiplier_changed)
+        self.expiry_radio_layout.addWidget(self.multiplier_button)
         self.expiry_label = QLabel("Expiry Date:")
         self.expiry_radio_layout.addWidget(self.expiry_label)
 
 
         self.instrument_info_table_widget = QTableWidget()
-        self.instrument_info_table_widget.setColumnCount(4)
-        self.instrument_info_table_widget.setHorizontalHeaderLabels(
-            [
-                "Instrument",
-                "Bid",
-                "Ask",
-                "Position"
-            ]
-        )
+        self.instrument_info_table_widget.setColumnCount(len(self.HEADER_LIST))
+        self.instrument_info_table_widget.setHorizontalHeaderLabels(self.HEADER_LIST)
+        self.instrument_info_table_widget.verticalHeader().setVisible(False)
         self.instrument_info_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
         self.instrument_info_layout.addLayout(self.expiry_radio_layout)
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
 
-    def update_instruments_params(self, instruments_params):
-        self.data[instruments_params.mInstrumentIndex] = instruments_params
+    def update_instruments_info(self, timestamp, instruments_info):
+        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp).toString("HH:mm:ss"))
+        if instruments_info.mIsOption == 1:
+            expiry = instruments_info.mExpiryDate
+            strike = int(100 * instruments_info.mStrikePrice)
+            is_call = int(instruments_info.mIsCall)
+
+            if expiry not in self.data:
+                self.data[expiry] = {}
+            if strike not in self.data[expiry]:
+                self.data[expiry][strike] = {0: None, 1: None}
+            self.data[expiry][strike][1-is_call] = instruments_info
+            self.repaint()
+
+
+    def on_multiplier_changed(self):
+        self.multiplier = not self.multiplier
+        self.multiplier_button.setText("USD" if self.multiplier else "BTC")
         self.repaint()
-        pass
-
-
+        
     def add_expiry_radio_button(self, expiry_date):
         """
         Adds a radio button for the given expiry date if it doesn't already exist.
@@ -65,7 +107,7 @@ class InstrumentsInfoWindow(QWidget):
         if len(self.expiry_radio_buttons) == 1:
             radio_btn.setChecked(True)
             self.selected_expiry_date = radio_btn.text()
-            self.repaint()
+            # self.instrument_info_layout.repaint()
 
     def on_expiry_radio_changed(self):
         """
@@ -76,23 +118,54 @@ class InstrumentsInfoWindow(QWidget):
         if checked_btn:
             selected_expiry = checked_btn.text()
             self.selected_expiry_date = selected_expiry
-            self.repaint()
+            self.repaint(True)
         self.tab_change_signal.emit(f"ui-tab-instrument_info-{self.selected_expiry_date}")
 
-    def repaint(self):
-        if time.time() - self.last_updated < self.REFRESH_INTERVAL:
+    def repaint(self, force=False):
+        if time.time() - self.last_updated < self.REFRESH_INTERVAL and not force:
             return
         self.last_updated = time.time()
-        sorted_data = list(filter(lambda x: int(self.data[x].mExpiryDate) == int(self.selected_expiry_date), sorted(self.data.keys())))
+        if int(self.selected_expiry_date) not in self.data:
+            print(f"No data for expiry date: {self.selected_expiry_date} {sorted(self.data.keys())}")
+            self.instrument_info_table_widget.setRowCount(0)
+            self.instrument_info_table_widget.update()
+            return
+        data = self.data[int(self.selected_expiry_date)]
         index = 0
         # print(f"Repainting instruments info table with {sorted_data} {self.selected_expiry_date}")
 
-        if self.instrument_info_table_widget.rowCount() < len(sorted_data):
-            self.instrument_info_table_widget.setRowCount(len(sorted_data))
-        for instrument_index in sorted_data:
-            self.instrument_info_table_widget.setItem(index, 0, QTableWidgetItem(f"{str(self.data[instrument_index].mSymbol.decode('utf-8'))}"))
-            self.instrument_info_table_widget.setItem(index, 1, QTableWidgetItem(f"{self.data[instrument_index].mBidPrice:.4f}"))
-            self.instrument_info_table_widget.setItem(index, 2, QTableWidgetItem(f"{self.data[instrument_index].mAskPrice:.4f}"))
-            self.instrument_info_table_widget.setItem(index, 3, QTableWidgetItem(f"{self.data[instrument_index].mPositionSize:.4f}"))
+        if self.instrument_info_table_widget.rowCount() != len(data):
+            self.instrument_info_table_widget.setRowCount(len(data))
+        for strike_price in sorted(data.keys()):
+            call_info = data[strike_price][1]
+            put_info = data[strike_price][0]
+            if call_info is None:
+                print(f"No call info for strike price: {strike_price}")
+                continue
+            if put_info is None:
+                print(f"No put info for strike price: {strike_price}")
+                continue
+            multiplier = 1 if self.multiplier else call_info.mSpotPrice
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Delta"], QTableWidgetItem(f"{call_info.mDelta:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Gamma"], QTableWidgetItem(f"{call_info.mGamma:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Theta"], QTableWidgetItem(f"{call_info.mTheta:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Vega"], QTableWidgetItem(f"{call_info.mVega:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_IV"], QTableWidgetItem(f"{call_info.mIV:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairIV"], QTableWidgetItem(f"{call_info.mFairIV:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Bid"], QTableWidgetItem(f"{call_info.mBidPrice*multiplier:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairPrice"], QTableWidgetItem(f"{call_info.mFairPrice*multiplier:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Ask"], QTableWidgetItem(f"{call_info.mAskPrice*multiplier:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Position"], QTableWidgetItem(f"{call_info.mPositionSize:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["Strike"], QTableWidgetItem(f"{strike_price/100}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Position"], QTableWidgetItem(f"{put_info.mPositionSize:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Bid"], QTableWidgetItem(f"{put_info.mBidPrice*multiplier:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairPrice"], QTableWidgetItem(f"{put_info.mFairPrice*multiplier:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Ask"], QTableWidgetItem(f"{put_info.mAskPrice*multiplier:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Delta"], QTableWidgetItem(f"{put_info.mDelta:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Gamma"], QTableWidgetItem(f"{put_info.mGamma:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Theta"], QTableWidgetItem(f"{put_info.mTheta:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Vega"], QTableWidgetItem(f"{put_info.mVega:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_IV"], QTableWidgetItem(f"{put_info.mIV:.4f}"))
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairIV"], QTableWidgetItem(f"{put_info.mFairIV:.4f}"))
             index += 1
-        self.instrument_info_table_widget.repaint()
+        self.instrument_info_table_widget.update()
