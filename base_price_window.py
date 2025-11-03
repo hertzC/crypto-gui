@@ -1,5 +1,5 @@
 from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem, QLabel
-from PyQt6.QtCore import QDateTime
+from PyQt6.QtCore import QDateTime, Qt
 
 
 class BasePriceWindow(QWidget):
@@ -33,7 +33,7 @@ class BasePriceWindow(QWidget):
 
 
     def update_base_price(self, timestamp, base_price):
-        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp).toString("HH:mm:ss"))
+        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
         self.data[base_price.mExpiryDate] = base_price
         if self.base_price_table_widget.rowCount() < len(self.data):
             self.base_price_table_widget.setRowCount(len(self.data))

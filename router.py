@@ -19,7 +19,7 @@ from parser import Parser
 from cpp_structs import BasePriceUI
 from base_price_window import BasePriceWindow
 from instruments_info_window import InstrumentsInfoWindow
-
+from vol_fitting_window import VolFittingWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
 UDP_PORT = 25005      # Port to listen on
@@ -53,19 +53,22 @@ class MainWindow(QMainWindow):
 
         self.tabs = QTabWidget()
         self.base_price_window = BasePriceWindow()
-        self.tab_instrument_info = InstrumentsInfoWindow()
+        self.tab_instrument_info = InstrumentsInfoWindow(self.geometry())
 
         self.tabs.addTab(self.base_price_window, "Base Price")
         self.tabs.addTab(self.tab_instrument_info, "Instrument Info")
 
         self.tabs.currentChanged.connect(self.handle_tab_switched)
         self.tab_instrument_info.tab_change_signal.connect(self.handle_expiry_radio_changed)
-        
+
+
+        self.vol_fitting_window = VolFittingWindow()
+        self.tabs.addTab(self.vol_fitting_window, "Vol Fitting")
 
         self.parser.base_price_signal.connect(self.update_base_price)
         self.parser.instruments_info_signal.connect(self.update_instruments_info)
         self.parser.metadata_signal.connect(self.update_metadata)
-
+        self.parser.vol_fitting_signal.connect(self.update_vol_fitting)
         self.layout.addWidget(self.tabs)
 
         control_layout.addWidget(self.status_label)
@@ -102,6 +105,9 @@ class MainWindow(QMainWindow):
     def update_instruments_info(self, timestamp, instruments_info):
         self.tab_instrument_info.update_instruments_info(timestamp, instruments_info)
 
+    def update_vol_fitting(self, timestamp, vol_fitting):
+        self.vol_fitting_window.update_vol_fitting(timestamp, vol_fitting)
+
     def handle_expiry_radio_changed(self, tab_code):
         self.udp_sender.send(tab_code)
 
@@ -118,6 +124,10 @@ class MainWindow(QMainWindow):
             tab_code = f"{tab_code}-{expiryDate}"
         elif tab_text == "Base Price":
             tab_code = "ui-tab-base_price"
+        elif tab_text == "Vol Fitting":
+            tab_code = "ui-tab-vol_fitting"
+            expiryDate = self.vol_fitting_window.selected_expiry_date
+            tab_code = f"{tab_code}-{expiryDate}"
         self.udp_sender.send(tab_code)
 
     def update_metadata(self, metadata):
@@ -126,6 +136,8 @@ class MainWindow(QMainWindow):
         for expiry in range(metadata.mNumExpiries):
             self.tab_instrument_info.add_expiry_radio_button(metadata.mExpiries[expiry])
             self.tab_instrument_info.update()
+            self.vol_fitting_window.add_expiry_radio_button(metadata.mExpiries[expiry])
+            self.vol_fitting_window.update()
 
     @pyqtSlot(str)
     def update_status(self, message):

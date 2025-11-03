@@ -15,6 +15,7 @@ class UIHeader(cstruct.MemCStruct):
 UI_MSG_TYPE_BASE_PRICE_UPDATE = 1
 UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE = 2
 UI_MSG_TYPE_METADATA_UPDATE = 3
+UI_MSG_TYPE_VOL_FITTING_UPDATE = 4
 
 class BasePriceUI(cstruct.MemCStruct):
     __def__ = """
@@ -58,5 +59,16 @@ class MetadataUI(cstruct.MemCStruct):
             uint32_t mNumExpiries;
             uint32_t mExpiries[30];
             uint32_t mNumInstruments[30];
+        }
+    """
+
+class VolFittingUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            uint32_t mCount;
+            uint32_t mExpiryDate;
+            double mStrikes[50];
+            double mIv[50];
+            double mFairIv[50];
         }
     """

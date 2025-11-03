@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem
 from PyQt6.QtWidgets import QHBoxLayout, QRadioButton, QLabel, QButtonGroup, QPushButton
-from PyQt6.QtCore import pyqtSignal, QDateTime
+from PyQt6.QtCore import pyqtSignal, QDateTime, Qt
 import time
 
 from PyQt6.QtGui import QKeySequence, QShortcut
@@ -41,10 +41,10 @@ class InstrumentsInfoWindow(QWidget):
     spot_price = 0
     multiplier = True
 
-    def __init__(self):
+    def __init__(self, geometry):
         super().__init__()
         self.setWindowTitle("Instrument Info")
-        self.setGeometry(100, 100, 900, 600)
+        self.setGeometry(geometry)
 
         self.instrument_info_layout = QVBoxLayout(self)
 
@@ -64,14 +64,16 @@ class InstrumentsInfoWindow(QWidget):
         self.instrument_info_table_widget.setColumnCount(len(self.HEADER_LIST))
         self.instrument_info_table_widget.setHorizontalHeaderLabels(self.HEADER_LIST)
         self.instrument_info_table_widget.verticalHeader().setVisible(False)
-        self.instrument_info_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-
+        self.instrument_info_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        # Set initial column widths so the table is contained in the window (900px assumed width minus scroll etc)
+        for i in range(len(self.HEADER_LIST)):
+            self.instrument_info_table_widget.setColumnWidth(i, int(self.geometry().width() / len(self.HEADER_LIST)))
         self.instrument_info_layout.addLayout(self.expiry_radio_layout)
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
 
     def update_instruments_info(self, timestamp, instruments_info):
-        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp).toString("HH:mm:ss"))
+        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
         if instruments_info.mIsOption == 1:
             expiry = instruments_info.mExpiryDate
             strike = int(100 * instruments_info.mStrikePrice)
@@ -156,7 +158,9 @@ class InstrumentsInfoWindow(QWidget):
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairPrice"], QTableWidgetItem(f"{call_info.mFairPrice*multiplier:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Ask"], QTableWidgetItem(f"{call_info.mAskPrice*multiplier:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Position"], QTableWidgetItem(f"{call_info.mPositionSize:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["Strike"], QTableWidgetItem(f"{strike_price/100}"))
+            strike_item = QTableWidgetItem(f"{strike_price/100}")
+            strike_item.setBackground(Qt.GlobalColor.yellow)
+            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["Strike"], strike_item)
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Position"], QTableWidgetItem(f"{put_info.mPositionSize:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Bid"], QTableWidgetItem(f"{put_info.mBidPrice*multiplier:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairPrice"], QTableWidgetItem(f"{put_info.mFairPrice*multiplier:.4f}"))
