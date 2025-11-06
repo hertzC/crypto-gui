@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
 
 
         self.vol_fitting_window = VolFittingWindow()
+        self.vol_fitting_window.tab_change_signal.connect(self.handle_expiry_radio_changed)
         self.tabs.addTab(self.vol_fitting_window, "Vol Fitting")
 
         self.parser.base_price_signal.connect(self.update_base_price)

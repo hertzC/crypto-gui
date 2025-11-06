@@ -1,8 +1,9 @@
 import pyqtgraph as pg
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QButtonGroup, QRadioButton
-
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QButtonGroup, QRadioButton, QPushButton
+from PyQt6.QtCore import pyqtSignal
 class VolFittingWindow(QWidget):
     selected_expiry_date = 0
+    tab_change_signal = pyqtSignal(str)
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Vol Fitting")
@@ -16,12 +17,32 @@ class VolFittingWindow(QWidget):
         self.vol_fitting_layout.addLayout(self.expiry_radio_layout)
         self.vol_fitting_layout.addWidget(self.vol_fitting_plot)
 
+        # Add zoom in, zoom out, and autoscale buttons
+        zoom_layout = QHBoxLayout()
+        self.zoom_in_btn = QPushButton("Zoom In")
+        self.zoom_out_btn = QPushButton("Zoom Out")
+        self.autoscale_btn = QPushButton("Autoscale")
+        zoom_layout.addWidget(self.zoom_in_btn)
+        zoom_layout.addWidget(self.zoom_out_btn)
+        zoom_layout.addWidget(self.autoscale_btn)
+        self.vol_fitting_layout.addLayout(zoom_layout)
+
+        # Connect buttons to actions
+
+        self.zoom_in_btn.clicked.connect(lambda: self.vol_fitting_plot.getViewBox().scaleBy((0.8, 0.8)))
+        self.zoom_out_btn.clicked.connect(lambda: self.vol_fitting_plot.getViewBox().scaleBy((1.25, 1.25)))
+        self.autoscale_btn.clicked.connect(lambda: self.vol_fitting_plot.enableAutoRange())
+
     def update_vol_fitting(self, timestamp, vol_fitting):
-        print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
+        # print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
+        if vol_fitting.mCount > 59:
+            print(f"Vol fitting count is too high: {vol_fitting.mCount}")
+            return
         self.selected_expiry_date = vol_fitting.mExpiryDate
-        self.vol_fitting_plot.plot(vol_fitting.mStrikes, vol_fitting.mIv, color='r')
-        self.vol_fitting_plot.plot(vol_fitting.mStrikes, vol_fitting.mFairIv, color='b')
-        self.vol_fitting_plot.update()
+        self.vol_fitting_plot.clear()  # Clear the existing plot
+        # print(f"Plotting vol fitting for expiry date: {vol_fitting.mExpiryDate} {vol_fitting.mCount} {vol_fitting.mStrikes[:vol_fitting.mCount]} {vol_fitting.mIv[:vol_fitting.mCount]} {vol_fitting.mFairIv[:vol_fitting.mCount]}")
+        self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mIv[:vol_fitting.mCount], pen='r')
+        self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFairIv[:vol_fitting.mCount], pen='b')
 
     def add_expiry_radio_button(self, expiry_date):
         for btn in self.expiry_radio_buttons:
@@ -41,5 +62,5 @@ class VolFittingWindow(QWidget):
         if checked_btn:
             selected_expiry = checked_btn.text()
             self.selected_expiry_date = selected_expiry
-            self.update_vol_fitting()
+            # self.update_vol_fitting()
         self.tab_change_signal.emit(f"ui-tab-vol_fitting-{self.selected_expiry_date}")

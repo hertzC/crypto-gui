@@ -67,8 +67,8 @@ class VolFittingUI(cstruct.MemCStruct):
         struct {
             uint32_t mCount;
             uint32_t mExpiryDate;
-            double mStrikes[50];
-            double mIv[50];
-            double mFairIv[50];
+            double mStrikes[60];
+            double mIv[60];
+            double mFairIv[60];
         }
     """
