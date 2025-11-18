@@ -22,9 +22,9 @@ from instruments_info_window import InstrumentsInfoWindow
 from vol_fitting_window import VolFittingWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
-UDP_PORT = 25005      # Port to listen on
+UDP_PORT = 25006      # Port to listen on
 UDP_SEND_IP = "127.0.0.1"
-UDP_SEND_PORT = 35005
+UDP_SEND_PORT = 35006
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -97,7 +97,7 @@ class MainWindow(QMainWindow):
         """
         Creates and starts the UDP worker thread.
         """
-        self.udp_sender.send("ui-start")
+        self.udp_sender.send("ui$start")
         self.update_status("Requesting metadata...")
 
     def update_base_price(self, timestamp, base_price):
@@ -116,19 +116,19 @@ class MainWindow(QMainWindow):
         tab_text = self.tabs.tabText(index)
         tab_code = ""
         if tab_text == "Instrument Info":
-            tab_code = "ui-tab-instrument_info"
+            tab_code = "ui$tab$instrument_info"
             expiryDate = self.tab_instrument_info.selected_expiry_date
-            tab_code = f"{tab_code}-{expiryDate}"
+            tab_code = f"{tab_code}${expiryDate}"
         elif tab_text == "Instruments Greek":
-            tab_code = "ui-tab-instruments_greek"
+            tab_code = "ui$tab$instruments_greek"
             expiryDate = self.tab_instruments_greek.selected_expiry_date
-            tab_code = f"{tab_code}-{expiryDate}"
+            tab_code = f"{tab_code}${expiryDate}"
         elif tab_text == "Base Price":
-            tab_code = "ui-tab-base_price"
+            tab_code = "ui$tab$base_price"
         elif tab_text == "Vol Fitting":
-            tab_code = "ui-tab-vol_fitting"
+            tab_code = "ui$tab$vol_fitting"
             expiryDate = self.vol_fitting_window.selected_expiry_date
-            tab_code = f"{tab_code}-{expiryDate}"
+            tab_code = f"{tab_code}${expiryDate}"
         self.udp_sender.send(tab_code)
 
     def update_metadata(self, metadata):
@@ -136,6 +136,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"Deribit Options Chain - {str(metadata.mUnderlying.decode('utf-8'))}")
         for expiry in range(metadata.mNumExpiries):
             self.tab_instrument_info.add_expiry_radio_button(metadata.mExpiries[expiry])
+            if metadata.mIsSimulation == 1:
+                self.tab_instrument_info.set_simulation()
             self.tab_instrument_info.update()
             self.vol_fitting_window.add_expiry_radio_button(metadata.mExpiries[expiry])
             self.vol_fitting_window.update()

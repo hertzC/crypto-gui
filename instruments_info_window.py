@@ -14,6 +14,7 @@ class InstrumentsInfoWindow(QWidget):
     last_updated = 0
     REFRESH_INTERVAL = 1.0 # seconds
     tab_change_signal = pyqtSignal(str)
+    is_simulation = False
     HEADER_LIST = [
         "C_Delta",
         "C_Gamma",
@@ -35,11 +36,22 @@ class InstrumentsInfoWindow(QWidget):
         "P_Theta",
         "P_Vega",
         "P_IV",
-        "P_FairIV"
+        "P_FairIV",
+        "Buy Call",
+        "Sell Call",
+        "Buy Put",
+        "Sell Put",
     ]
     HEADER_LIST_ENUM_MAP = {name : i for i, name in enumerate(HEADER_LIST)}
     spot_price = 0
     multiplier = True
+
+    def handle_trade_button_clicked(self, row, token, buy):
+        # This is the method triggered by the Trade Put button
+        print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
+        # Insert any logic you'd like to execute here
+        self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
+
 
     def __init__(self, geometry):
         super().__init__()
@@ -61,6 +73,7 @@ class InstrumentsInfoWindow(QWidget):
 
 
         self.instrument_info_table_widget = QTableWidget()
+
         self.instrument_info_table_widget.setColumnCount(len(self.HEADER_LIST))
         self.instrument_info_table_widget.setHorizontalHeaderLabels(self.HEADER_LIST)
         self.instrument_info_table_widget.verticalHeader().setVisible(False)
@@ -91,6 +104,9 @@ class InstrumentsInfoWindow(QWidget):
         self.multiplier = not self.multiplier
         self.multiplier_button.setText("USD" if self.multiplier else "BTC")
         self.repaint()
+    
+    def set_simulation(self):
+        self.is_simulation = True
         
     def add_expiry_radio_button(self, expiry_date):
         """
@@ -121,7 +137,7 @@ class InstrumentsInfoWindow(QWidget):
             selected_expiry = checked_btn.text()
             self.selected_expiry_date = selected_expiry
             self.repaint(True)
-        self.tab_change_signal.emit(f"ui-tab-instrument_info-{self.selected_expiry_date}")
+        self.tab_change_signal.emit(f"ui$tab$instrument_info${self.selected_expiry_date}")
 
     def repaint(self, force=False):
         if time.time() - self.last_updated < self.REFRESH_INTERVAL and not force:
@@ -138,15 +154,18 @@ class InstrumentsInfoWindow(QWidget):
 
         if self.instrument_info_table_widget.rowCount() != len(data):
             self.instrument_info_table_widget.setRowCount(len(data))
+        
         for strike_price in sorted(data.keys()):
-            call_info = data[strike_price][1]
-            put_info = data[strike_price][0]
+            call_info = data[strike_price][0]
+            put_info = data[strike_price][1]
             if call_info is None:
                 print(f"No call info for strike price: {strike_price}")
                 continue
             if put_info is None:
                 print(f"No put info for strike price: {strike_price}")
                 continue
+            print(f"call_info.mToken: {call_info.mToken}")
+            print(f"put_info.mToken: {put_info.mToken}")
             multiplier = 1 if self.multiplier else call_info.mSpotPrice
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Delta"], QTableWidgetItem(f"{call_info.mDelta:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Gamma"], QTableWidgetItem(f"{call_info.mGamma:.4f}"))
@@ -171,5 +190,29 @@ class InstrumentsInfoWindow(QWidget):
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Vega"], QTableWidgetItem(f"{put_info.mVega:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_IV"], QTableWidgetItem(f"{put_info.mIV:.4f}"))
             self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairIV"], QTableWidgetItem(f"{put_info.mFairIV:.4f}"))
+            
+
+            if not self.is_simulation:
+                continue
+            trade_put_btn = QPushButton("Buy Put")
+            trade_put_btn.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, True))
+            trade_put_col = self.HEADER_LIST_ENUM_MAP["Buy Put"]
+            self.instrument_info_table_widget.setCellWidget(index, trade_put_col, trade_put_btn)
+
+            trade_call_btn = QPushButton("Buy Call")
+            trade_call_btn.clicked.connect(lambda _checked=False, row=index, token=call_info.mToken: self.handle_trade_button_clicked(row, token, True))
+            trade_call_col = self.HEADER_LIST_ENUM_MAP["Buy Call"]
+            self.instrument_info_table_widget.setCellWidget(index, trade_call_col, trade_call_btn)
+
+            sell_put_btn = QPushButton("Sell Put")
+            sell_put_btn.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, False))
+            sell_put_col = self.HEADER_LIST_ENUM_MAP["Sell Put"]
+            self.instrument_info_table_widget.setCellWidget(index, sell_put_col, sell_put_btn)
+
+            sell_call_btn = QPushButton("Sell Call")
+            sell_call_btn.clicked.connect(lambda _checked=False, row=index, token=call_info.mToken: self.handle_trade_button_clicked(row, token, False))
+            sell_call_col = self.HEADER_LIST_ENUM_MAP["Sell Call"]
+            self.instrument_info_table_widget.setCellWidget(index, sell_call_col, sell_call_btn)
+
             index += 1
         self.instrument_info_table_widget.update()
