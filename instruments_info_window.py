@@ -1,6 +1,7 @@
 from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem
 from PyQt6.QtWidgets import QHBoxLayout, QRadioButton, QLabel, QButtonGroup, QPushButton
 from PyQt6.QtCore import pyqtSignal, QDateTime, Qt
+from PyQt6.QtGui import QFont
 import time
 
 from PyQt6.QtGui import QKeySequence, QShortcut
@@ -14,30 +15,33 @@ class InstrumentsInfoWindow(QWidget):
     last_updated = 0
     REFRESH_INTERVAL = 1.0 # seconds
     tab_change_signal = pyqtSignal(str)
-    HEADER_LIST = [
-        "C_Delta",
-        "C_Gamma",
-        "C_Theta",
-        "C_Vega",
-        "C_IV",
-        "C_FairIV",
-        "C_Bid",
-        "C_FairPrice",
-        "C_Ask",
-        "C_Position",
-        "Strike",
-        "P_Position",
-        "P_Bid",
-        "P_FairPrice",
-        "P_Ask",
-        "P_Delta",
-        "P_Gamma",
-        "P_Theta",
-        "P_Vega",
-        "P_IV",
-        "P_FairIV"
+    
+    # Column configuration: (name, width, decimal_places, source, field_name, apply_multiplier)
+    # source: 'call', 'put', or 'strike'
+    # field_name: attribute name from InstrumentInfoUI struct
+    # apply_multiplier: whether to apply USD/BTC multiplier
+    COLUMN_CONFIG = [
+        ("Gamma",       45, 5, "call",      "mGamma",           False),
+        ("Theta",       45, 1, "call",      "mTheta",           False),
+        ("C_Fitted_IV", 45, 4, "call",      "mIV",              False),
+        ("C_FairIV",    45, 4, "call",      "mFairIV",          False),
+        ("C_Bid",       50, 4, "call",      "mBidPrice",        True),
+        ("C_TV",        50, 4, "call",      "mFairPrice",       True),
+        ("C_Ask",       50, 4, "call",      "mAskPrice",        True),
+        ("Vega",        45, 1, "call",      "mVega",            False),
+        ("C_Delta",     45, 3, "call",      "mDelta",           False),
+        ("C_Pos",       45, 2, "call",      "mPositionSize",    False),
+        ("Strike",      60, 0, "strike",    None,               False),  # Special formatting (divide by 100)
+        ("P_Pos",       45, 2, "put",       "mPositionSize",    False),
+        ("P_Delta",     45, 3, "put",       "mDelta",           False),
+        ("P_Bid",       50, 4, "put",       "mBidPrice",        True),
+        ("P_TV",        50, 4, "put",       "mFairPrice",       True),
+        ("P_Ask",       50, 4, "put",       "mAskPrice",        True),
+        ("P_Fitted_IV", 45, 4, "put",       "mIV",              False),
+        # Gamma, Theta, Vega are same for European options
+        ("P_FairIV",    45, 4, "put",       "mFairIV",          False)
     ]
-    HEADER_LIST_ENUM_MAP = {name : i for i, name in enumerate(HEADER_LIST)}
+    
     spot_price = 0
     multiplier = True
 
@@ -61,16 +65,24 @@ class InstrumentsInfoWindow(QWidget):
 
 
         self.instrument_info_table_widget = QTableWidget()
-        self.instrument_info_table_widget.setColumnCount(len(self.HEADER_LIST))
-        self.instrument_info_table_widget.setHorizontalHeaderLabels(self.HEADER_LIST)
+        self.instrument_info_table_widget.setFont(QFont("Arial", 8))
+        self.instrument_info_table_widget.setColumnCount(len(self.COLUMN_CONFIG))
+        self.instrument_info_table_widget.setHorizontalHeaderLabels([col[0] for col in self.COLUMN_CONFIG])
         self.instrument_info_table_widget.verticalHeader().setVisible(False)
         self.instrument_info_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        # Set initial column widths so the table is contained in the window (900px assumed width minus scroll etc)
-        for i in range(len(self.HEADER_LIST)):
-            self.instrument_info_table_widget.setColumnWidth(i, int(self.geometry().width() / len(self.HEADER_LIST)))
+        # Set column widths from configuration
+        for i, col_config in enumerate(self.COLUMN_CONFIG):
+            self.instrument_info_table_widget.setColumnWidth(i, col_config[1])
+        self.instrument_info_table_widget.setRowHeight(0, 20)
         self.instrument_info_layout.addLayout(self.expiry_radio_layout)
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
+    def format_cell_value(self, value, decimal_places=None):
+        if decimal_places is None:
+            # Special formatting (like Strike which needs custom handling)
+            return str(value)
+        else:
+            return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
         self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
@@ -139,37 +151,39 @@ class InstrumentsInfoWindow(QWidget):
         if self.instrument_info_table_widget.rowCount() != len(data):
             self.instrument_info_table_widget.setRowCount(len(data))
         for strike_price in sorted(data.keys()):
-            call_info = data[strike_price][1]
-            put_info = data[strike_price][0]
+            call_info = data[strike_price][0]
+            put_info = data[strike_price][1]
             if call_info is None:
                 print(f"No call info for strike price: {strike_price}")
                 continue
             if put_info is None:
                 print(f"No put info for strike price: {strike_price}")
                 continue
+            
             multiplier = 1 if self.multiplier else call_info.mSpotPrice
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Delta"], QTableWidgetItem(f"{call_info.mDelta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Gamma"], QTableWidgetItem(f"{call_info.mGamma:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Theta"], QTableWidgetItem(f"{call_info.mTheta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Vega"], QTableWidgetItem(f"{call_info.mVega:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_IV"], QTableWidgetItem(f"{call_info.mIV:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairIV"], QTableWidgetItem(f"{call_info.mFairIV:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Bid"], QTableWidgetItem(f"{call_info.mBidPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairPrice"], QTableWidgetItem(f"{call_info.mFairPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Ask"], QTableWidgetItem(f"{call_info.mAskPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Position"], QTableWidgetItem(f"{call_info.mPositionSize:.4f}"))
-            strike_item = QTableWidgetItem(f"{strike_price/100}")
-            strike_item.setBackground(Qt.GlobalColor.yellow)
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["Strike"], strike_item)
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Position"], QTableWidgetItem(f"{put_info.mPositionSize:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Bid"], QTableWidgetItem(f"{put_info.mBidPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairPrice"], QTableWidgetItem(f"{put_info.mFairPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Ask"], QTableWidgetItem(f"{put_info.mAskPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Delta"], QTableWidgetItem(f"{put_info.mDelta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Gamma"], QTableWidgetItem(f"{put_info.mGamma:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Theta"], QTableWidgetItem(f"{put_info.mTheta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Vega"], QTableWidgetItem(f"{put_info.mVega:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_IV"], QTableWidgetItem(f"{put_info.mIV:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairIV"], QTableWidgetItem(f"{put_info.mFairIV:.4f}"))
+            
+            # Iterate through all columns using COLUMN_CONFIG
+            for col_idx, (col_name, width, decimal_places, source, field_name, apply_multiplier) in enumerate(self.COLUMN_CONFIG):
+                if source == "strike":
+                    # Special formatting for strike price
+                    strike_item = QTableWidgetItem(f"{strike_price/100}")
+                    strike_item.setBackground(Qt.GlobalColor.yellow)
+                    self.instrument_info_table_widget.setItem(index, col_idx, strike_item)
+                else:
+                    # Get the appropriate info object (call or put)
+                    info_obj = call_info if source == "call" else put_info
+                    
+                    # Get the field value
+                    value = getattr(info_obj, field_name)
+                    
+                    # Apply multiplier if needed
+                    if apply_multiplier:
+                        value *= multiplier
+                        if not self.multiplier:
+                            decimal_places = 1  
+                    
+                    # Format and set the item
+                    self.instrument_info_table_widget.setItem(index, col_idx, QTableWidgetItem(self.format_cell_value(value, decimal_places)))
+            
             index += 1
         self.instrument_info_table_widget.update()
