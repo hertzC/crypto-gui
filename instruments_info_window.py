@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem
 from PyQt6.QtWidgets import QHBoxLayout, QRadioButton, QLabel, QButtonGroup, QPushButton
 from PyQt6.QtCore import pyqtSignal, QDateTime, Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QColor
 import time
 
 from PyQt6.QtGui import QKeySequence, QShortcut
@@ -18,12 +18,16 @@ class InstrumentsInfoWindow(QWidget):
     tab_change_signal = pyqtSignal(str)
     
     # Field type definitions for consistent formatting
-    FIELD_TYPES = {
-        "greek":        (45, 4, 'float'),  # Greek values (Delta, Gamma, Theta, Vega)
-        "volatility":   (45, 4, 'percentage'),  # IV, Fair IV values
+    FIELD_TYPES = {  # width, decimal_places, value_type
+        "gamma":        (45, 4, 'float'),  # Gamma values
+        "delta":        (45, 2, 'float'),  # Delta values
+        "vega":         (45, 2, 'float'),  # Vega values
+        "theta":        (45, 1, 'float'),  # Theta values
+        "volatility":   (45, 1, 'percentage'),  # IV, Fair IV values
         "price":        (50, 4, 'float'),  # Bid, Ask, Fair Price
         "position":     (45, 1, 'float'),  # Position size
         "strike":       (60, 0, 'string'),  # Strike price (special formatting)
+        "button":       (50, 0, 'string'),  # Trade buttons
     }
     
     # Column configuration: (name, field_type, source, field_name, apply_multiplier)
@@ -32,33 +36,44 @@ class InstrumentsInfoWindow(QWidget):
     # field_name: attribute name from InstrumentInfoUI struct
     # apply_multiplier: whether to apply USD/BTC multiplier
     COLUMN_CONFIG = [
-        (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "greek",      "call",   "mGamma",        False, None),
-        (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "greek",      "call",   "mTheta",        False, None),
+        (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",        False, None),
+        (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",        False, None),
         (f"Fit_IV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mIV",           False, None),
         (f"FairIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mFairIV",       False, None),
         (f"BidP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mBidPrice",     True,  None),
         (f"TV{CALL_SUBSCRIPT_UNICODE}",       "price",      "call",   "mFairPrice",    True,  Qt.GlobalColor.lightGray),
         (f"AskP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mAskPrice",     True,  None),
-        (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "greek",      "call",   "mVega",         False, None),
-        (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "greek",      "call",   "mDelta",        False, None),
+        (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "vega",      "call",    "mVega",         False, QColor(173, 216, 230)),
+        (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",        False, QColor(173, 216, 230)),
         (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize", False, None),
         ("Strike",                            "strike",     "strike", None,            False, Qt.GlobalColor.yellow),  # Special formatting (divide by 100)
         (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize", False, None),
-        (f"Delta{PUT_SUBSCRIPT_UNICODE}",     "greek",      "put",    "mDelta",        False, None),
+        (f"Delta{PUT_SUBSCRIPT_UNICODE}",     "delta",      "put",    "mDelta",        False, None),
         (f"BidP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mBidPrice",     True,  None),
         (f"TV{PUT_SUBSCRIPT_UNICODE}",        "price",      "put",    "mFairPrice",    True,  Qt.GlobalColor.lightGray),
         (f"AskP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mAskPrice",     True,  None),
+        (f"Theta{PUT_SUBSCRIPT_UNICODE}",     "theta",      "put",   "mTheta",         False, None),
         (f"Fit_IV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mIV",           False, None),
-        (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIV",       False, None)
+        (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIV",       False, None),
+        (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,            None,  None),
+        (f"Sell{CALL_SUBSCRIPT_UNICODE}",     "button",     "call",   None,            None,  None),
+        (f"Buy{PUT_SUBSCRIPT_UNICODE}",       "button",     "put",    None,            None,  None),
+        (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,            None,  None),
     ]
+    
+    spot_price = 0
+    multiplier = True
     
     # Generate derived attributes with width and decimal places from field types
     @classmethod
     def _get_width_decimals_type(cls, field_type):
-        return cls.FIELD_TYPES.get(field_type, (50, 2))
-    
-    spot_price = 0
-    multiplier = True
+        return cls.FIELD_TYPES[field_type]
+
+    def handle_trade_button_clicked(self, row, token, buy):
+        # This is the method triggered by the Trade Put button
+        print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
+        # Insert any logic you'd like to execute here
+        self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
 
     def __init__(self, geometry):
         super().__init__()
@@ -122,6 +137,8 @@ class InstrumentsInfoWindow(QWidget):
         elif field_type == "volatility":
             # Display volatility as percentage
             return f"{value * 100:.{decimal_places}f}%"
+        elif field_type == "price":
+            return f"{value:.{decimal_places}f}" if self.multiplier else f"{value:.1f}"
         else:
             return f"{value:.{decimal_places}f}"
 
@@ -139,11 +156,13 @@ class InstrumentsInfoWindow(QWidget):
             self.data[expiry][strike][1-is_call] = instruments_info
             self.repaint()
 
-
     def on_multiplier_changed(self):
         self.multiplier = not self.multiplier
         self.multiplier_button.setText("USD" if self.multiplier else "BTC")
         self.repaint()
+
+    def set_simulation(self):
+        self.is_simulation = True
         
     def add_expiry_radio_button(self, expiry_date):
         """
@@ -174,7 +193,7 @@ class InstrumentsInfoWindow(QWidget):
             selected_expiry = checked_btn.text()
             self.selected_expiry_date = selected_expiry
             self.repaint(True)
-        self.tab_change_signal.emit(f"ui-tab-instrument_info-{self.selected_expiry_date}")
+        self.tab_change_signal.emit(f"ui$tab$instrument_info${self.selected_expiry_date}")
 
     def repaint(self, force=False):
         if time.time() - self.last_updated < self.REFRESH_INTERVAL and not force:
@@ -191,6 +210,7 @@ class InstrumentsInfoWindow(QWidget):
 
         if self.instrument_info_table_widget.rowCount() != len(data):
             self.instrument_info_table_widget.setRowCount(len(data))
+            
         for strike_price in sorted(data.keys()):
             call_info = data[strike_price][0]
             put_info = data[strike_price][1]
@@ -200,16 +220,10 @@ class InstrumentsInfoWindow(QWidget):
             if put_info is None:
                 print(f"No put info for strike price: {strike_price}")
                 continue
-            
+
+            print(f"call_info.mToken: {call_info.mToken}")
+            print(f"put_info.mToken: {put_info.mToken}")
             multiplier = 1 if self.multiplier else call_info.mSpotPrice
-            
-            # Get theoretical values for comparison
-            call_tv = call_info.mFairPrice * multiplier
-            call_bid = call_info.mBidPrice * multiplier
-            call_ask = call_info.mAskPrice * multiplier
-            put_tv = put_info.mFairPrice * multiplier
-            put_bid = put_info.mBidPrice * multiplier
-            put_ask = put_info.mAskPrice * multiplier
             
             # Iterate through all columns using COLUMN_CONFIG
             for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color) in enumerate(self.COLUMN_CONFIG):
@@ -219,6 +233,12 @@ class InstrumentsInfoWindow(QWidget):
                     if color is not None:
                         strike_item.setBackground(color)
                     self.instrument_info_table_widget.setItem(index, col_idx, strike_item)
+                elif field_type == "button":
+                    if not self.is_simulation:
+                        continue  # Skip buttons in non-simulation mode
+                    trade_button = QPushButton(col_name)
+                    trade_button.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, True))
+                    self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                 else:
                     # Get the appropriate info object (call or put)
                     info_obj = call_info if source == "call" else put_info
@@ -234,15 +254,15 @@ class InstrumentsInfoWindow(QWidget):
                     cell_color = color
                     if field_name == "mBidPrice":
                         # Highlight bid if TV < bid (we can sell above fair value)
-                        if source == "call" and call_tv < call_bid:
+                        if source == "call" and call_info.mFairPrice < call_info.mBidPrice:
                             cell_color = Qt.GlobalColor.green
-                        elif source == "put" and put_tv < put_bid:
+                        elif source == "put" and put_info.mFairPrice < put_info.mBidPrice:
                             cell_color = Qt.GlobalColor.green
                     elif field_name == "mAskPrice":
                         # Highlight ask if TV > ask (we can buy below fair value)
-                        if source == "call" and call_tv > call_ask:
+                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice:
                             cell_color = Qt.GlobalColor.red
-                        elif source == "put" and put_tv > put_ask:
+                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice:
                             cell_color = Qt.GlobalColor.red
                     
                     if cell_color is not None:
