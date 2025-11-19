@@ -1,11 +1,13 @@
 from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem
 from PyQt6.QtWidgets import QHBoxLayout, QRadioButton, QLabel, QButtonGroup, QPushButton
 from PyQt6.QtCore import pyqtSignal, QDateTime, Qt
+from PyQt6.QtGui import QFont, QColor
 import time
 
 from PyQt6.QtGui import QKeySequence, QShortcut
 
-
+CALL_SUBSCRIPT_UNICODE = "\u1D9C"
+PUT_SUBSCRIPT_UNICODE = "\u209A"
 
 
 class InstrumentsInfoWindow(QWidget):
@@ -14,37 +16,64 @@ class InstrumentsInfoWindow(QWidget):
     last_updated = 0
     REFRESH_INTERVAL = 1.0 # seconds
     tab_change_signal = pyqtSignal(str)
-    is_simulation = False
-    HEADER_LIST = [
-        "C_Delta",
-        "C_Gamma",
-        "C_Theta",
-        "C_Vega",
-        "C_IV",
-        "C_FairIV",
-        "C_Bid",
-        "C_FairPrice",
-        "C_Ask",
-        "C_Position",
-        "Strike",
-        "P_Position",
-        "P_Bid",
-        "P_FairPrice",
-        "P_Ask",
-        "P_Delta",
-        "P_Gamma",
-        "P_Theta",
-        "P_Vega",
-        "P_IV",
-        "P_FairIV",
-        "Buy Call",
-        "Sell Call",
-        "Buy Put",
-        "Sell Put",
+    
+    # Field type definitions for consistent formatting
+    FIELD_TYPES = {  # width, decimal_places, value_type
+        "gamma":        (45, 4, 'float'),  # Gamma values
+        "delta":        (45, 2, 'float'),  # Delta values
+        "vega":         (45, 2, 'float'),  # Vega values
+        "theta":        (45, 1, 'float'),  # Theta values
+        "volatility":   (45, 1, 'percentage'),  # IV, Fair IV values
+        "price":        (50, 4, 'float'),  # Bid, Ask, Fair Price
+        "position":     (45, 1, 'float'),  # Position size
+        "strike":       (60, 0, 'string'),  # Strike price (special formatting)
+        "button":       (50, 0, 'string'),  # Trade buttons
+    }
+    
+    # Column configuration: (name, field_type, source, field_name, apply_multiplier)
+    # field_type: 'greek', 'volatility', 'price', 'position', or 'strike'
+    # source: 'call', 'put', or 'strike'
+    # field_name: attribute name from InstrumentInfoUI struct
+    # apply_multiplier: whether to apply USD/BTC multiplier
+    COLUMN_CONFIG = [
+        (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",        False, None),
+        (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",        False, None),
+        (f"Fit_IV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mIV",           False, None),
+        (f"FairIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mFairIV",       False, None),
+        (f"BidP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mBidPrice",     True,  None),
+        (f"TV{CALL_SUBSCRIPT_UNICODE}",       "price",      "call",   "mFairPrice",    True,  Qt.GlobalColor.lightGray),
+        (f"AskP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mAskPrice",     True,  None),
+        (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "vega",      "call",    "mVega",         False, QColor(173, 216, 230)),
+        (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",        False, QColor(173, 216, 230)),
+        (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize", False, None),
+        ("Strike",                            "strike",     "strike", None,            False, Qt.GlobalColor.yellow),  # Special formatting (divide by 100)
+        (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize", False, None),
+        (f"Delta{PUT_SUBSCRIPT_UNICODE}",     "delta",      "put",    "mDelta",        False, None),
+        (f"BidP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mBidPrice",     True,  None),
+        (f"TV{PUT_SUBSCRIPT_UNICODE}",        "price",      "put",    "mFairPrice",    True,  Qt.GlobalColor.lightGray),
+        (f"AskP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mAskPrice",     True,  None),
+        (f"Theta{PUT_SUBSCRIPT_UNICODE}",     "theta",      "put",   "mTheta",         False, None),
+        (f"Fit_IV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mIV",           False, None),
+        (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIV",       False, None),
+        (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,            None,  None),
+        (f"Sell{CALL_SUBSCRIPT_UNICODE}",     "button",     "call",   None,            None,  None),
+        (f"Buy{PUT_SUBSCRIPT_UNICODE}",       "button",     "put",    None,            None,  None),
+        (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,            None,  None),
     ]
-    HEADER_LIST_ENUM_MAP = {name : i for i, name in enumerate(HEADER_LIST)}
+    
     spot_price = 0
     multiplier = True
+    
+    # Generate derived attributes with width and decimal places from field types
+    @classmethod
+    def _get_width_decimals_type(cls, field_type):
+        return cls.FIELD_TYPES[field_type]
+
+    def handle_trade_button_clicked(self, row, token, buy):
+        # This is the method triggered by the Trade Put button
+        print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
+        # Insert any logic you'd like to execute here
+        self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -64,26 +93,63 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_radio_group = QButtonGroup(self)
         self.expiry_radio_buttons = []
         self.time_label = QLabel("Time: 00:00:00")
+        self.time_label.setFixedWidth(120)
         self.expiry_radio_layout.addWidget(self.time_label)
         self.multiplier_button = QPushButton("USD" if self.multiplier else "BTC")
+        self.multiplier_button.setFixedWidth(80)
         self.multiplier_button.clicked.connect(self.on_multiplier_changed)
-        self.expiry_radio_layout.addWidget(self.multiplier_button)
+        self.expiry_radio_layout.addWidget(self.multiplier_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.expiry_label = QLabel("Expiry Date:")
-        self.expiry_radio_layout.addWidget(self.expiry_label)
+        self.expiry_radio_layout.addWidget(self.expiry_label, alignment=Qt.AlignmentFlag.AlignLeft)
 
-
-        self.instrument_info_table_widget = QTableWidget()
-
-        self.instrument_info_table_widget.setColumnCount(len(self.HEADER_LIST))
-        self.instrument_info_table_widget.setHorizontalHeaderLabels(self.HEADER_LIST)
-        self.instrument_info_table_widget.verticalHeader().setVisible(False)
-        self.instrument_info_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        # Set initial column widths so the table is contained in the window (900px assumed width minus scroll etc)
-        for i in range(len(self.HEADER_LIST)):
-            self.instrument_info_table_widget.setColumnWidth(i, int(self.geometry().width() / len(self.HEADER_LIST)))
+        self.instrument_info_table_widget = self.create_table_widget()        
         self.instrument_info_layout.addLayout(self.expiry_radio_layout)
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
+        save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
+        save_shortcut.activated.connect(self.on_multiplier_changed)
+
+    def create_table_widget(self) -> QTableWidget:
+        widget = QTableWidget()
+        widget.setFont(QFont("Arial", 8))
+        widget.setStyleSheet("background-color: white;") 
+
+        # set the horizontal columns
+        widget.setColumnCount(len(self.COLUMN_CONFIG))
+        widget.setHorizontalHeaderLabels([col[0] for col in self.COLUMN_CONFIG])
+        
+        # Set column widths from field type configuration
+        for i, col_config in enumerate(self.COLUMN_CONFIG):
+            field_type = col_config[1]
+            width, _, _ = self._get_width_decimals_type(field_type)
+            widget.setColumnWidth(i, width)
+
+        # set the vertical rows
+        widget.verticalHeader().setVisible(False)
+        widget.verticalHeader().setDefaultSectionSize(20)
+
+        widget.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        return widget
+
+    def format_cell_value(self, value, field_type):
+        """
+        Format a cell value based on the field type configuration.
+        Returns a formatted string.
+        """
+        _, decimal_places, value_type = self._get_width_decimals_type(field_type)
+        if value_type == "string":
+            # Special formatting (like Strike which needs custom handling)
+            return str(round(value, decimal_places))
+        elif field_type == "volatility":
+            # Display volatility as percentage
+            return f"{value * 100:.{decimal_places}f}%"
+        elif field_type == "price":
+            if value == 0:
+                return ""  # Empty string for no prices
+            return f"{value:.{decimal_places}f}" if self.multiplier else f"{value:.1f}"
+        else:
+            return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
         self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
@@ -99,12 +165,11 @@ class InstrumentsInfoWindow(QWidget):
             self.data[expiry][strike][1-is_call] = instruments_info
             self.repaint()
 
-
     def on_multiplier_changed(self):
         self.multiplier = not self.multiplier
         self.multiplier_button.setText("USD" if self.multiplier else "BTC")
         self.repaint()
-    
+
     def set_simulation(self):
         self.is_simulation = True
         
@@ -154,7 +219,7 @@ class InstrumentsInfoWindow(QWidget):
 
         if self.instrument_info_table_widget.rowCount() != len(data):
             self.instrument_info_table_widget.setRowCount(len(data))
-        
+            
         for strike_price in sorted(data.keys()):
             call_info = data[strike_price][0]
             put_info = data[strike_price][1]
@@ -164,55 +229,54 @@ class InstrumentsInfoWindow(QWidget):
             if put_info is None:
                 print(f"No put info for strike price: {strike_price}")
                 continue
+
             print(f"call_info.mToken: {call_info.mToken}")
             print(f"put_info.mToken: {put_info.mToken}")
             multiplier = 1 if self.multiplier else call_info.mSpotPrice
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Delta"], QTableWidgetItem(f"{call_info.mDelta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Gamma"], QTableWidgetItem(f"{call_info.mGamma:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Theta"], QTableWidgetItem(f"{call_info.mTheta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Vega"], QTableWidgetItem(f"{call_info.mVega:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_IV"], QTableWidgetItem(f"{call_info.mIV:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairIV"], QTableWidgetItem(f"{call_info.mFairIV:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Bid"], QTableWidgetItem(f"{call_info.mBidPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_FairPrice"], QTableWidgetItem(f"{call_info.mFairPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Ask"], QTableWidgetItem(f"{call_info.mAskPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["C_Position"], QTableWidgetItem(f"{call_info.mPositionSize:.4f}"))
-            strike_item = QTableWidgetItem(f"{strike_price/100}")
-            strike_item.setBackground(Qt.GlobalColor.yellow)
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["Strike"], strike_item)
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Position"], QTableWidgetItem(f"{put_info.mPositionSize:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Bid"], QTableWidgetItem(f"{put_info.mBidPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairPrice"], QTableWidgetItem(f"{put_info.mFairPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Ask"], QTableWidgetItem(f"{put_info.mAskPrice*multiplier:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Delta"], QTableWidgetItem(f"{put_info.mDelta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Gamma"], QTableWidgetItem(f"{put_info.mGamma:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Theta"], QTableWidgetItem(f"{put_info.mTheta:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_Vega"], QTableWidgetItem(f"{put_info.mVega:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_IV"], QTableWidgetItem(f"{put_info.mIV:.4f}"))
-            self.instrument_info_table_widget.setItem(index, self.HEADER_LIST_ENUM_MAP["P_FairIV"], QTableWidgetItem(f"{put_info.mFairIV:.4f}"))
             
+            # Iterate through all columns using COLUMN_CONFIG
+            for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color) in enumerate(self.COLUMN_CONFIG):
+                if source == "strike":
+                    # Special formatting for strike price
+                    strike_item = QTableWidgetItem(f"{strike_price/100}")
+                    if color is not None:
+                        strike_item.setBackground(color)
+                    self.instrument_info_table_widget.setItem(index, col_idx, strike_item)
+                elif field_type == "button":
+                    if not self.is_simulation:
+                        continue  # Skip buttons in non-simulation mode
+                    trade_button = QPushButton(col_name)
+                    trade_button.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, True))
+                    self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
+                else:
+                    # Get the appropriate info object (call or put)
+                    info_obj = call_info if source == "call" else put_info
+                    value = getattr(info_obj, field_name)
+                    
+                    # Apply multiplier if needed
+                    if apply_multiplier:
+                        value *= multiplier
 
-            if not self.is_simulation:
-                continue
-            trade_put_btn = QPushButton("Buy Put")
-            trade_put_btn.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, True))
-            trade_put_col = self.HEADER_LIST_ENUM_MAP["Buy Put"]
-            self.instrument_info_table_widget.setCellWidget(index, trade_put_col, trade_put_btn)
-
-            trade_call_btn = QPushButton("Buy Call")
-            trade_call_btn.clicked.connect(lambda _checked=False, row=index, token=call_info.mToken: self.handle_trade_button_clicked(row, token, True))
-            trade_call_col = self.HEADER_LIST_ENUM_MAP["Buy Call"]
-            self.instrument_info_table_widget.setCellWidget(index, trade_call_col, trade_call_btn)
-
-            sell_put_btn = QPushButton("Sell Put")
-            sell_put_btn.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, False))
-            sell_put_col = self.HEADER_LIST_ENUM_MAP["Sell Put"]
-            self.instrument_info_table_widget.setCellWidget(index, sell_put_col, sell_put_btn)
-
-            sell_call_btn = QPushButton("Sell Call")
-            sell_call_btn.clicked.connect(lambda _checked=False, row=index, token=call_info.mToken: self.handle_trade_button_clicked(row, token, False))
-            sell_call_col = self.HEADER_LIST_ENUM_MAP["Sell Call"]
-            self.instrument_info_table_widget.setCellWidget(index, sell_call_col, sell_call_btn)
-
+                    item = QTableWidgetItem(self.format_cell_value(value, field_type))
+                    
+                    # Determine cell color based on bid/ask vs TV comparison
+                    cell_color = color
+                    if field_name == "mBidPrice":
+                        # Highlight bid if TV < bid (we can sell above fair value)
+                        if source == "call" and call_info.mFairPrice < call_info.mBidPrice:
+                            cell_color = Qt.GlobalColor.green
+                        elif source == "put" and put_info.mFairPrice < put_info.mBidPrice:
+                            cell_color = Qt.GlobalColor.green
+                    elif field_name == "mAskPrice":
+                        # Highlight ask if TV > ask (we can buy below fair value)
+                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice:
+                            cell_color = Qt.GlobalColor.red
+                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice:
+                            cell_color = Qt.GlobalColor.red
+                    
+                    if cell_color is not None:
+                        item.setBackground(cell_color)
+                    self.instrument_info_table_widget.setItem(index, col_idx, item)
+            
             index += 1
         self.instrument_info_table_widget.update()
