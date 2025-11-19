@@ -1,6 +1,7 @@
 import pyqtgraph as pg
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QButtonGroup, QRadioButton, QPushButton
 from PyQt6.QtCore import pyqtSignal
+
 class VolFittingWindow(QWidget):
     selected_expiry_date = 0
     tab_change_signal = pyqtSignal(str)
@@ -53,6 +54,18 @@ class VolFittingWindow(QWidget):
         # print(f"Plotting vol fitting for expiry date: {vol_fitting.mExpiryDate} {vol_fitting.mCount} {vol_fitting.mStrikes[:vol_fitting.mCount]} {vol_fitting.mIv[:vol_fitting.mCount]} {vol_fitting.mFairIv[:vol_fitting.mCount]}")
         self.vol_fitting_plot.setXRange(self.left_limit, self.right_limit, padding=0.05)
         self.vol_fitting_plot.setYRange(self.bottom_limit, self.top_limit, padding=0.05)
+
+
+        
+        # cutup_line = pg.InfiniteLine(pos=vol_fitting.mCutOffUp, angle=90, pen=pg.mkPen('g', width=2))
+        # cutup_line.setOpacity(0.5)
+        # cutdown_line = pg.InfiniteLine(pos=vol_fitting.mCutOffDown, angle=90, pen=pg.mkPen('g', width=2))
+        # cutdown_line.setOpacity(0.5)
+        # print(f"Cut off up: {vol_fitting.mCutOffUp} cut off down: {vol_fitting.mCutOffDown}")
+        # self.vol_fitting_plot.addItem(cutup_line)
+        # self.vol_fitting_plot.addItem(cutdown_line)
+
+        
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mIv[:vol_fitting.mCount], pen='r')
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFairIv[:vol_fitting.mCount], pen='b')
 
@@ -75,4 +88,4 @@ class VolFittingWindow(QWidget):
             selected_expiry = checked_btn.text()
             self.selected_expiry_date = selected_expiry
             # self.update_vol_fitting()
-        self.tab_change_signal.emit(f"ui-tab-vol_fitting-{self.selected_expiry_date}")
+        self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
