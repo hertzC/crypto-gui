@@ -22,9 +22,9 @@ from instruments_info_window import InstrumentsInfoWindow
 from vol_fitting_window import VolFittingWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
-UDP_PORT = 25006      # Port to listen on
+UDP_PORT = 25005      # Port to listen on
 UDP_SEND_IP = "127.0.0.1"
-UDP_SEND_PORT = 35006
+UDP_SEND_PORT = 35005
 
 class MainWindow(QMainWindow):
     def __init__(self):

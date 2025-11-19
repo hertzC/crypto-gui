@@ -23,22 +23,6 @@ class VolFittingWindow(QWidget):
         self.vol_fitting_layout.addLayout(self.expiry_radio_layout)
         self.vol_fitting_layout.addWidget(self.vol_fitting_plot)
 
-        # Add zoom in, zoom out, and autoscale buttons
-        zoom_layout = QHBoxLayout()
-        self.zoom_in_btn = QPushButton("Zoom In")
-        self.zoom_out_btn = QPushButton("Zoom Out")
-        self.autoscale_btn = QPushButton("Autoscale")
-        zoom_layout.addWidget(self.zoom_in_btn)
-        zoom_layout.addWidget(self.zoom_out_btn)
-        zoom_layout.addWidget(self.autoscale_btn)
-        self.vol_fitting_layout.addLayout(zoom_layout)
-
-        # Connect buttons to actions
-
-        self.zoom_in_btn.clicked.connect(lambda: self.vol_fitting_plot.getViewBox().scaleBy((0.8, 0.8)))
-        self.zoom_out_btn.clicked.connect(lambda: self.vol_fitting_plot.getViewBox().scaleBy((1.25, 1.25)))
-        self.autoscale_btn.clicked.connect(lambda: self.vol_fitting_plot.enableAutoRange())
-
     def update_vol_fitting(self, timestamp, vol_fitting):
         # print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
         if vol_fitting.mCount > 59:
@@ -55,17 +39,7 @@ class VolFittingWindow(QWidget):
         self.vol_fitting_plot.setXRange(self.left_limit, self.right_limit, padding=0.05)
         self.vol_fitting_plot.setYRange(self.bottom_limit, self.top_limit, padding=0.05)
 
-
-        
-        # cutup_line = pg.InfiniteLine(pos=vol_fitting.mCutOffUp, angle=90, pen=pg.mkPen('g', width=2))
-        # cutup_line.setOpacity(0.5)
-        # cutdown_line = pg.InfiniteLine(pos=vol_fitting.mCutOffDown, angle=90, pen=pg.mkPen('g', width=2))
-        # cutdown_line.setOpacity(0.5)
-        # print(f"Cut off up: {vol_fitting.mCutOffUp} cut off down: {vol_fitting.mCutOffDown}")
-        # self.vol_fitting_plot.addItem(cutup_line)
-        # self.vol_fitting_plot.addItem(cutdown_line)
-
-        
+       
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mIv[:vol_fitting.mCount], pen='r')
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFairIv[:vol_fitting.mCount], pen='b')
 

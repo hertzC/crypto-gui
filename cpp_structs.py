@@ -36,7 +36,8 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             uint64_t mToken;
             uint32_t mInstrumentIndex;
             uint32_t mExpiryDate;
-            uint32_t mSpotPrice;
+            double mBasePrice;
+            double mForwardPrice;
             double mBidPrice;
             double mAskPrice;
             double mFairPrice;

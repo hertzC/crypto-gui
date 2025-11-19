@@ -61,19 +61,15 @@ class InstrumentsInfoWindow(QWidget):
         (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,            None,  None),
     ]
     
-    spot_price = 0
+    base_price = 0
+    forward_price = 0
+    time = 0
     multiplier = True
     
     # Generate derived attributes with width and decimal places from field types
     @classmethod
     def _get_width_decimals_type(cls, field_type):
         return cls.FIELD_TYPES[field_type]
-
-    def handle_trade_button_clicked(self, row, token, buy):
-        # This is the method triggered by the Trade Put button
-        print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
-        # Insert any logic you'd like to execute here
-        self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -93,8 +89,14 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_radio_group = QButtonGroup(self)
         self.expiry_radio_buttons = []
         self.time_label = QLabel("Time: 00:00:00")
+        self.base_price_label = QLabel("Base Price: 0.0000")
+        self.forward_price_label = QLabel("Forward Price: 0.0000")
         self.time_label.setFixedWidth(120)
+        self.base_price_label.setFixedWidth(120)
+        self.forward_price_label.setFixedWidth(120)
         self.expiry_radio_layout.addWidget(self.time_label)
+        self.expiry_radio_layout.addWidget(self.base_price_label)
+        self.expiry_radio_layout.addWidget(self.forward_price_label)
         self.multiplier_button = QPushButton("USD" if self.multiplier else "BTC")
         self.multiplier_button.setFixedWidth(80)
         self.multiplier_button.clicked.connect(self.on_multiplier_changed)
@@ -152,7 +154,10 @@ class InstrumentsInfoWindow(QWidget):
             return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
-        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
+        
+        self.time = timestamp
+        self.base_price = instruments_info.mBasePrice
+        self.forward_price = instruments_info.mForwardPrice
         if instruments_info.mIsOption == 1:
             expiry = instruments_info.mExpiryDate
             strike = int(100 * instruments_info.mStrikePrice)
@@ -215,6 +220,9 @@ class InstrumentsInfoWindow(QWidget):
             return
         data = self.data[int(self.selected_expiry_date)]
         index = 0
+        self.time_label.setText(QDateTime.fromSecsSinceEpoch(self.time, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
+        self.base_price_label.setText(f"{self.base_price:.4f}")
+        self.forward_price_label.setText(f"{self.forward_price:.4f}")
         # print(f"Repainting instruments info table with {sorted_data} {self.selected_expiry_date}")
 
         if self.instrument_info_table_widget.rowCount() != len(data):
@@ -246,7 +254,8 @@ class InstrumentsInfoWindow(QWidget):
                     if not self.is_simulation:
                         continue  # Skip buttons in non-simulation mode
                     trade_button = QPushButton(col_name)
-                    trade_button.clicked.connect(lambda _checked=False, row=index, token=put_info.mToken: self.handle_trade_button_clicked(row, token, True))
+                    token = call_info.mToken if source == "call" else put_info.mToken
+                    trade_button.clicked.connect(lambda _checked=False, row=index, token=token: self.handle_trade_button_clicked(row, token, True))
                     self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                 else:
                     # Get the appropriate info object (call or put)
