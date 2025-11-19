@@ -138,6 +138,8 @@ class InstrumentsInfoWindow(QWidget):
             # Display volatility as percentage
             return f"{value * 100:.{decimal_places}f}%"
         elif field_type == "price":
+            if value == 0:
+                return ""  # Empty string for no prices
             return f"{value:.{decimal_places}f}" if self.multiplier else f"{value:.1f}"
         else:
             return f"{value:.{decimal_places}f}"
