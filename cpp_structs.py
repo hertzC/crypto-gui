@@ -33,6 +33,7 @@ class InstrumentInfoUI(cstruct.MemCStruct):
     __def__ = """
         struct {
             char mSymbol[24];
+            uint64_t mToken;
             uint32_t mInstrumentIndex;
             uint32_t mExpiryDate;
             uint32_t mSpotPrice;
@@ -59,6 +60,7 @@ class MetadataUI(cstruct.MemCStruct):
             uint32_t mNumExpiries;
             uint32_t mExpiries[30];
             uint32_t mNumInstruments[30];
+            uint8_t mIsSimulation;
         }
     """
 

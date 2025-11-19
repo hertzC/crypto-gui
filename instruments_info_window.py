@@ -75,6 +75,13 @@ class InstrumentsInfoWindow(QWidget):
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
 
+    def handle_trade_button_clicked(self, row, token, buy):
+        # This is the method triggered by the Trade Put button
+        print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
+        # Insert any logic you'd like to execute here
+        self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
+
+
     def __init__(self, geometry):
         super().__init__()
         self.setWindowTitle("Instrument Info")
