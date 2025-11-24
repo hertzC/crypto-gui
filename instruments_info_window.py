@@ -255,7 +255,8 @@ class InstrumentsInfoWindow(QWidget):
                         continue  # Skip buttons in non-simulation mode
                     trade_button = QPushButton(col_name)
                     token = call_info.mToken if source == "call" else put_info.mToken
-                    trade_button.clicked.connect(lambda _checked=False, row=index, token=token: self.handle_trade_button_clicked(row, token, True))
+                    print(f"col_name: {col_name} {col_name[0] == 'B'}")
+                    trade_button.clicked.connect(lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": self.handle_trade_button_clicked(row, token, buy))
                     self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                 else:
                     # Get the appropriate info object (call or put)
