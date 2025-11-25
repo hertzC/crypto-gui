@@ -50,7 +50,8 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mTheta;
             double mVega;
             double mIV;
-            double mFairIV;
+            double mFittedIv;
+            double mFairIv;
         }
     """
 
