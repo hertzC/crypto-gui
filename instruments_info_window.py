@@ -39,7 +39,8 @@ class InstrumentsInfoWindow(QWidget):
     COLUMN_CONFIG = [
         (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",        False, None),
         (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",        False, None),
-        (f"MarkIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mIV",           False, None),
+        (f"TbidIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mTargetIvBid",  False, None),
+        (f"TAskIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mTargetIvAsk",  False, None),
         (f"Fit_IV{CALL_SUBSCRIPT_UNICODE}",    "volatility", "call",   "mFittedIv",     False, None),
         (f"FairIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mFairIv",       False, None),
         (f"BidP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mBidPrice",     True,  None),
@@ -55,7 +56,8 @@ class InstrumentsInfoWindow(QWidget):
         (f"TV{PUT_SUBSCRIPT_UNICODE}",        "price",      "put",    "mFairPrice",    True,  Qt.GlobalColor.lightGray),
         (f"AskP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mAskPrice",     True,  None),
         (f"Theta{PUT_SUBSCRIPT_UNICODE}",     "theta",      "put",   "mTheta",         False, None),
-        (f"MarkIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mIV",           False, None),
+        (f"TbidIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mTargetIvBid",  False, None),
+        (f"TAskIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mTargetIvAsk",  False, None),
         (f"Fit_IV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFittedIv",     False, None),
         (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIv",       False, None),
         (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,            None,  None),
@@ -157,7 +159,6 @@ class InstrumentsInfoWindow(QWidget):
             return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
-        
         self.time = timestamp
         self.base_price = instruments_info.mBasePrice
         self.forward_price = instruments_info.mForwardPrice
@@ -258,7 +259,6 @@ class InstrumentsInfoWindow(QWidget):
                         continue  # Skip buttons in non-simulation mode
                     trade_button = QPushButton(col_name)
                     token = call_info.mToken if source == "call" else put_info.mToken
-                    print(f"col_name: {col_name} {col_name[0] == 'B'}")
                     trade_button.clicked.connect(lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": self.handle_trade_button_clicked(row, token, buy))
                     self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                 else:

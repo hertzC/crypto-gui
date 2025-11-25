@@ -49,7 +49,8 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mGamma;
             double mTheta;
             double mVega;
-            double mIV;
+            double mTargetIvBid;
+            double mTargetIvAsk;
             double mFittedIv;
             double mFairIv;
         }
