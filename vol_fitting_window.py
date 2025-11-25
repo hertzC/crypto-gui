@@ -24,10 +24,6 @@ class VolFittingWindow(QWidget):
         self.vol_fitting_layout.addWidget(self.vol_fitting_plot)
         # Set up legend for 3 colors: Red (IV), Green (Fitted IV), Blue (Fair IV)
         self.legend = self.vol_fitting_plot.addLegend(offset=(10,10))
-        # Dummy plotitems for legend symbols
-        self.legend.addItem(pg.PlotDataItem(pen='r'), "IV")
-        self.legend.addItem(pg.PlotDataItem(pen='g'), "Fitted IV")
-        self.legend.addItem(pg.PlotDataItem(pen='b'), "Fair IV")
 
     def update_vol_fitting(self, timestamp, vol_fitting):
         # print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
@@ -45,10 +41,39 @@ class VolFittingWindow(QWidget):
         # self.vol_fitting_plot.setXRange(self.left_limit, self.right_limit, padding=0.05)
         # self.vol_fitting_plot.setYRange(self.bottom_limit, self.top_limit, padding=0.05)
 
-       
-        self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mIv[:vol_fitting.mCount], pen='r')
-        self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFittedIv[:vol_fitting.mCount], pen='g')
-        self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFairIv[:vol_fitting.mCount], pen='b')
+        strikes = vol_fitting.mStrikes[:vol_fitting.mCount]
+        self.vol_fitting_plot.plot(
+            strikes,
+            vol_fitting.mTargetIvBid[:vol_fitting.mCount],
+            pen=None,
+            symbol='t1',  # triangle up
+            symbolPen='r',
+            symbolBrush='r',
+            symbolSize=4,
+            name='IV Bid'
+        )
+        self.vol_fitting_plot.plot(
+            strikes,
+            vol_fitting.mTargetIvAsk[:vol_fitting.mCount],
+            pen=None,
+            symbol='t',  # triangle down
+            symbolPen='b',
+            symbolBrush='b',
+            symbolSize=4,
+            name='IV Ask'
+        )
+        self.vol_fitting_plot.plot(
+            strikes,
+            vol_fitting.mFittedIv[:vol_fitting.mCount],
+            pen='g',
+            name='Fitted IV'
+        )
+        self.vol_fitting_plot.plot(
+            strikes,
+            vol_fitting.mFairIv[:vol_fitting.mCount],
+            pen='b',
+            name='Fair IV'
+        )
 
     def add_expiry_radio_button(self, expiry_date):
         for btn in self.expiry_radio_buttons:

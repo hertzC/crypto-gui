@@ -72,7 +72,8 @@ class VolFittingUI(cstruct.MemCStruct):
             uint32_t mCount;
             uint32_t mExpiryDate;
             float mStrikes[60];
-            float mIv[60];      // market implied volatility
+            float mTargetIvBid[60];
+            float mTargetIvAsk[60];
             float mFittedIv[60];
             float mFairIv[60];
         }
