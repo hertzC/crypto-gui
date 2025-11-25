@@ -22,6 +22,12 @@ class VolFittingWindow(QWidget):
         self.vol_fitting_plot = pg.PlotWidget()
         self.vol_fitting_layout.addLayout(self.expiry_radio_layout)
         self.vol_fitting_layout.addWidget(self.vol_fitting_plot)
+        # Set up legend for 3 colors: Red (IV), Green (Fitted IV), Blue (Fair IV)
+        self.legend = self.vol_fitting_plot.addLegend(offset=(10,10))
+        # Dummy plotitems for legend symbols
+        self.legend.addItem(pg.PlotDataItem(pen='r'), "IV")
+        self.legend.addItem(pg.PlotDataItem(pen='g'), "Fitted IV")
+        self.legend.addItem(pg.PlotDataItem(pen='b'), "Fair IV")
 
     def update_vol_fitting(self, timestamp, vol_fitting):
         # print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
@@ -41,6 +47,7 @@ class VolFittingWindow(QWidget):
 
        
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mIv[:vol_fitting.mCount], pen='r')
+        self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFittedIv[:vol_fitting.mCount], pen='g')
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mFairIv[:vol_fitting.mCount], pen='b')
 
     def add_expiry_radio_button(self, expiry_date):

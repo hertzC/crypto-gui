@@ -16,6 +16,7 @@ class InstrumentsInfoWindow(QWidget):
     last_updated = 0
     REFRESH_INTERVAL = 1.0 # seconds
     tab_change_signal = pyqtSignal(str)
+    is_simulation = False
     
     # Field type definitions for consistent formatting
     FIELD_TYPES = {  # width, decimal_places, value_type

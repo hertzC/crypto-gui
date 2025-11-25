@@ -70,8 +70,9 @@ class VolFittingUI(cstruct.MemCStruct):
         struct {
             uint32_t mCount;
             uint32_t mExpiryDate;
-            double mStrikes[60];
-            double mIv[60];
-            double mFairIv[60];
+            float mStrikes[60];
+            float mIv[60];      // market implied volatility
+            float mFittedIv[60];
+            float mFairIv[60];
         }
     """
