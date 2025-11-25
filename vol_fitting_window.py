@@ -5,10 +5,10 @@ from PyQt6.QtCore import pyqtSignal
 class VolFittingWindow(QWidget):
     selected_expiry_date = 0
     tab_change_signal = pyqtSignal(str)
-    left_limit = 100000
-    right_limit = 0
-    top_limit = 0
-    bottom_limit = 100000
+    # left_limit = 100000
+    # right_limit = 0
+    # top_limit = 0
+    # bottom_limit = 100000
 
     def __init__(self):
         super().__init__()
@@ -36,14 +36,14 @@ class VolFittingWindow(QWidget):
             return
         self.selected_expiry_date = vol_fitting.mExpiryDate
         # Add left and right x-axis limits to the plot based on the strikes data
-        self.left_limit = min(self.left_limit, min(vol_fitting.mStrikes[:vol_fitting.mCount]))
-        self.right_limit = max(self.right_limit, max(vol_fitting.mStrikes[:vol_fitting.mCount]))
-        self.top_limit = max(self.top_limit, max(vol_fitting.mIv[:vol_fitting.mCount]),max(vol_fitting.mFairIv[:vol_fitting.mCount]))
-        self.bottom_limit = min(self.bottom_limit, min(vol_fitting.mIv[:vol_fitting.mCount]),min(vol_fitting.mFairIv[:vol_fitting.mCount]))
+        # self.left_limit = min(self.left_limit, min(vol_fitting.mStrikes[:vol_fitting.mCount]))
+        # self.right_limit = max(self.right_limit, max(vol_fitting.mStrikes[:vol_fitting.mCount]))
+        # self.top_limit = max(self.top_limit, max(vol_fitting.mIv[:vol_fitting.mCount]),max(vol_fitting.mFairIv[:vol_fitting.mCount]))
+        # self.bottom_limit = min(self.bottom_limit, min(vol_fitting.mIv[:vol_fitting.mCount]),min(vol_fitting.mFairIv[:vol_fitting.mCount]))
         self.vol_fitting_plot.clear()  # Clear the existing plot
         # print(f"Plotting vol fitting for expiry date: {vol_fitting.mExpiryDate} {vol_fitting.mCount} {vol_fitting.mStrikes[:vol_fitting.mCount]} {vol_fitting.mIv[:vol_fitting.mCount]} {vol_fitting.mFairIv[:vol_fitting.mCount]}")
-        self.vol_fitting_plot.setXRange(self.left_limit, self.right_limit, padding=0.05)
-        self.vol_fitting_plot.setYRange(self.bottom_limit, self.top_limit, padding=0.05)
+        # self.vol_fitting_plot.setXRange(self.left_limit, self.right_limit, padding=0.05)
+        # self.vol_fitting_plot.setYRange(self.bottom_limit, self.top_limit, padding=0.05)
 
        
         self.vol_fitting_plot.plot(vol_fitting.mStrikes[:vol_fitting.mCount], vol_fitting.mIv[:vol_fitting.mCount], pen='r')
