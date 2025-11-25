@@ -116,6 +116,7 @@ class InstrumentsInfoWindow(QWidget):
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         save_shortcut.activated.connect(self.on_multiplier_changed)
 
+
     def create_table_widget(self) -> QTableWidget:
         widget = QTableWidget()
         widget.setFont(QFont("Arial", 8))
@@ -244,7 +245,7 @@ class InstrumentsInfoWindow(QWidget):
 
             print(f"call_info.mToken: {call_info.mToken}")
             print(f"put_info.mToken: {put_info.mToken}")
-            multiplier = 1 if self.multiplier else call_info.mSpotPrice
+            multiplier = 1 if self.multiplier else self.base_price
             
             # Iterate through all columns using COLUMN_CONFIG
             for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color) in enumerate(self.COLUMN_CONFIG):
