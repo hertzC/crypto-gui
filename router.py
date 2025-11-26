@@ -20,6 +20,7 @@ from cpp_structs import BasePriceUI
 from base_price_window import BasePriceWindow
 from instruments_info_window import InstrumentsInfoWindow
 from vol_fitting_window import VolFittingWindow
+from parameter_window import ParameterWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
 UDP_PORT = 25005      # Port to listen on
@@ -61,10 +62,14 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(self.handle_tab_switched)
         self.tab_instrument_info.tab_change_signal.connect(self.handle_expiry_radio_changed)
 
-
         self.vol_fitting_window = VolFittingWindow()
         self.vol_fitting_window.tab_change_signal.connect(self.handle_expiry_radio_changed)
         self.tabs.addTab(self.vol_fitting_window, "Vol Fitting")
+        self.parameter_window = ParameterWindow(self.geometry())
+        self.tabs.addTab(self.parameter_window, "Parameters")
+        self.parameter_window.parameter_changed_signal.connect(self.handle_parameter_changed)
+        self.parser.param_list_signal.connect(self.parameter_window.update_param_list)
+        self.parser.param_update_signal.connect(self.parameter_window.update_param_update)
 
         self.parser.base_price_signal.connect(self.update_base_price)
         self.parser.instruments_info_signal.connect(self.update_instruments_info)
@@ -129,7 +134,12 @@ class MainWindow(QMainWindow):
             tab_code = "ui$tab$vol_fitting"
             expiryDate = self.vol_fitting_window.selected_expiry_date
             tab_code = f"{tab_code}${expiryDate}"
+        elif tab_text == "Parameters":
+            tab_code = "ui$tab$param"
         self.udp_sender.send(tab_code)
+
+    def handle_parameter_changed(self, parameterChangeMessage):
+        self.udp_sender.send(parameterChangeMessage)
 
     def update_metadata(self, metadata):
         self.update_status(f"Metadata received: {metadata.mUnderlying.decode('utf-8')}")

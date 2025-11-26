@@ -7,7 +7,11 @@ from cpp_structs import (
     MetadataUI,
     UI_MSG_TYPE_METADATA_UPDATE,
     VolFittingUI,
-    UI_MSG_TYPE_VOL_FITTING_UPDATE
+    UI_MSG_TYPE_VOL_FITTING_UPDATE,
+    ParamListUI,
+    UI_MSG_TYPE_PARAM_LIST,
+    ParamUpdateUI,
+    UI_MSG_TYPE_PARAM_UPDATE
 )
 from PyQt6.QtCore import pyqtSignal, QObject
 import traceback
@@ -18,7 +22,8 @@ class Parser(QObject):
     instruments_info_signal = pyqtSignal(int,InstrumentInfoUI)
     metadata_signal = pyqtSignal(MetadataUI)
     vol_fitting_signal = pyqtSignal(int, VolFittingUI)
-
+    param_list_signal = pyqtSignal(ParamListUI)
+    param_update_signal = pyqtSignal(ParamUpdateUI)
     def __init__(self):
         super().__init__()
 
@@ -42,6 +47,19 @@ class Parser(QObject):
         vol_fitting.unpack(data)
         self.vol_fitting_signal.emit(timestamp, vol_fitting)
 
+    def parse_param_list(self, timestamp, data):
+        param_list = ParamListUI()
+        param_list.unpack(data)
+        self.param_list_signal.emit(param_list)
+
+    def parse_param_update(self, timestamp, data):
+        print(f"Parsing param update: {data}")
+        param_update = ParamUpdateUI()
+        param_update.unpack(data)
+        self.param_update_signal.emit(param_update)
+    
+    
+    
     def parse(self, data):
         # print(f"Parsing data (bytes, len={len(data)}): {data[:64]}{'...' if len(data)>64 else ''}")
         try:
@@ -57,6 +75,10 @@ class Parser(QObject):
                 self.parse_metadata(data[UIHeader.size:])
             elif ui_header.message_code == UI_MSG_TYPE_VOL_FITTING_UPDATE:
                 self.parse_vol_fitting(ui_header.timestamp, data[UIHeader.size:])
+            elif ui_header.message_code == UI_MSG_TYPE_PARAM_LIST:
+                self.parse_param_list(ui_header.timestamp, data[UIHeader.size:])
+            elif ui_header.message_code == UI_MSG_TYPE_PARAM_UPDATE:
+                self.parse_param_update(ui_header.timestamp, data[UIHeader.size:])
         except Exception as e:
             print("Error in UIHeader.from_bytes or data unpacking:")
             traceback.print_exc()

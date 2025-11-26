@@ -1,6 +1,5 @@
 # INSERT_YOUR_CODE
 import cstruct
-
 class UIHeader(cstruct.MemCStruct):
     __def__ = """
         struct {
@@ -16,6 +15,8 @@ UI_MSG_TYPE_BASE_PRICE_UPDATE = 1
 UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE = 2
 UI_MSG_TYPE_METADATA_UPDATE = 3
 UI_MSG_TYPE_VOL_FITTING_UPDATE = 4
+UI_MSG_TYPE_PARAM_LIST = 5
+UI_MSG_TYPE_PARAM_UPDATE = 6
 
 class BasePriceUI(cstruct.MemCStruct):
     __def__ = """
@@ -79,3 +80,29 @@ class VolFittingUI(cstruct.MemCStruct):
             float mFairIv[60];
         }
     """
+
+class ParamEntry(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            char mData[60];
+        }
+    """
+
+class ParamListUI(cstruct.MemCStruct):
+    __def__ = """
+        struct ParamListUI {
+            uint32_t mCount;
+            struct ParamEntry mParamNameValue[20];
+        }
+    """
+
+class ParamUpdateUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            char mParamName[40];
+            char mValue[30];
+        };
+    """
+
+
+

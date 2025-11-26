@@ -57,8 +57,8 @@ class VolFittingWindow(QWidget):
             vol_fitting.mTargetIvAsk[:vol_fitting.mCount],
             pen=None,
             symbol='t',  # triangle down
-            symbolPen='b',
-            symbolBrush='b',
+            symbolPen='r',
+            symbolBrush='r',
             symbolSize=4,
             name='IV Ask'
         )
