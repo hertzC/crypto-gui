@@ -23,9 +23,9 @@ from vol_fitting_window import VolFittingWindow
 from parameter_window import ParameterWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
-UDP_PORT = 25005      # Port to listen on
+UDP_PORT = 25006      # Port to listen on
 UDP_SEND_IP = "127.0.0.1"
-UDP_SEND_PORT = 35005
+UDP_SEND_PORT = 35006
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -145,7 +145,7 @@ class MainWindow(QMainWindow):
         self.update_status(f"Metadata received: {metadata.mUnderlying.decode('utf-8')}")
         self.setWindowTitle(f"Deribit Options Chain - {str(metadata.mUnderlying.decode('utf-8'))}")
         for expiry in range(metadata.mNumExpiries):
-            self.tab_instrument_info.add_expiry_radio_button(metadata.mExpiries[expiry])
+            self.tab_instrument_info.add_expiry_dropdown(metadata.mExpiries[expiry])
             if metadata.mIsSimulation == 1:
                 self.tab_instrument_info.set_simulation()
             self.tab_instrument_info.update()
