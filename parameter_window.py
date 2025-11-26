@@ -32,7 +32,7 @@ class ParameterWindow(QWidget):
         print(f"Updating param list: {param_list.mCount}")
         params = {}
         for i in range(param_list.mCount):
-            entry = param_list.mParamNameValue[i].mData.decode('utf-8').split('\x00', 1)[0]
+            entry = param_list.mParamNameValue[i].mData.split(b'\x00', 1)[0].decode('utf-8')
             print(f"Entry: {entry}")
             split_entry = entry.split('$', 1)
             if len(split_entry) == 2:
@@ -42,8 +42,8 @@ class ParameterWindow(QWidget):
         self.repaint_all(params)
 
     def update_param_update(self, param_update):
-        param_name = param_update.mParamName.decode('utf-8').split('\x00', 1)[0]
-        param_value = param_update.mValue.decode('utf-8').split('\x00', 1)[0]
+        param_name = param_update.mParamName.split(b'\x00', 1)[0].decode('utf-8')
+        param_value = param_update.mValue.split(b'\x00', 1)[0].decode('utf-8')
         self.params_layout[param_name]['value'].setText(str(param_value))
 
     def handle_parameter_update(self, param_name, edit):
