@@ -1,14 +1,16 @@
+import math
 import pyqtgraph as pg
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QButtonGroup, QRadioButton, QPushButton
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QButtonGroup, QRadioButton, QPushButton, QLabel
+from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtGui import QFont
+from dropdown_selector import MultiSelectComboBox
+
+pg.setConfigOption('background', 'w')
+
 
 class VolFittingWindow(QWidget):
     selected_expiry_date = 0
     tab_change_signal = pyqtSignal(str)
-    # left_limit = 100000
-    # right_limit = 0
-    # top_limit = 0
-    # bottom_limit = 100000
 
     def __init__(self):
         super().__init__()
@@ -16,14 +18,43 @@ class VolFittingWindow(QWidget):
         self.setGeometry(100, 100, 900, 600)
 
         self.vol_fitting_layout = QVBoxLayout(self)
-        self.expiry_radio_layout = QHBoxLayout()
-        self.expiry_radio_group = QButtonGroup(self)
-        self.expiry_radio_buttons = []
-        self.vol_fitting_plot = pg.PlotWidget()
-        self.vol_fitting_layout.addLayout(self.expiry_radio_layout)
+        self.expiry_layout = QHBoxLayout()
+
+        self.expiry_dropdown = MultiSelectComboBox()
+        self.expiry_dropdown.setFixedWidth(150)
+        self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
+        self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self.vol_fitting_plot = self.create_vol_fitting_plot()
+        self.vol_fitting_layout.addLayout(self.expiry_layout)
         self.vol_fitting_layout.addWidget(self.vol_fitting_plot)
-        # Set up legend for 3 colors: Red (IV), Green (Fitted IV), Blue (Fair IV)
-        self.legend = self.vol_fitting_plot.addLegend(offset=(10,10))
+        
+        # Store data for tooltip
+        self.plot_data = {}
+        
+        # Create tooltip text item inside the plot
+        self.tooltip_text = pg.TextItem(text='', anchor=(0, 1), color='k', fill=(255, 255, 200, 200), border='k')
+        self.vol_fitting_plot.addItem(self.tooltip_text)
+        self.tooltip_text.setVisible(False)
+
+    def create_vol_fitting_plot(self) -> pg.PlotWidget:
+        plot_widget = pg.PlotWidget()
+        plot_widget.setBackground('w')
+        y_axis = plot_widget.getAxis('left')
+        y_axis.enableAutoSIPrefix(False)
+        y_axis.setLabel(text='Volatility')
+        y_axis.setTickSpacing(major=0.05, minor=0.01)
+
+        x_axis = plot_widget.getAxis('bottom')
+        x_axis.setLabel(text="Strike (1'000)", units='k')
+        x_axis.setTickSpacing(major=1000, minor=500) 
+        plot_widget.showGrid(x=True, y=True)
+        plot_widget.addLegend(offset=(10, 10), brush=(125, 125, 25, 90), horSpacing=1, verSpacing=1)
+        
+        # Connect mouse move event for tooltips
+        plot_widget.scene().sigMouseMoved.connect(self.on_mouse_moved)
+        
+        return plot_widget
 
     def update_vol_fitting(self, timestamp, vol_fitting):
         # print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
@@ -31,17 +62,44 @@ class VolFittingWindow(QWidget):
             print(f"Vol fitting count is too high: {vol_fitting.mCount}")
             return
         self.selected_expiry_date = vol_fitting.mExpiryDate
-        # Add left and right x-axis limits to the plot based on the strikes data
-        # self.left_limit = min(self.left_limit, min(vol_fitting.mStrikes[:vol_fitting.mCount]))
-        # self.right_limit = max(self.right_limit, max(vol_fitting.mStrikes[:vol_fitting.mCount]))
-        # self.top_limit = max(self.top_limit, max(vol_fitting.mIv[:vol_fitting.mCount]),max(vol_fitting.mFairIv[:vol_fitting.mCount]))
-        # self.bottom_limit = min(self.bottom_limit, min(vol_fitting.mIv[:vol_fitting.mCount]),min(vol_fitting.mFairIv[:vol_fitting.mCount]))
         self.vol_fitting_plot.clear()  # Clear the existing plot
-        # print(f"Plotting vol fitting for expiry date: {vol_fitting.mExpiryDate} {vol_fitting.mCount} {vol_fitting.mStrikes[:vol_fitting.mCount]} {vol_fitting.mIv[:vol_fitting.mCount]} {vol_fitting.mFairIv[:vol_fitting.mCount]}")
-        # self.vol_fitting_plot.setXRange(self.left_limit, self.right_limit, padding=0.05)
-        # self.vol_fitting_plot.setYRange(self.bottom_limit, self.top_limit, padding=0.05)
-
+        
+        # Re-add tooltip after clear
+        self.vol_fitting_plot.addItem(self.tooltip_text)
+        
+        self.vol_fitting_plot.setXRange(min(vol_fitting.mStrikes[:vol_fitting.mCount]), 
+                                        max(vol_fitting.mStrikes[:vol_fitting.mCount]))
+        lowest_vol = min(vol_fitting.mFittedIv[:vol_fitting.mCount])
+        highest_vol = max(vol_fitting.mFittedIv[:vol_fitting.mCount])
+        lower_y = round(math.floor(lowest_vol / 0.05) * 0.05, 2)
+        upper_y = round(math.ceil(highest_vol / 0.05) * 0.05, 2)
+        # print(f"Setting Y range: {lower_y} to {upper_y} for vols {lowest_vol} to {highest_vol}")
+        self.vol_fitting_plot.setYRange(lower_y, upper_y)
+        
+        # Store data for tooltip
         strikes = vol_fitting.mStrikes[:vol_fitting.mCount]
+        self.plot_data = {
+            'strikes': list(strikes),
+            'iv_bid': list(vol_fitting.mTargetIvBid[:vol_fitting.mCount]),
+            'iv_ask': list(vol_fitting.mTargetIvAsk[:vol_fitting.mCount]),
+            'fitted_iv': list(vol_fitting.mFittedIv[:vol_fitting.mCount]),
+            'fair_iv': list(vol_fitting.mFairIv[:vol_fitting.mCount])
+        }
+        
+        # Draw vertical lines between bid and ask for each strike
+        for i in range(vol_fitting.mCount):
+            strike = strikes[i]
+            bid_iv = vol_fitting.mTargetIvBid[i]
+            ask_iv = vol_fitting.mTargetIvAsk[i]
+            
+            # Create a line from bid to ask
+            line = pg.PlotCurveItem(
+                x=[strike, strike],
+                y=[bid_iv, ask_iv],
+                pen=pg.mkPen(color='r', width=1, style=pg.QtCore.Qt.PenStyle.DashLine)
+            )
+            self.vol_fitting_plot.addItem(line)
+        
         self.vol_fitting_plot.plot(
             strikes,
             vol_fitting.mTargetIvBid[:vol_fitting.mCount],
@@ -65,33 +123,95 @@ class VolFittingWindow(QWidget):
         self.vol_fitting_plot.plot(
             strikes,
             vol_fitting.mFittedIv[:vol_fitting.mCount],
-            pen='g',
+            pen='b',
+            symbolPen='b',
+            symbolBrush='b',
+            symbolSize=4,
             name='Fitted IV'
         )
         self.vol_fitting_plot.plot(
             strikes,
             vol_fitting.mFairIv[:vol_fitting.mCount],
-            pen='b',
+            pen='g',
+            symbolPen='g',
+            symbolBrush='g',
+            symbolSize=4,
             name='Fair IV'
         )
 
-    def add_expiry_radio_button(self, expiry_date):
-        for btn in self.expiry_radio_buttons:
-            if btn == str(expiry_date):
-                return
-        radio_btn = QRadioButton(str(expiry_date))
-        self.expiry_radio_buttons.append(str(expiry_date))
-        self.expiry_radio_group.addButton(radio_btn)
-        self.expiry_radio_layout.addWidget(radio_btn)
-        radio_btn.toggled.connect(self.on_expiry_radio_changed)
-        if len(self.expiry_radio_buttons) == 1:
-            radio_btn.setChecked(True)
-            self.selected_expiry_date = radio_btn.text()
+    def add_expiry_dropdown(self, expiry_date: str):
+        if expiry_date not in self.expiry_dropdown.get_all_items():
+            self.expiry_dropdown.addItem(expiry_date)
+            # If this is the first item, select it automatically
+            if self.expiry_dropdown.list_view.count() == 1:
+                first_item = self.expiry_dropdown.list_view.item(0)
+                first_item.setCheckState(Qt.CheckState.Checked)
+                self.selected_expiry_date = int(expiry_date)
+            # self.expiry_dropdown.set_default_text()
 
-    def on_expiry_radio_changed(self):
-        checked_btn = self.expiry_radio_group.checkedButton()
-        if checked_btn:
-            selected_expiry = checked_btn.text()
-            self.selected_expiry_date = selected_expiry
-            # self.update_vol_fitting()
-        self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
+    def on_expiry_dropdown_changed(self):
+        """
+        Slot called when the expiry dropdown selection changes.
+        """
+        selected_items = self.expiry_dropdown.getCheckedItems()
+        if selected_items:
+            # Store single selected expiry date
+            self.selected_expiry_date = int(selected_items[0])
+            self.expiry_dropdown.set_text(selected_items[0])
+            self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
+
+    def on_mouse_moved(self, pos):
+        """
+        Handle mouse move events to show tooltips for data points.
+        """
+        if not self.plot_data or 'strikes' not in self.plot_data:
+            self.tooltip_text.setVisible(False)
+            return
+        
+        # Get mouse position in plot coordinates
+        mouse_point = self.vol_fitting_plot.plotItem.vb.mapSceneToView(pos)
+        x, y = mouse_point.x(), mouse_point.y()
+        
+        # Find the closest strike
+        min_distance = float('inf')
+        closest_idx = -1
+        
+        for idx, strike in enumerate(self.plot_data['strikes']):
+            # Calculate distance (weighted more on x-axis since strikes are more important)
+            x_range = max(self.plot_data['strikes']) - min(self.plot_data['strikes'])
+            y_range = max(self.plot_data['fitted_iv']) - min(self.plot_data['fitted_iv'])
+            
+            if x_range > 0 and y_range > 0:
+                # Normalize distances
+                dx = (x - strike) / x_range
+                dy_fitted = (y - self.plot_data['fitted_iv'][idx]) / y_range
+                
+                # Calculate distance with more weight on x
+                distance = (dx * dx * 4) + (dy_fitted * dy_fitted)
+                
+                if distance < min_distance:
+                    min_distance = distance
+                    closest_idx = idx
+        
+        # Show tooltip if close enough (threshold - increased for easier triggering)
+        if closest_idx >= 0 and min_distance < 0.05:
+            strike = self.plot_data['strikes'][closest_idx]
+            iv_bid = self.plot_data['iv_bid'][closest_idx] * 100
+            iv_ask = self.plot_data['iv_ask'][closest_idx] * 100
+            fitted_iv = self.plot_data['fitted_iv'][closest_idx] * 100
+            fair_iv = self.plot_data['fair_iv'][closest_idx] * 100
+            
+            tooltip_text = (
+                          f"Strike:    {strike:.0f}\n"
+                          f"TargetBid: {iv_bid:.2f}%\n"
+                          f"TargetAsk: {iv_ask:.2f}%\n"
+                          f"Fitted:    {fitted_iv:.2f}%\n"
+                          f"Fair:      {fair_iv:.2f}%")
+            
+            # Position tooltip slightly offset from the data point
+            y_offset = (max(self.plot_data['fitted_iv']) - min(self.plot_data['fitted_iv'])) * 0.05
+            self.tooltip_text.setPos(strike, self.plot_data['fitted_iv'][closest_idx] + y_offset)
+            self.tooltip_text.setText(tooltip_text)
+            self.tooltip_text.setVisible(True)
+        else:
+            self.tooltip_text.setVisible(False)

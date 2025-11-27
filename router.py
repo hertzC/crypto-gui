@@ -145,11 +145,11 @@ class MainWindow(QMainWindow):
         self.update_status(f"Metadata received: {metadata.mUnderlying.decode('utf-8')}")
         self.setWindowTitle(f"Deribit Options Chain - {str(metadata.mUnderlying.decode('utf-8'))}")
         for expiry in range(metadata.mNumExpiries):
-            self.tab_instrument_info.add_expiry_dropdown(metadata.mExpiries[expiry])
+            self.tab_instrument_info.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
             if metadata.mIsSimulation == 1:
                 self.tab_instrument_info.set_simulation()
             self.tab_instrument_info.update()
-            self.vol_fitting_window.add_expiry_radio_button(metadata.mExpiries[expiry])
+            self.vol_fitting_window.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.update()
 
     @pyqtSlot(str)
