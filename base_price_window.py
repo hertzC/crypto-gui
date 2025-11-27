@@ -30,10 +30,8 @@ class BasePriceWindow(QWidget):
 
         self.base_price_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
-
-
     def update_base_price(self, timestamp, base_price):
-        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("HH:mm:ss"))
+        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("yyyy/MM/dd HH:mm:ss"))
         self.data[base_price.mExpiryDate] = base_price
         if self.base_price_table_widget.rowCount() < len(self.data):
             self.base_price_table_widget.setRowCount(len(self.data))

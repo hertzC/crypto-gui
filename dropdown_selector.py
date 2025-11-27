@@ -73,9 +73,9 @@ class MultiSelectComboBox(QComboBox):
                 
         return super().eventFilter(obj, event)
     
-    def set_default_text(self):
+    def set_text(self, text):
         """Set default display text"""
-        self.lineEdit().setText('Expiry Date')
+        self.lineEdit().setText(text)
 
     def hidePopup(self):
         """Prevent hiding after item click, but allow normal closing"""
