@@ -11,7 +11,9 @@ from cpp_structs import (
     ParamListUI,
     UI_MSG_TYPE_PARAM_LIST,
     ParamUpdateUI,
-    UI_MSG_TYPE_PARAM_UPDATE
+    UI_MSG_TYPE_PARAM_UPDATE,
+    RiskUpdateUI,
+    UI_MSG_TYPE_RISK_UPDATE
 )
 from PyQt6.QtCore import pyqtSignal, QObject
 import traceback
@@ -24,6 +26,7 @@ class Parser(QObject):
     vol_fitting_signal = pyqtSignal(int, VolFittingUI)
     param_list_signal = pyqtSignal(ParamListUI)
     param_update_signal = pyqtSignal(ParamUpdateUI)
+    risk_update_signal = pyqtSignal(RiskUpdateUI)
     def __init__(self):
         super().__init__()
 
@@ -53,12 +56,15 @@ class Parser(QObject):
         self.param_list_signal.emit(param_list)
 
     def parse_param_update(self, timestamp, data):
-        print(f"Parsing param update: {data}")
+        #print(f"Parsing param update: {data}")
         param_update = ParamUpdateUI()
         param_update.unpack(data)
         self.param_update_signal.emit(param_update)
     
-    
+    def parse_risk_update(self, data):
+        risk_update = RiskUpdateUI()
+        risk_update.unpack(data)
+        self.risk_update_signal.emit(risk_update)
     
     def parse(self, data):
         # print(f"Parsing data (bytes, len={len(data)}): {data[:64]}{'...' if len(data)>64 else ''}")
@@ -79,6 +85,8 @@ class Parser(QObject):
                 self.parse_param_list(ui_header.timestamp, data[UIHeader.size:])
             elif ui_header.message_code == UI_MSG_TYPE_PARAM_UPDATE:
                 self.parse_param_update(ui_header.timestamp, data[UIHeader.size:])
+            elif ui_header.message_code == UI_MSG_TYPE_RISK_UPDATE:
+                self.parse_risk_update(data[UIHeader.size:])
         except Exception as e:
             print("Error in UIHeader.from_bytes or data unpacking:")
             traceback.print_exc()

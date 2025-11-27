@@ -17,6 +17,7 @@ UI_MSG_TYPE_METADATA_UPDATE = 3
 UI_MSG_TYPE_VOL_FITTING_UPDATE = 4
 UI_MSG_TYPE_PARAM_LIST = 5
 UI_MSG_TYPE_PARAM_UPDATE = 6
+UI_MSG_TYPE_RISK_UPDATE = 7
 
 class BasePriceUI(cstruct.MemCStruct):
     __def__ = """
@@ -101,8 +102,30 @@ class ParamUpdateUI(cstruct.MemCStruct):
         struct {
             char mParamName[40];
             char mValue[30];
-        };
+        }
     """
 
-
-
+class RiskInfoUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            uint32_t mExpiryDate;
+            float mDelta;
+            float mCashDelta;
+            float mGamma;
+            float mTheta;
+            float mVega;
+            float mIVRisk;
+            float mSlopeRisk;
+            float mCallCurvatureRisk;
+            float mPutCurvatureRisk;
+        }
+    """
+    
+class RiskUpdateUI(cstruct.MemCStruct):
+    __def__ = """
+    struct {
+        uint32_t mCount;
+        struct RiskInfoUI mTotalRiskInfo;
+        struct RiskInfoUI mRiskInfo[15];
+    }
+"""

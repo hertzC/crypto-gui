@@ -21,11 +21,12 @@ from base_price_window import BasePriceWindow
 from instruments_info_window import InstrumentsInfoWindow
 from vol_fitting_window import VolFittingWindow
 from parameter_window import ParameterWindow
+from risk_window import RiskWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
-UDP_PORT = 25006      # Port to listen on
+UDP_PORT = 25005      # Port to listen on
 UDP_SEND_IP = "127.0.0.1"
-UDP_SEND_PORT = 35006
+UDP_SEND_PORT = 35005
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -70,6 +71,10 @@ class MainWindow(QMainWindow):
         self.parameter_window.parameter_changed_signal.connect(self.handle_parameter_changed)
         self.parser.param_list_signal.connect(self.parameter_window.update_param_list)
         self.parser.param_update_signal.connect(self.parameter_window.update_param_update)
+
+        self.risk_window = RiskWindow(self.geometry())
+        self.tabs.addTab(self.risk_window, "Risk")
+        self.parser.risk_update_signal.connect(self.risk_window.update_risk)
 
         self.parser.base_price_signal.connect(self.update_base_price)
         self.parser.instruments_info_signal.connect(self.update_instruments_info)
@@ -136,6 +141,8 @@ class MainWindow(QMainWindow):
             tab_code = f"{tab_code}${expiryDate}"
         elif tab_text == "Parameters":
             tab_code = "ui$tab$param"
+        elif tab_text == "Risk":
+            tab_code = "ui$tab$risk"
         self.udp_sender.send(tab_code)
 
     def handle_parameter_changed(self, parameterChangeMessage):
@@ -144,13 +151,15 @@ class MainWindow(QMainWindow):
     def update_metadata(self, metadata):
         self.update_status(f"Metadata received: {metadata.mUnderlying.decode('utf-8')}")
         self.setWindowTitle(f"Deribit Options Chain - {str(metadata.mUnderlying.decode('utf-8'))}")
+        if metadata.mIsSimulation == 1:
+            self.tab_instrument_info.set_simulation()
         for expiry in range(metadata.mNumExpiries):
             self.tab_instrument_info.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
-            if metadata.mIsSimulation == 1:
-                self.tab_instrument_info.set_simulation()
             self.tab_instrument_info.update()
             self.vol_fitting_window.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.update()
+            self.risk_window.add_expiry(str(metadata.mExpiries[expiry]))
+            self.risk_window.update()
 
     @pyqtSlot(str)
     def update_status(self, message):
