@@ -1,82 +1,38 @@
-from PyQt6.QtWidgets import QWidget, QTableWidget, QVBoxLayout, QHeaderView, QTableWidgetItem, QHBoxLayout, QRadioButton, QLabel, QButtonGroup, QPushButton
-from PyQt6.QtCore import pyqtSignal, QDateTime, Qt
-from PyQt6.QtGui import QFont, QColor, QKeySequence, QShortcut
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QButtonGroup, QPushButton
+from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtGui import QKeySequence, QShortcut
 import time
 from dropdown_selector import MultiSelectComboBox
 from range_slider import RangeSlider
-
-CALL_SUBSCRIPT_UNICODE = "\u1D9C"
-PUT_SUBSCRIPT_UNICODE = "\u209A"
+from copyable_table_widget import CopyableTableWidget
+from instruments_info_config import (
+    FIELD_TYPES,
+    COLUMN_CONFIG,
+    DEFAULT_DELTA_MIN,
+    DEFAULT_DELTA_MAX,
+    REFRESH_INTERVAL
+)
 
 
 class InstrumentsInfoWindow(QWidget):
     data = {}
     selected_expiry_date = 0
     last_updated = 0
-    REFRESH_INTERVAL = 1.0 # seconds
     tab_change_signal = pyqtSignal(str)
     is_simulation = False
     # Delta filter range (min, max)
-    delta_min = 0.0
-    delta_max = 1.0
-    
-    # Field type definitions for consistent formatting
-    FIELD_TYPES = {  # width, decimal_places, value_type
-        "gamma":        (46, 4, 'float'),  # Gamma values
-        "delta":        (45, 2, 'float'),  # Delta values
-        "vega":         (45, 2, 'float'),  # Vega values
-        "theta":        (45, 1, 'float'),  # Theta values
-        "volatility":   (45, 1, 'percentage'),  # IV, Fair IV values
-        "price":        (50, 4, 'float'),  # Bid, Ask, Fair Price
-        "position":     (35, 1, 'float'),  # Position size
-        "strike":       (60, 0, 'string'),  # Strike price (special formatting)
-        "button":       (50, 0, 'string'),  # Trade buttons
-    }
-    
-    # Column configuration: (name, field_type, source, field_name, apply_multiplier, color, tooltip)
-    # field_type: 'greek', 'volatility', 'price', 'position', or 'strike'
-    # source: 'call', 'put', or 'strike'
-    # field_name: attribute name from InstrumentInfoUI struct
-    # apply_multiplier: whether to apply USD/BTC multiplier
-    # color: background color for the column
-    # tooltip: description shown on hover
-    COLUMN_CONFIG = [
-        (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,            None,  None, "Buy call option"),
-        (f"Sell{CALL_SUBSCRIPT_UNICODE}",     "button",     "call",   None,            None,  None, "Sell call option"),
-        (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",        False, None, "Call Gamma: rate of change of delta"),
-        (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",        False, None, "Call Theta: time decay per day"),
-        (f"TbidIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mTargetIvBid",  False, None, "Call target implied volatility at bid price"),
-        (f"BidP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mBidPrice",     True,  None, "Call bid price (green if TV < bid)"),
-        (f"TV{CALL_SUBSCRIPT_UNICODE}",       "price",      "call",   "mFairPrice",    True,  Qt.GlobalColor.lightGray, "Call theoretical value (fair price)"),
-        (f"AskP{CALL_SUBSCRIPT_UNICODE}",     "price",      "call",   "mAskPrice",     True,  None, "Call ask price (red if TV > ask)"),
-        (f"TAskIV{CALL_SUBSCRIPT_UNICODE}",   "volatility", "call",   "mTargetIvAsk",  False, None, "Call target implied volatility at ask price"),
-        (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "vega",      "call",    "mVega",         False, QColor(173, 216, 230), "Call Vega: sensitivity to volatility"),
-        (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",        False, QColor(173, 216, 230), "Call Delta: price sensitivity to underlying"),
-        (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize", False, None, "Call position (green=long, red=short)"),
-        ("Strike",                            "strike",     "strike", None,            False, Qt.GlobalColor.yellow, "Strike price (ATM strikes highlighted)"),
-        (f"Fit_IV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFittedIv",     False, None, "Put fitted implied volatility"),
-        (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIv",       False, None, "Put fair implied volatility"),
-        (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize", False, None, "Put position (green=long, red=short)"),
-        (f"Delta{PUT_SUBSCRIPT_UNICODE}",     "delta",      "put",    "mDelta",        False, None, "Put Delta: price sensitivity to underlying"),
-        (f"Vega{PUT_SUBSCRIPT_UNICODE}",      "vega",       "put",    "mVega",         False, QColor(173, 216, 230), "Put Vega: sensitivity to volatility"),
-        (f"TbidIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mTargetIvBid",  False, None, "Put target implied volatility at bid price"),
-        (f"BidP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mBidPrice",     True,  None, "Put bid price (green if TV < bid)"),
-        (f"TV{PUT_SUBSCRIPT_UNICODE}",        "price",      "put",    "mFairPrice",    True,  Qt.GlobalColor.lightGray, "Put theoretical value (fair price)"),
-        (f"AskP{PUT_SUBSCRIPT_UNICODE}",      "price",      "put",    "mAskPrice",     True,  None, "Put ask price (red if TV > ask)"),
-        (f"TAskIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mTargetIvAsk",  False, None, "Put target implied volatility at ask price"),
-        (f"Theta{PUT_SUBSCRIPT_UNICODE}",     "theta",      "put",   "mTheta",         False, None, "Put Theta: time decay per day"),
-        (f"Buy{PUT_SUBSCRIPT_UNICODE}",       "button",     "put",    None,            None,  None, "Buy put option"),
-        (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,            None,  None, "Sell put option"),
-    ]
+    delta_min = DEFAULT_DELTA_MIN
+    delta_max = DEFAULT_DELTA_MAX
+    current_atm_strikes = []
     
     base_price = 0
     forward_price = 0
     multiplier = True
     
     # Generate derived attributes with width and decimal places from field types
-    @classmethod
-    def _get_width_decimals_type(cls, field_type):
-        return cls.FIELD_TYPES[field_type]
+    @staticmethod
+    def _get_width_decimals_type(field_type):
+        return FIELD_TYPES[field_type]
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -95,13 +51,12 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_layout = QHBoxLayout()
         self.expiry_radio_group = QButtonGroup(self)
         self.expiry_radio_buttons = []
-        self.time_label = QLabel("Time: 00:00:00")
         self.base_price_label = QLabel("BP: 0.0000")
         self.forward_price_label = QLabel("FP: 0.0000")
-        self.time_label.setFixedWidth(150)
+        
         self.base_price_label.setFixedWidth(110)
         self.forward_price_label.setFixedWidth(110)
-        self.expiry_layout.addWidget(self.time_label)
+
         self.expiry_layout.addWidget(self.base_price_label)
         self.expiry_layout.addWidget(self.forward_price_label)
         self.expiry_dropdown = MultiSelectComboBox()
@@ -139,36 +94,14 @@ class InstrumentsInfoWindow(QWidget):
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         save_shortcut.activated.connect(self.on_multiplier_changed)
 
-    def create_table_widget(self) -> QTableWidget:
-        widget = QTableWidget()
-        widget.setFont(QFont("Arial", 8))
-        widget.setStyleSheet("background-color: white;") 
+        self.strike_column_idx = [col[0] for col in COLUMN_CONFIG].index("Strike")
 
-        # set the horizontal columns
-        widget.setColumnCount(len(self.COLUMN_CONFIG))
-        widget.setHorizontalHeaderLabels([col[0] for col in self.COLUMN_CONFIG])
-        
-        # Set column widths and tooltips from field type configuration
-        for i, col_config in enumerate(self.COLUMN_CONFIG):
-            field_type = col_config[1]
-            tooltip = col_config[6] if len(col_config) > 6 else ""
-            width, _, _ = self._get_width_decimals_type(field_type)
-            widget.setColumnWidth(i, width)
-            
-            # Set tooltip for the header item
-            if tooltip:
-                header_item = widget.horizontalHeaderItem(i)
-                if header_item is None:
-                    header_item = QTableWidgetItem(col_config[0])
-                    widget.setHorizontalHeaderItem(i, header_item)
-                header_item.setToolTip(tooltip)
-
-        # set the vertical rows
-        widget.verticalHeader().setVisible(False)
-        widget.verticalHeader().setDefaultSectionSize(20)
-
-        widget.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+    def create_table_widget(self) -> CopyableTableWidget:
+        widget = CopyableTableWidget(
+            columns=[col[0] for col in COLUMN_CONFIG],
+            column_config=COLUMN_CONFIG,
+            field_types_getter=self._get_width_decimals_type
+        )
         return widget
 
     def format_cell_value(self, value, field_type):
@@ -180,7 +113,7 @@ class InstrumentsInfoWindow(QWidget):
         if value_type == "string":
             # Special formatting (like Strike which needs custom handling)
             return str(round(value, decimal_places))
-        elif field_type == "volatility":
+        elif value_type == "percentage":
             # Display volatility as percentage
             return f"{value * 100:.{decimal_places}f}%"
         elif field_type == "price":
@@ -191,8 +124,6 @@ class InstrumentsInfoWindow(QWidget):
             return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
-        self.time_label.setText(QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString("yyyy/MM/dd HH:mm:ss"))
-
         self.base_price = instruments_info.mBasePrice
         self.forward_price = instruments_info.mForwardPrice
         if instruments_info.mIsOption == 1:
@@ -246,8 +177,19 @@ class InstrumentsInfoWindow(QWidget):
         self.delta_max = max_val
         self.repaint(True)
 
+    def set_current_atm_strikes(self, data):
+        # Find the two strikes whose call delta are closest to 0.50 (ATM)
+        deltas = []
+        for strike_price in sorted(data.keys()):
+            call_info = data[strike_price][0]
+            if call_info and hasattr(call_info, 'mDelta'):
+                deltas.append((abs(call_info.mDelta - 0.50), strike_price))
+        # Sort by closeness to 0.50 and pick up to two closest strikes
+        deltas.sort()
+        self.current_atm_strikes = [strike for _, strike in deltas[:2]]
+
     def repaint(self, force=False):
-        if time.time() - self.last_updated < self.REFRESH_INTERVAL and not force:
+        if time.time() - self.last_updated < REFRESH_INTERVAL and not force:
             return
         self.last_updated = time.time()
         if int(self.selected_expiry_date) not in self.data:
@@ -276,28 +218,8 @@ class InstrumentsInfoWindow(QWidget):
         if self.instrument_info_table_widget.rowCount() != len(data):
             self.instrument_info_table_widget.setRowCount(len(data))
         
-        # Find the two nearest strikes to ATM (call delta = 0.50)
-        atm_strikes = []
-        min_delta_diff = float('inf')
-        
-        for strike_price in sorted(data.keys()):
-            call_info = data[strike_price][0]
-            if call_info and hasattr(call_info, 'mDelta'):
-                delta_diff = abs(call_info.mDelta - 0.50)
-                if delta_diff < min_delta_diff or len(atm_strikes) < 2:
-                    if len(atm_strikes) < 2:
-                        atm_strikes.append(strike_price)
-                        atm_strikes.sort()
-                        min_delta_diff = max(abs(data[s][0].mDelta - 0.50) for s in atm_strikes)
-                    elif delta_diff < min_delta_diff:
-                        # Replace the one with larger delta difference
-                        diffs = [(s, abs(data[s][0].mDelta - 0.50)) for s in atm_strikes]
-                        max_diff_strike = max(diffs, key=lambda x: x[1])[0]
-                        atm_strikes.remove(max_diff_strike)
-                        atm_strikes.append(strike_price)
-                        atm_strikes.sort()
-                        min_delta_diff = max(abs(data[s][0].mDelta - 0.50) for s in atm_strikes)
-            
+        self.set_current_atm_strikes(data)
+
         for strike_price in sorted(data.keys()):
             call_info = data[strike_price][0]
             put_info = data[strike_price][1]
@@ -308,23 +230,20 @@ class InstrumentsInfoWindow(QWidget):
                 print(f"No put info for strike price: {strike_price}")
                 continue
 
-            print(f"call_info.mToken: {call_info.mToken}")
-            print(f"put_info.mToken: {put_info.mToken}")
+            # print(f"call_info.mToken: {call_info.mToken}")
+            # print(f"put_info.mToken: {put_info.mToken}")
             multiplier = 1 if self.multiplier else self.base_price
             
             # Check if this strike is one of the ATM strikes
-            is_atm_strike = strike_price in atm_strikes
+            is_atm_strike = strike_price in self.current_atm_strikes
             
             # Iterate through all columns using COLUMN_CONFIG
-            for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(self.COLUMN_CONFIG):
+            for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
                 if source == "strike":
                     # Special formatting for strike price
                     strike_item = QTableWidgetItem(f"{strike_price/100}")
                     # Highlight ATM strikes in light gray, otherwise use configured color
-                    if is_atm_strike:
-                        strike_item.setBackground(Qt.GlobalColor.lightGray)
-                    elif color is not None:
-                        strike_item.setBackground(color)
+                    strike_item.setBackground(Qt.GlobalColor.lightGray if is_atm_strike else color if color is not None else strike_item.background())
                     self.instrument_info_table_widget.setItem(index, col_idx, strike_item)
                 elif field_type == "button":
                     if not self.is_simulation:
@@ -349,10 +268,7 @@ class InstrumentsInfoWindow(QWidget):
                         else:
                             item = QTableWidgetItem(self.format_cell_value(value, field_type))
                             # Green for long (positive), red for short (negative)
-                            if value > 0:
-                                item.setBackground(Qt.GlobalColor.green)
-                            else:
-                                item.setBackground(Qt.GlobalColor.red)
+                            item.setBackground(Qt.GlobalColor.green if value > 0 else Qt.GlobalColor.red)
                     else:
                         item = QTableWidgetItem(self.format_cell_value(value, field_type))
                     
@@ -378,33 +294,32 @@ class InstrumentsInfoWindow(QWidget):
             
             index += 1
         self.instrument_info_table_widget.update()
-        
-        # Store ATM strikes for centering functionality
-        self.current_atm_strikes = atm_strikes
     
     def center_atm_strikes(self):
         """
         Scroll the table to center the ATM strikes in the viewport.
-        """
-        if not hasattr(self, 'current_atm_strikes') or not self.current_atm_strikes:
+        """                
+        if int(self.selected_expiry_date) not in self.data or not self.current_atm_strikes:
             return
         
-        if int(self.selected_expiry_date) not in self.data:
-            return
-        
-        data = self.data[int(self.selected_expiry_date)]
-        sorted_strikes = sorted(data.keys())
-        
-        # Find the row index of the first ATM strike
+        # Search through table rows to find ATM strike
         atm_row_index = None
-        for idx, strike_price in enumerate(sorted_strikes):
-            if strike_price in self.current_atm_strikes:
-                atm_row_index = idx
-                break
+        for row in range(self.instrument_info_table_widget.rowCount()):
+            item = self.instrument_info_table_widget.item(row, self.strike_column_idx)
+            if item:
+                # Strike is displayed as divided by 100, so multiply back
+                try:
+                    strike_value = int(float(item.text()) * 100)
+                    if strike_value in self.current_atm_strikes:
+                        atm_row_index = row
+                        break
+                except (ValueError, AttributeError):
+                    continue
         
         if atm_row_index is not None:
+            print(f"Scrolling to ATM row {atm_row_index}")
             # Scroll to position the ATM strike in the middle of the viewport
             self.instrument_info_table_widget.scrollToItem(
-                self.instrument_info_table_widget.item(atm_row_index, 0),
-                QTableWidget.ScrollHint.PositionAtCenter
+                self.instrument_info_table_widget.item(atm_row_index, self.strike_column_idx),
+                CopyableTableWidget.ScrollHint.PositionAtCenter
             )
