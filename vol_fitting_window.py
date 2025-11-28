@@ -1,8 +1,7 @@
 import math
 import pyqtgraph as pg
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QButtonGroup, QRadioButton, QPushButton, QLabel
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QFont
 from dropdown_selector import MultiSelectComboBox
 
 pg.setConfigOption('background', 'w')
@@ -76,6 +75,7 @@ class VolFittingWindow(QWidget):
         # print(f"Setting Y range: {lower_y} to {upper_y} for vols {lowest_vol} to {highest_vol}")
         self.vol_fitting_plot.setYRange(lower_y, upper_y)
         
+        self.vol_fitting_plot.setTitle(f"Expiry Date: {vol_fitting.mExpiryDate}", color='k', size='12pt')
         # Store data for tooltip
         strikes = vol_fitting.mStrikes[:vol_fitting.mCount]
         self.plot_data = {
@@ -158,6 +158,7 @@ class VolFittingWindow(QWidget):
             # Store single selected expiry date
             self.selected_expiry_date = int(selected_items[0])
             self.expiry_dropdown.set_text(selected_items[0])
+            self.vol_fitting_plot.clear()  # Clear the existing plot
             self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
 
     def on_mouse_moved(self, pos):
