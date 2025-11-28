@@ -19,6 +19,10 @@ class VolFittingWindow(QWidget):
 
         self.vol_fitting_layout = QVBoxLayout(self)
         self.expiry_layout = QHBoxLayout()
+        
+        self.error_label = QLabel("Error: 0.0000")
+        self.error_label.setFixedWidth(150)
+        self.expiry_layout.addWidget(self.error_label, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.expiry_dropdown = MultiSelectComboBox()
         self.expiry_dropdown.setFixedWidth(150)
@@ -57,7 +61,7 @@ class VolFittingWindow(QWidget):
         return plot_widget
 
     def update_vol_fitting(self, timestamp, vol_fitting):
-        # print(f"Updating vol fitting for expiry date: {timestamp} {vol_fitting.mExpiryDate} {vol_fitting.mCount}")
+        self.error_label.setText(f"Error: {vol_fitting.mErrorFit:0.5f}")
         if vol_fitting.mCount > 59:
             print(f"Vol fitting count is too high: {vol_fitting.mCount}")
             return

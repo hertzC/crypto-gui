@@ -43,6 +43,8 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mBidPrice;
             double mAskPrice;
             double mFairPrice;
+            double mFairBidPrice;
+            double mFairAskPrice;
             double mPositionSize;
             double mStrikePrice;
             uint8_t mIsOption;
@@ -74,6 +76,7 @@ class VolFittingUI(cstruct.MemCStruct):
         struct {
             uint32_t mCount;
             uint32_t mExpiryDate;
+            double mErrorFit;
             float mStrikes[60];
             float mTargetIvBid[60];
             float mTargetIvAsk[60];
