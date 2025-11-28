@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QHeaderView,
     QTabWidget
 )
-from PyQt6.QtCore import QThread, pyqtSlot
+from PyQt6.QtCore import QDateTime, Qt, QThread, pyqtSlot
 from udp_worker import UDPWorker
 from udp_sender import UDPSender
 from parser import Parser
@@ -24,9 +24,9 @@ from parameter_window import ParameterWindow
 from risk_window import RiskWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
-UDP_PORT = 25005      # Port to listen on
+UDP_PORT = 25006      # Port to listen on
 UDP_SEND_IP = "127.0.0.1"
-UDP_SEND_PORT = 35005
+UDP_SEND_PORT = 35006
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         # Status and Control Bar
         control_layout = QHBoxLayout()
         self.status_label = QLabel("Status: Not Listening")
+        self.updated_time_label = QLabel("Last Updated: 00:00:00")
         self.request_metadata_button = QPushButton("Request Metadata")
         self.request_metadata_button.clicked.connect(self.request_metadata)
         
@@ -83,6 +84,7 @@ class MainWindow(QMainWindow):
         self.layout.addWidget(self.tabs)
 
         control_layout.addWidget(self.status_label)
+        control_layout.addWidget(self.updated_time_label)
         control_layout.addStretch()
         control_layout.addWidget(self.request_metadata_button)
         self.layout.addLayout(control_layout)
@@ -112,12 +114,15 @@ class MainWindow(QMainWindow):
 
     def update_base_price(self, timestamp, base_price):
         self.base_price_window.update_base_price(timestamp, base_price)
+        self.update_time_label(timestamp)
 
     def update_instruments_info(self, timestamp, instruments_info):
         self.tab_instrument_info.update_instruments_info(timestamp, instruments_info)
+        self.update_time_label(timestamp)
 
     def update_vol_fitting(self, timestamp, vol_fitting):
         self.vol_fitting_window.update_vol_fitting(timestamp, vol_fitting)
+        self.update_time_label(timestamp)
 
     def handle_expiry_radio_changed(self, tab_code):
         self.udp_sender.send(tab_code)
@@ -165,6 +170,11 @@ class MainWindow(QMainWindow):
     def update_status(self, message):
         """Updates the status label."""
         self.status_label.setText(message)
+
+    
+    @pyqtSlot(str)
+    def update_time_label(self, timestamp):
+        self.updated_time_label.setText(f"Last Updated: {QDateTime.fromSecsSinceEpoch(timestamp, Qt.TimeSpec.UTC).toString('yyyy/MM/dd HH:mm:ss')}")
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
