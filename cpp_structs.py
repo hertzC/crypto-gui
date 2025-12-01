@@ -42,6 +42,7 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mForwardPrice;
             double mBidPrice;
             double mAskPrice;
+            double mFittedPrice;
             double mFairPrice;
             double mFairBidPrice;
             double mFairAskPrice;
