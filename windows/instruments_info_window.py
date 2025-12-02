@@ -2,10 +2,10 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTableWidgetItem, QHBoxLayout,
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
 import time
-from dropdown_selector import MultiSelectComboBox
-from range_slider import RangeSlider
-from copyable_table_widget import CopyableTableWidget
-from instruments_info_config import (
+from widgets.dropdown_selector import MultiSelectComboBox
+from widgets.range_slider import RangeSlider
+from widgets.copyable_table_widget import CopyableTableWidget
+from config.instruments_info_config import (
     FIELD_TYPES,
     COLUMN_CONFIG,
     DEFAULT_DELTA_MIN,
@@ -248,7 +248,7 @@ class InstrumentsInfoWindow(QWidget):
                 elif field_type == "button":
                     if not self.is_simulation:
                         continue  # Skip buttons in non-simulation mode
-                    trade_button = QPushButton(col_name)
+                    trade_button = QPushButton(col_name[0])
                     token = call_info.mToken if source == "call" else put_info.mToken
                     trade_button.clicked.connect(lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": self.handle_trade_button_clicked(row, token, buy))
                     self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
@@ -282,9 +282,9 @@ class InstrumentsInfoWindow(QWidget):
                             cell_color = Qt.GlobalColor.green
                     elif field_name == "mAskPrice":
                         # Highlight ask if TV > ask (we can buy below fair value)
-                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice:
+                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice and call_info.mAskPrice != 0:
                             cell_color = Qt.GlobalColor.red
-                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice:
+                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice and put_info.mAskPrice != 0:
                             cell_color = Qt.GlobalColor.red
                     
                     # Apply color if not already set by position coloring

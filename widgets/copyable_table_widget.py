@@ -12,7 +12,7 @@ class CopyableTableWidget(QTableWidget):
     Supports automatic column width and tooltip configuration.
     """
     
-    def __init__(self, columns: list, parent=None, row_size=20, font_type: QFont=QFont("Arial", 8), 
+    def __init__(self, columns: list, parent=None, row_size=20, font_type:str ="Arial", font_size: int=8, 
                  background_color: str="white", column_config: list=None, field_types_getter=None):
         """
         Args:
@@ -43,7 +43,7 @@ class CopyableTableWidget(QTableWidget):
         self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
-        self.setFont(font_type)
+        self.setFont(QFont(font_type, font_size))
         self.setStyleSheet(f"background-color: {background_color};")
         
         # Configure column widths and tooltips if configuration is provided

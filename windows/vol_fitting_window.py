@@ -2,7 +2,7 @@ import math
 import pyqtgraph as pg
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtCore import pyqtSignal, Qt
-from dropdown_selector import MultiSelectComboBox
+from widgets.dropdown_selector import MultiSelectComboBox
 
 pg.setConfigOption('background', 'w')
 

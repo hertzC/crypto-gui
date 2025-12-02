@@ -17,22 +17,22 @@ from udp_worker import UDPWorker
 from udp_sender import UDPSender
 from parser import Parser
 from cpp_structs import BasePriceUI
-from base_price_window import BasePriceWindow
-from instruments_info_window import InstrumentsInfoWindow
-from vol_fitting_window import VolFittingWindow
-from parameter_window import ParameterWindow
-from risk_window import RiskWindow
+from windows.base_price_window import BasePriceWindow
+from windows.instruments_info_window import InstrumentsInfoWindow
+from windows.vol_fitting_window import VolFittingWindow
+from windows.parameter_window import ParameterWindow
+from windows.risk_window import RiskWindow
 # --- Configuration ---
 UDP_IP = "127.0.0.1"  # Listen on localhost
-UDP_PORT = 25005      # Port to listen on
+UDP_PORT = 25006      # Port to listen on
 UDP_SEND_IP = "127.0.0.1"
-UDP_SEND_PORT = 35005
+UDP_SEND_PORT = 35006
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("BTCUSD Deribit Options Chain")
-        self.setGeometry(100, 100, 1280, 820)
+        self.setGeometry(100, 100, 1400, 820)
         # self.showFullScreen()
 
         # --- Member Variables ---
