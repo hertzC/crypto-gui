@@ -35,7 +35,3 @@ RISK_COLUMN_CONFIG = [
 ]
 for display_name, field_name, field_type, tooltip in RISK_FIELDS:
     RISK_COLUMN_CONFIG.append((display_name, field_type, field_name, tooltip))
-
-def get_field_type_info(field_type):
-    """Get (width, decimals, type) from field_type"""
-    return FIELD_TYPES.get(field_type, (80, 2, 'float'))

@@ -9,24 +9,6 @@ from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 class BasePriceWindow(QWidget):
     data = {}
 
-    @staticmethod
-    def _get_width_decimals_type(field_type):
-        return FIELD_TYPES[field_type]
-    
-    def format_cell_value(self, value, field_type):
-        """
-        Format a cell value based on the field type configuration.
-        Returns a formatted string.
-        """
-        _, decimal_places, value_type = self._get_width_decimals_type(field_type)
-        if value_type == "string":
-            return str(value)
-        elif value_type == "percentage":
-            # Display volatility as percentage
-            return f"{value * 100:.{decimal_places}f}%"
-        else:
-            return f"{value:.{decimal_places}f}"
-
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Base Price")
@@ -88,7 +70,7 @@ class BasePriceWindow(QWidget):
             font_size=10,
             background_color="white",
             column_config=COLUMN_CONFIG,
-            field_types_getter=self._get_width_decimals_type,
+            field_types=FIELD_TYPES,
         )
         return widget
 
@@ -119,7 +101,7 @@ class BasePriceWindow(QWidget):
                     value = getattr(data_obj, field_name)
                 
                 # Format and set the item
-                item = QTableWidgetItem(self.format_cell_value(value, field_type))
+                item = QTableWidgetItem(self.base_price_table_widget.format_cell_value(value, field_type))
                 self.base_price_table_widget.setItem(index, col_idx, item)
             
             # Collect data for plotting term structure: x as expiry datetime

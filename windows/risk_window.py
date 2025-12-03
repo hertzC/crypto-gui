@@ -6,7 +6,7 @@ from widgets.copyable_table_widget import CopyableTableWidget
 from config.risk_window_config import (
     RISK_FIELDS,
     RISK_COLUMN_CONFIG,
-    get_field_type_info
+    FIELD_TYPES
 )
 
 class RiskWindow(QWidget):
@@ -30,7 +30,7 @@ class RiskWindow(QWidget):
         self.risk_table = CopyableTableWidget(
             columns=headers,
             column_config=RISK_COLUMN_CONFIG,
-            field_types_getter=get_field_type_info
+            field_types=FIELD_TYPES
         )
         self.risk_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.risk_layout.addWidget(self.risk_table)

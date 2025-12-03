@@ -7,8 +7,7 @@ from config.parameter_window_config import (
     VOL_RETREAT_COLUMNS,
     OTHER_RETREAT_PARAMS,
     VOL_RETREAT_COLUMN_CONFIG,
-    FIELD_TYPES,
-    get_field_type_info
+    FIELD_TYPES
 )
 
 class ParameterWindow(QWidget):
@@ -34,7 +33,7 @@ class ParameterWindow(QWidget):
             columns=headers,
             font_size=10,
             column_config=VOL_RETREAT_COLUMN_CONFIG,
-            field_types_getter=get_field_type_info
+            field_types=FIELD_TYPES
         )
         # Hide vertical header since we have an Expiry column
         self.vol_retreat_table.verticalHeader().setVisible(False)

@@ -37,7 +37,3 @@ for col in VOL_RETREAT_COLUMNS:
             (col, "value", False, f"{col} retreat multiplier value"),
             (f"{col} (edit)", "edit", True, f"Edit {col} retreat multiplier"),
         ])
-
-def get_field_type_info(field_type):
-    """Get (width, decimals, type) from field_type"""
-    return FIELD_TYPES.get(field_type, (70, 2, 'float'))

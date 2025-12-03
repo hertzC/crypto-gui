@@ -10,6 +10,7 @@ from config.instruments_info_config import (
     COLUMN_CONFIG,
     DEFAULT_DELTA_MIN,
     DEFAULT_DELTA_MAX,
+    USD_MODE_PRICE_DECIMALS,
     REFRESH_INTERVAL
 )
 
@@ -28,11 +29,6 @@ class InstrumentsInfoWindow(QWidget):
     base_price = 0
     forward_price = 0
     multiplier = True
-    
-    # Generate derived attributes with width and decimal places from field types
-    @staticmethod
-    def _get_width_decimals_type(field_type):
-        return FIELD_TYPES[field_type]
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -100,28 +96,10 @@ class InstrumentsInfoWindow(QWidget):
         widget = CopyableTableWidget(
             columns=[col[0] for col in COLUMN_CONFIG],
             column_config=COLUMN_CONFIG,
-            field_types_getter=self._get_width_decimals_type
+            field_types=FIELD_TYPES,
+            usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
         return widget
-
-    def format_cell_value(self, value, field_type):
-        """
-        Format a cell value based on the field type configuration.
-        Returns a formatted string.
-        """
-        _, decimal_places, value_type = self._get_width_decimals_type(field_type)
-        if value_type == "string":
-            # Special formatting (like Strike which needs custom handling)
-            return str(round(value, decimal_places))
-        elif value_type == "percentage":
-            # Display volatility as percentage
-            return f"{value * 100:.{decimal_places}f}%"
-        elif field_type == "price":
-            if value == 0:
-                return ""  # Empty string for no prices
-            return f"{value:.{decimal_places}f}" if self.multiplier else f"{value:.1f}"
-        else:
-            return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
         self.base_price = instruments_info.mBasePrice
@@ -141,6 +119,7 @@ class InstrumentsInfoWindow(QWidget):
     def on_multiplier_changed(self):
         self.multiplier = not self.multiplier
         self.multiplier_button.setText("USD" if self.multiplier else "BTC")
+        self.instrument_info_table_widget.set_price_mode(self.multiplier)
         self.repaint()
 
     def set_simulation(self):
@@ -266,11 +245,11 @@ class InstrumentsInfoWindow(QWidget):
                         if value == 0:
                             item = QTableWidgetItem("")
                         else:
-                            item = QTableWidgetItem(self.format_cell_value(value, field_type))
+                            item = QTableWidgetItem(self.instrument_info_table_widget.format_cell_value(value, field_type))
                             # Green for long (positive), red for short (negative)
                             item.setBackground(Qt.GlobalColor.green if value > 0 else Qt.GlobalColor.red)
                     else:
-                        item = QTableWidgetItem(self.format_cell_value(value, field_type))
+                        item = QTableWidgetItem(self.instrument_info_table_widget.format_cell_value(value, field_type))
                     
                     # Determine cell color based on bid/ask vs TV comparison
                     cell_color = color
