@@ -28,7 +28,7 @@ class InstrumentsInfoWindow(QWidget):
     
     base_price = 0
     forward_price = 0
-    multiplier = True
+    usd_mode = True
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -61,7 +61,7 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        self.multiplier_button = QPushButton("USD" if self.multiplier else "BTC")
+        self.multiplier_button = QPushButton("USD" if self.usd_mode else "BTC")
         self.multiplier_button.setFixedWidth(80)
         self.multiplier_button.clicked.connect(self.on_multiplier_changed)
         self.expiry_layout.addWidget(self.multiplier_button, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -117,9 +117,9 @@ class InstrumentsInfoWindow(QWidget):
             self.repaint()
 
     def on_multiplier_changed(self):
-        self.multiplier = not self.multiplier
-        self.multiplier_button.setText("USD" if self.multiplier else "BTC")
-        self.instrument_info_table_widget.set_price_mode(self.multiplier)
+        self.usd_mode = not self.usd_mode
+        self.multiplier_button.setText("USD" if self.usd_mode else "BTC")
+        self.instrument_info_table_widget.set_price_mode(self.usd_mode)
         self.repaint()
 
     def set_simulation(self):
@@ -211,7 +211,7 @@ class InstrumentsInfoWindow(QWidget):
 
             # print(f"call_info.mToken: {call_info.mToken}")
             # print(f"put_info.mToken: {put_info.mToken}")
-            multiplier = 1 if self.multiplier else self.base_price
+            multiplier = self.base_price if self.usd_mode else 1
             
             # Check if this strike is one of the ATM strikes
             is_atm_strike = strike_price in self.current_atm_strikes
