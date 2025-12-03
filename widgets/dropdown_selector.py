@@ -104,4 +104,3 @@ class MultiSelectComboBox(QComboBox):
             self.list_view.item(i).text()
             for i in range(self.list_view.count())
         ]
-    

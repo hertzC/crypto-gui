@@ -2,14 +2,15 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTableWidgetItem, QHBoxLayout,
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
 import time
-from dropdown_selector import MultiSelectComboBox
-from range_slider import RangeSlider
-from copyable_table_widget import CopyableTableWidget
-from instruments_info_config import (
+from widgets.dropdown_selector import MultiSelectComboBox
+from widgets.range_slider import RangeSlider
+from widgets.copyable_table_widget import CopyableTableWidget
+from config.instruments_info_config import (
     FIELD_TYPES,
     COLUMN_CONFIG,
     DEFAULT_DELTA_MIN,
     DEFAULT_DELTA_MAX,
+    USD_MODE_PRICE_DECIMALS,
     REFRESH_INTERVAL
 )
 
@@ -27,12 +28,7 @@ class InstrumentsInfoWindow(QWidget):
     
     base_price = 0
     forward_price = 0
-    multiplier = True
-    
-    # Generate derived attributes with width and decimal places from field types
-    @staticmethod
-    def _get_width_decimals_type(field_type):
-        return FIELD_TYPES[field_type]
+    usd_mode = True
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -65,7 +61,7 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        self.multiplier_button = QPushButton("USD" if self.multiplier else "BTC")
+        self.multiplier_button = QPushButton("USD" if self.usd_mode else "BTC")
         self.multiplier_button.setFixedWidth(80)
         self.multiplier_button.clicked.connect(self.on_multiplier_changed)
         self.expiry_layout.addWidget(self.multiplier_button, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -100,28 +96,10 @@ class InstrumentsInfoWindow(QWidget):
         widget = CopyableTableWidget(
             columns=[col[0] for col in COLUMN_CONFIG],
             column_config=COLUMN_CONFIG,
-            field_types_getter=self._get_width_decimals_type
+            field_types=FIELD_TYPES,
+            usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
         return widget
-
-    def format_cell_value(self, value, field_type):
-        """
-        Format a cell value based on the field type configuration.
-        Returns a formatted string.
-        """
-        _, decimal_places, value_type = self._get_width_decimals_type(field_type)
-        if value_type == "string":
-            # Special formatting (like Strike which needs custom handling)
-            return str(round(value, decimal_places))
-        elif value_type == "percentage":
-            # Display volatility as percentage
-            return f"{value * 100:.{decimal_places}f}%"
-        elif field_type == "price":
-            if value == 0:
-                return ""  # Empty string for no prices
-            return f"{value:.{decimal_places}f}" if self.multiplier else f"{value:.1f}"
-        else:
-            return f"{value:.{decimal_places}f}"
 
     def update_instruments_info(self, timestamp, instruments_info):
         self.base_price = instruments_info.mBasePrice
@@ -139,8 +117,9 @@ class InstrumentsInfoWindow(QWidget):
             self.repaint()
 
     def on_multiplier_changed(self):
-        self.multiplier = not self.multiplier
-        self.multiplier_button.setText("USD" if self.multiplier else "BTC")
+        self.usd_mode = not self.usd_mode
+        self.multiplier_button.setText("USD" if self.usd_mode else "BTC")
+        self.instrument_info_table_widget.set_price_mode(self.usd_mode)
         self.repaint()
 
     def set_simulation(self):
@@ -232,7 +211,7 @@ class InstrumentsInfoWindow(QWidget):
 
             # print(f"call_info.mToken: {call_info.mToken}")
             # print(f"put_info.mToken: {put_info.mToken}")
-            multiplier = 1 if self.multiplier else self.base_price
+            multiplier = self.base_price if self.usd_mode else 1
             
             # Check if this strike is one of the ATM strikes
             is_atm_strike = strike_price in self.current_atm_strikes
@@ -248,7 +227,7 @@ class InstrumentsInfoWindow(QWidget):
                 elif field_type == "button":
                     if not self.is_simulation:
                         continue  # Skip buttons in non-simulation mode
-                    trade_button = QPushButton(col_name)
+                    trade_button = QPushButton(col_name[0])
                     token = call_info.mToken if source == "call" else put_info.mToken
                     trade_button.clicked.connect(lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": self.handle_trade_button_clicked(row, token, buy))
                     self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
@@ -266,11 +245,11 @@ class InstrumentsInfoWindow(QWidget):
                         if value == 0:
                             item = QTableWidgetItem("")
                         else:
-                            item = QTableWidgetItem(self.format_cell_value(value, field_type))
+                            item = QTableWidgetItem(self.instrument_info_table_widget.format_cell_value(value, field_type))
                             # Green for long (positive), red for short (negative)
                             item.setBackground(Qt.GlobalColor.green if value > 0 else Qt.GlobalColor.red)
                     else:
-                        item = QTableWidgetItem(self.format_cell_value(value, field_type))
+                        item = QTableWidgetItem(self.instrument_info_table_widget.format_cell_value(value, field_type))
                     
                     # Determine cell color based on bid/ask vs TV comparison
                     cell_color = color
@@ -282,9 +261,9 @@ class InstrumentsInfoWindow(QWidget):
                             cell_color = Qt.GlobalColor.green
                     elif field_name == "mAskPrice":
                         # Highlight ask if TV > ask (we can buy below fair value)
-                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice:
+                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice and call_info.mAskPrice != 0:
                             cell_color = Qt.GlobalColor.red
-                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice:
+                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice and put_info.mAskPrice != 0:
                             cell_color = Qt.GlobalColor.red
                     
                     # Apply color if not already set by position coloring
