@@ -31,6 +31,20 @@ class BasePriceUI(cstruct.MemCStruct):
         }
     """
 
+class VolParamsUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            double mVolRef;
+            double mSlope;
+            double mPutCurve;
+            double mCallCurve;
+            double mDownCutoff;
+            double mUpCutoff;
+            double mDownSmoothing;
+            double mUpSmoothing;
+        }
+    """
+
 class InstrumentInfoUI(cstruct.MemCStruct):
     __def__ = """
         struct {
@@ -41,7 +55,9 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mBasePrice;
             double mForwardPrice;
             double mBidPrice;
+            double mBidQty;
             double mAskPrice;
+            double mAskQty;
             double mFittedPrice;
             double mFairPrice;
             double mFairBidPrice;
@@ -58,6 +74,12 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mTargetIvAsk;
             double mFittedIv;
             double mFairIv;
+            struct VolParamsUI mVolParamsFitted;
+            struct VolParamsUI mVolParamsFair;
+            double mSensitivityToVolRef;
+            double mSensitivityToSlope;
+            double mSensitivityToPutCurve;
+            double mSensitivityToCallCurve;
         }
     """
 

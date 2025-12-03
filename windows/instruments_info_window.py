@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QButtonGroup, QPushButton
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QButtonGroup, QPushButton, QTableWidget, QHeaderView
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 import time
@@ -75,9 +75,24 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.atm_button.setFixedWidth(100)
         self.atm_button.clicked.connect(self.center_atm_strikes)
         self.expiry_layout.addWidget(self.atm_button, alignment=Qt.AlignmentFlag.AlignLeft)
-
-        self.instrument_info_table_widget = self.create_table_widget()        
         self.instrument_info_layout.addLayout(self.expiry_layout)
+
+
+
+
+        self.vol_table_widget = QTableWidget()
+        self.instrument_info_layout.addWidget(self.vol_table_widget)
+        columns = ["Vol Ref", "Slope", "Put Curve", "Call Curve", "Down Cutoff", "Up Cutoff", "Down Smoothing", "Up Smoothing"]
+        self.vol_table_widget.setColumnCount(len(columns))
+        self.vol_table_widget.setHorizontalHeaderLabels(columns)
+        self.vol_table_widget.setRowCount(2)
+        self.vol_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        rows = ["Fitted", "Fair"]
+        self.vol_table_widget.setVerticalHeaderLabels(rows)
+        self.vol_table_widget.setMinimumHeight(self.vol_table_widget.verticalHeader().length())
+        self.vol_table_widget.setMaximumHeight(self.vol_table_widget.verticalHeader().length() + self.vol_table_widget.horizontalHeader().height())
+    
+        self.instrument_info_table_widget = self.create_table_widget()        
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
@@ -326,6 +341,30 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 self.instrument_info_table_widget.setItem(index, col_idx, item)
             
             index += 1
+        
+
+
+        fitted_vol_params = data[sorted(data.keys())[0]][0].mVolParamsFitted
+        fair_vol_params = data[sorted(data.keys())[0]][0].mVolParamsFair
+        self.vol_table_widget.setItem(0, 0, QTableWidgetItem(f"{fitted_vol_params.mVolRef:.4f}"))
+        self.vol_table_widget.setItem(0, 1, QTableWidgetItem(f"{fitted_vol_params.mSlope:.4f}"))
+        self.vol_table_widget.setItem(0, 2, QTableWidgetItem(f"{fitted_vol_params.mPutCurve:.4f}"))
+        self.vol_table_widget.setItem(0, 3, QTableWidgetItem(f"{fitted_vol_params.mCallCurve:.4f}"))
+        self.vol_table_widget.setItem(0, 4, QTableWidgetItem(f"{fitted_vol_params.mDownCutoff:.4f}"))
+        self.vol_table_widget.setItem(0, 5, QTableWidgetItem(f"{fitted_vol_params.mUpCutoff:.4f}"))
+        self.vol_table_widget.setItem(0, 6, QTableWidgetItem(f"{fitted_vol_params.mDownSmoothing:.4f}"))
+        self.vol_table_widget.setItem(0, 7, QTableWidgetItem(f"{fitted_vol_params.mUpSmoothing:.4f}"))
+
+        self.vol_table_widget.setItem(1, 0, QTableWidgetItem(f"{fair_vol_params.mVolRef:.4f}"))
+        self.vol_table_widget.setItem(1, 1, QTableWidgetItem(f"{fair_vol_params.mSlope:.4f}"))
+        self.vol_table_widget.setItem(1, 2, QTableWidgetItem(f"{fair_vol_params.mPutCurve:.4f}"))
+        self.vol_table_widget.setItem(1, 3, QTableWidgetItem(f"{fair_vol_params.mCallCurve:.4f}"))
+        self.vol_table_widget.setItem(1, 4, QTableWidgetItem(f"{fair_vol_params.mDownCutoff:.4f}"))
+        self.vol_table_widget.setItem(1, 5, QTableWidgetItem(f"{fair_vol_params.mUpCutoff:.4f}"))
+        self.vol_table_widget.setItem(1, 6, QTableWidgetItem(f"{fair_vol_params.mDownSmoothing:.4f}"))
+        self.vol_table_widget.setItem(1, 7, QTableWidgetItem(f"{fair_vol_params.mUpSmoothing:.4f}"))
+
+
         self.instrument_info_table_widget.update()
     
     def center_atm_strikes(self):
