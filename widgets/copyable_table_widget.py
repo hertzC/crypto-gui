@@ -2,24 +2,44 @@
 CopyableTableWidget: QTableWidget subclass with copy/paste functionality and formatting
 """
 
-from PyQt6.QtWidgets import QTableWidget, QPushButton, QApplication, QHeaderView
+from enum import Enum, Flag, auto
+from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QPushButton, QApplication, QHeaderView
 from PyQt6.QtGui import QKeySequence, QShortcut, QFont
+from PyQt6.QtCore import Qt
 
 
-# Default field type definitions: (width, decimal_places, value_type)
+class ValueType(Enum):
+    """Enum for cell value formatting types."""
+    STRING = 'string'
+    FLOAT = 'float'
+    PERCENTAGE = 'percentage'
+    FLOAT_EMPTY = 'float_empty'  # Shows empty string for zero values
+
+
+class FontStyle(Flag):
+    """Flag enum for cell font/display styles. Can be combined with |"""
+    NONE = 0
+    BOLD = auto()              # Bold text
+    ITALIC = auto()            # Italic text
+    THOUSANDS = auto()         # Add thousand separators
+    RED_NEGATIVE = auto()      # Red text if value is negative
+    EMPTY_ZERO = auto()        # Show empty string if value is 0
+
+
+# Default field type definitions: (width, decimal_places, value_type, style)
 DEFAULT_FIELD_TYPES = {
-    "string":       (70, 0, 'string'),
-    "float":        (70, 2, 'float'),
-    "percentage":   (70, 2, 'percentage'),
-    "price":        (70, 4, 'float'),
-    "price_empty":  (70, 4, 'float_empty'),  # Shows empty string for zero
-    "delta":        (50, 2, 'float'),
-    "gamma":        (50, 4, 'float'),
-    "vega":         (50, 2, 'float'),
-    "theta":        (50, 1, 'float'),
-    "volatility":   (50, 1, 'percentage'),
-    "expiry":       (80, 0, 'string'),
-    "position":     (40, 1, 'float_empty'),  # Position: empty for zero
+    "string":       (70, 0, ValueType.STRING, FontStyle.NONE),
+    "float":        (70, 2, ValueType.FLOAT, FontStyle.THOUSANDS),
+    "percentage":   (70, 2, ValueType.PERCENTAGE, FontStyle.NONE),
+    "price":        (70, 4, ValueType.FLOAT, FontStyle.THOUSANDS),
+    "price_empty":  (70, 4, ValueType.FLOAT, FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO),
+    "delta":        (50, 2, ValueType.FLOAT, FontStyle.NONE),
+    "gamma":        (50, 4, ValueType.FLOAT, FontStyle.NONE),
+    "vega":         (50, 2, ValueType.FLOAT, FontStyle.NONE),
+    "theta":        (50, 1, ValueType.FLOAT, FontStyle.NONE),
+    "volatility":   (50, 1, ValueType.PERCENTAGE, FontStyle.NONE),
+    "expiry":       (80, 0, ValueType.STRING, FontStyle.NONE),
+    "position":     (40, 1, ValueType.FLOAT, FontStyle.EMPTY_ZERO),
 }
 
 
@@ -62,13 +82,13 @@ class CopyableTableWidget(QTableWidget):
         # set the horizontal columns
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(columns)
+        self.horizontalHeader().setSectionsMovable(True)
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
         # set the vertical rows
         self.verticalHeader().setVisible(False)
         self.verticalHeader().setDefaultSectionSize(row_size)
-
         self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
         self.setFont(QFont(font_type, font_size))
         self.setStyleSheet(f"background-color: {background_color};")
@@ -78,8 +98,12 @@ class CopyableTableWidget(QTableWidget):
             self._configure_columns(column_config)
     
     def get_field_type_info(self, field_type):
-        """Get (width, decimals, value_type) for a field type."""
-        return self.field_types.get(field_type, (70, 2, 'float'))
+        """Get (width, decimals, value_type, style) for a field type."""
+        info = self.field_types.get(field_type, (70, 2, ValueType.FLOAT, FontStyle.NONE))
+        # Handle backward compatibility with 3-tuple configs
+        if len(info) == 3:
+            return (*info, FontStyle.NONE)
+        return info
     
     def set_price_mode(self, is_usd: bool):
         """Set price display mode: True = USD (1 d.p.), False = BTC (field_type decimals)."""
@@ -96,36 +120,71 @@ class CopyableTableWidget(QTableWidget):
         Returns:
             Formatted string representation of the value
         """
-        width, decimal_places, value_type = self.get_field_type_info(field_type)
+        width, decimal_places, value_type, style = self.get_field_type_info(field_type)
         
         # For price types in USD mode, use configured decimal places
         if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty'):
             decimal_places = self.usd_price_decimals
         
-        if value_type == "string":
+        # Check for empty zero
+        if FontStyle.EMPTY_ZERO in style and value == 0:
+            return ""
+        
+        if value_type == ValueType.STRING:
             return str(value)
-        elif value_type == "percentage":
+        elif value_type == ValueType.PERCENTAGE:
             return f"{value * 100:.{decimal_places}f}%"
-        elif value_type == "float_empty":
-            # Return empty string for zero values
-            if value == 0:
-                return ""
-            return f"{value:.{decimal_places}f}"
+        elif value_type == ValueType.FLOAT_EMPTY:
+            # Legacy support for FLOAT_EMPTY value type
+            return f"{value:,.{decimal_places}f}" if value != 0 else ""
         else:
-            # Default float formatting
-            return f"{value:.{decimal_places}f}"
+            # Float formatting with optional thousands separator
+            if FontStyle.THOUSANDS in style:
+                return f"{value:,.{decimal_places}f}"
+            else:
+                return f"{value:.{decimal_places}f}"
+    
+    def create_styled_item(self, value, field_type):
+        """
+        Create a QTableWidgetItem with proper formatting and styling based on field type.
+        
+        Args:
+            value: The value to format
+            field_type: Key into field_types dict
+        
+        Returns:
+            QTableWidgetItem with formatted text and applied styles
+        """
+        width, decimal_places, value_type, style = self.get_field_type_info(field_type)
+        
+        # Format the text
+        text = self.format_cell_value(value, field_type)
+        item = QTableWidgetItem(text)
+        
+        # Apply font styles
+        font = item.font()
+        if FontStyle.BOLD in style:
+            font.setBold(True)
+        if FontStyle.ITALIC in style:
+            font.setItalic(True)
+        if font.bold() or font.italic():
+            item.setFont(font)
+        
+        # Apply red color for negative values
+        if FontStyle.RED_NEGATIVE in style and isinstance(value, (int, float)) and value < 0:
+            item.setForeground(Qt.GlobalColor.red)
+        
+        return item
     
     def _configure_columns(self, column_config):
         """Set column widths and tooltips based on configuration."""
-        from PyQt6.QtWidgets import QTableWidgetItem
-        
         for i, col_config in enumerate(column_config):
             field_type = col_config[1]
             # Get tooltip from the last element if it exists
             tooltip = col_config[-1] if len(col_config) > 2 and isinstance(col_config[-1], str) else ""
             
             # Get width from field type
-            width, _, _ = self.get_field_type_info(field_type)
+            width, _, _, _ = self.get_field_type_info(field_type)
             self.setColumnWidth(i, width)
             
             # Set tooltip for the header item
@@ -139,6 +198,7 @@ class CopyableTableWidget(QTableWidget):
     def copy_selection(self):
         """
         Copy selected cells to clipboard in tab-delimited format.
+        Copies raw data without thousand separators.
         """
         selection = self.selectedRanges()
         if not selection:
@@ -156,7 +216,9 @@ class CopyableTableWidget(QTableWidget):
             for col in cols:
                 item = self.item(row, col)
                 if item:
-                    row_data.append(item.text())
+                    # Remove thousand separators (commas) for raw data
+                    raw_text = item.text().replace(",", "")
+                    row_data.append(raw_text)
                 else:
                     # Check if it's a cell widget (button)
                     widget = self.cellWidget(row, col)

@@ -1,15 +1,16 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QTableWidgetItem, QHeaderView
+from PyQt6.QtWidgets import QVBoxLayout, QLabel, QTableWidgetItem, QHeaderView
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QColor
 
 from widgets.copyable_table_widget import CopyableTableWidget
+from widgets.base_table_window import BaseTableWindow
 from config.risk_window_config import (
     RISK_FIELDS,
     RISK_COLUMN_CONFIG,
     FIELD_TYPES
 )
 
-class RiskWindow(QWidget):
+class RiskWindow(BaseTableWindow):
     expiry_labels = {}
     expiries_added = []
     risk_data = {}  # {expiry: {field_name: value}}
@@ -26,18 +27,58 @@ class RiskWindow(QWidget):
         risk_table_label = QLabel("Risk by Expiry:")
         self.risk_layout.addWidget(risk_table_label)
         
-        headers = [col_config[0] for col_config in RISK_COLUMN_CONFIG]
-        self.risk_table = CopyableTableWidget(
-            columns=headers,
-            column_config=RISK_COLUMN_CONFIG,
-            field_types=FIELD_TYPES
-        )
+        self.risk_table = self.create_table_widget()
         self.risk_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.risk_layout.addWidget(self.risk_table)
         
         # Bold font for total row
         self.bold_font = QFont()
         self.bold_font.setBold(True)
+
+    # === BaseTableWindow abstract method implementations ===
+    
+    def create_table_widget(self) -> CopyableTableWidget:
+        """Create and configure the risk table widget."""
+        headers = [col_config[0] for col_config in RISK_COLUMN_CONFIG]
+        return CopyableTableWidget(
+            columns=headers,
+            column_config=RISK_COLUMN_CONFIG,
+            field_types=FIELD_TYPES
+        )
+    
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+        """Get the value for a risk field."""
+        field_name = context.get('field_name')
+        data_dict = context.get('data_dict', {})
+        return data_dict.get(field_name)
+    
+    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+        """Risk cells use default colors from field_type styling."""
+        return None
+    
+    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+        """Create a styled table item for risk values."""
+        field_type = context.get('field_type', 'float')
+        is_bold = context.get('is_bold', False)
+        
+        if value is not None:
+            item = self.risk_table.create_styled_item(value, field_type)
+        else:
+            item = QTableWidgetItem("-")
+        
+        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        
+        if is_bold:
+            item.setFont(self.bold_font)
+        
+        if color is not None:
+            item.setBackground(color)
+        
+        return item
+    
+    def get_table_widget(self) -> CopyableTableWidget:
+        """Return the risk table widget."""
+        return self.risk_table
 
     def add_expiry(self, expiry):
         print(f"Adding expiry: {expiry}")
@@ -61,13 +102,12 @@ class RiskWindow(QWidget):
             
             # Risk field columns
             for col_idx, (display_name, field_name, field_type, tooltip) in enumerate(RISK_FIELDS):
-                value = self.risk_data.get(expiry, {}).get(field_name, "-")
-                if isinstance(value, (int, float)):
-                    value_text = f"{value:0.5f}"
+                value = self.risk_data.get(expiry, {}).get(field_name, None)
+                if value is not None:
+                    value_item = self.risk_table.create_styled_item(value, field_type)
                 else:
-                    value_text = str(value)
+                    value_item = QTableWidgetItem("-")
                 
-                value_item = QTableWidgetItem(value_text)
                 value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.risk_table.setItem(row, col_idx + 1, value_item)
         
@@ -82,13 +122,12 @@ class RiskWindow(QWidget):
         
         # Total risk values
         for col_idx, (display_name, field_name, field_type, tooltip) in enumerate(RISK_FIELDS):
-            value = self.total_risk_data.get(field_name, "-")
-            if isinstance(value, (int, float)):
-                value_text = f"{value:0.5f}"
+            value = self.total_risk_data.get(field_name, None)
+            if value is not None:
+                total_item = self.risk_table.create_styled_item(value, field_type)
             else:
-                value_text = str(value)
+                total_item = QTableWidgetItem("-")
             
-            total_item = QTableWidgetItem(value_text)
             total_item.setFlags(total_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             total_item.setFont(self.bold_font)
             self.risk_table.setItem(total_row, col_idx + 1, total_item)
