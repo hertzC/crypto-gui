@@ -1,8 +1,10 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QLineEdit, QPushButton, QHBoxLayout
+from PyQt6.QtWidgets import QVBoxLayout, QLabel, QLineEdit, QPushButton, QHBoxLayout
 from PyQt6.QtWidgets import QTableWidgetItem, QHeaderView
 from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtGui import QColor
 
 from widgets.copyable_table_widget import CopyableTableWidget
+from widgets.base_table_window import BaseTableWindow
 from config.parameter_window_config import (
     VOL_RETREAT_COLUMNS,
     OTHER_RETREAT_PARAMS,
@@ -10,7 +12,7 @@ from config.parameter_window_config import (
     FIELD_TYPES
 )
 
-class ParameterWindow(QWidget):
+class ParameterWindow(BaseTableWindow):
     params_layout = {}
     parameter_changed_signal = pyqtSignal(str)
     
@@ -28,13 +30,7 @@ class ParameterWindow(QWidget):
         self.parameter_layout.addWidget(vol_retreat_label)
         
         # Create column headers from config
-        headers = [col_config[0] for col_config in VOL_RETREAT_COLUMN_CONFIG]
-        self.vol_retreat_table = CopyableTableWidget(
-            columns=headers,
-            font_size=10,
-            column_config=VOL_RETREAT_COLUMN_CONFIG,
-            field_types=FIELD_TYPES
-        )
+        self.vol_retreat_table = self.create_table_widget()
         # Hide vertical header since we have an Expiry column
         self.vol_retreat_table.verticalHeader().setVisible(False)
         self.vol_retreat_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -98,6 +94,51 @@ class ParameterWindow(QWidget):
         # Store expiry list for vol retreat table
         self.expiry_list = []
         self.vol_retreat_data = {}  # {expiry: {col: value}}
+
+    # === BaseTableWindow abstract method implementations ===
+    
+    def create_table_widget(self) -> CopyableTableWidget:
+        """Create and configure the vol retreat table widget."""
+        headers = [col_config[0] for col_config in VOL_RETREAT_COLUMN_CONFIG]
+        return CopyableTableWidget(
+            columns=headers,
+            font_size=10,
+            column_config=VOL_RETREAT_COLUMN_CONFIG,
+            field_types=FIELD_TYPES
+        )
+    
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+        """Get the value for a parameter cell."""
+        return context.get('value')
+    
+    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+        """Parameter cells use default colors."""
+        return None
+    
+    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+        """Create a styled table item for parameter values."""
+        field_type = context.get('field_type', 'string')
+        editable = context.get('editable', False)
+        
+        if value is not None and value != "":
+            try:
+                item = self.vol_retreat_table.create_styled_item(float(value) if field_type != 'expiry' else value, field_type)
+            except (ValueError, TypeError):
+                item = QTableWidgetItem(str(value))
+        else:
+            item = QTableWidgetItem("")
+        
+        if not editable:
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        
+        if color is not None:
+            item.setBackground(color)
+        
+        return item
+    
+    def get_table_widget(self) -> CopyableTableWidget:
+        """Return the vol retreat table widget."""
+        return self.vol_retreat_table
     
     def parse_vol_retreat_param(self, param_name):
         """Parse vol retreat param name to extract expiry and column type
@@ -137,23 +178,41 @@ class ParameterWindow(QWidget):
         expiries = sorted(self.vol_retreat_data.keys())
         self.vol_retreat_table.setRowCount(len(expiries))
         
+        # Get expiry column config
+        expiry_col_name, expiry_field_type, expiry_is_edit, expiry_color, expiry_tooltip = VOL_RETREAT_COLUMN_CONFIG[0]
+        
         for row, expiry in enumerate(expiries):
             # Expiry column (first column, index 0)
-            expiry_item = QTableWidgetItem(str(expiry))
+            expiry_item = self.vol_retreat_table.create_styled_item(str(expiry), expiry_field_type)
             expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            if expiry_color is not None:
+                expiry_item.setBackground(QColor(expiry_color))
             self.vol_retreat_table.setItem(row, 0, expiry_item)
             
             for col_idx, col in enumerate(VOL_RETREAT_COLUMNS):
                 value = self.vol_retreat_data.get(expiry, {}).get(col, "")
                 
+                # Get the field_type and color from column config using tuple unpacking
+                # Value columns are at positions: 1, 3, 5, 7... (1 + col_idx * 2)
+                value_col_index = 1 + col_idx * 2
+                col_name, field_type, is_edit, color, tooltip = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
+                
                 # Value cell (read-only) - offset by 1 for expiry column
-                value_item = QTableWidgetItem(str(value))
+                if value != "":
+                    try:
+                        value_item = self.vol_retreat_table.create_styled_item(float(value), field_type)
+                    except (ValueError, TypeError):
+                        value_item = QTableWidgetItem(str(value))
+                else:
+                    value_item = QTableWidgetItem("")
                 value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.vol_retreat_table.setItem(row, 1 + col_idx * 2, value_item)
+                if color is not None:
+                    value_item.setBackground(QColor(color))
+                self.vol_retreat_table.setItem(row, value_col_index, value_item)
                 
                 # Edit cell (editable) - offset by 1 for expiry column
                 edit_item = QTableWidgetItem("-")
-                self.vol_retreat_table.setItem(row, 1 + col_idx * 2 + 1, edit_item)
+                self.vol_retreat_table.setItem(row, value_col_index + 1, edit_item)
     
     def update_vol_retreat_cell(self, expiry, col, value):
         """Update only a specific value cell in the vol retreat table"""
@@ -165,24 +224,36 @@ class ParameterWindow(QWidget):
             return
         col_idx = VOL_RETREAT_COLUMNS.index(col)
         
-        # Update only the value cell (1 + col_idx * 2), not the edit cell
-        # Offset by 1 for the Expiry column at index 0
-        value_item = self.vol_retreat_table.item(row, 1 + col_idx * 2)
+        # Get the field_type and color from column config using tuple unpacking
+        value_col_index = 1 + col_idx * 2
+        col_name, field_type, is_edit, color, tooltip = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
+        
+        # Update only the value cell, not the edit cell
+        value_item = self.vol_retreat_table.item(row, value_col_index)
         if value_item:
-            value_item.setText(str(value))
+            # Format the value using format_cell_value
+            try:
+                formatted = self.vol_retreat_table.format_cell_value(float(value), field_type)
+            except (ValueError, TypeError):
+                formatted = str(value)
+            value_item.setText(formatted)
         else:
-            # Create new item if it doesn't exist
-            value_item = QTableWidgetItem(str(value))
+            # Create new styled item if it doesn't exist
+            try:
+                value_item = self.vol_retreat_table.create_styled_item(float(value), field_type)
+            except (ValueError, TypeError):
+                value_item = QTableWidgetItem(str(value))
             value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            self.vol_retreat_table.setItem(row, 1 + col_idx * 2, value_item)
+            self.vol_retreat_table.setItem(row, value_col_index, value_item)
     
     def handle_vol_retreat_update(self):
         """Handle update button click for vol retreat table"""
         expiries = sorted(self.vol_retreat_data.keys())
         for row, expiry in enumerate(expiries):
             for col_idx, col in enumerate(VOL_RETREAT_COLUMNS):
-                # Offset by 1 for the Expiry column, +1 for edit column
-                edit_item = self.vol_retreat_table.item(row, 1 + col_idx * 2 + 1)
+                # Edit column is at value_col_index + 1
+                value_col_index = 1 + col_idx * 2
+                edit_item = self.vol_retreat_table.item(row, value_col_index + 1)
                 if edit_item and edit_item.text() != "-" and edit_item.text().strip():
                     new_value = edit_item.text()
                     # Construct param name: {col}_retreat_multiplier_{expiry}

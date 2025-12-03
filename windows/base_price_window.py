@@ -1,12 +1,13 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
+from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
 from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
-from PyQt6.QtGui import QFont, QCursor
+from PyQt6.QtGui import QFont, QCursor, QColor
 from datetime import datetime
 from widgets.copyable_table_widget import CopyableTableWidget
+from widgets.base_table_window import BaseTableWindow
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 
 
-class BasePriceWindow(QWidget):
+class BasePriceWindow(BaseTableWindow):
     data = {}
 
     def __init__(self):
@@ -74,6 +75,42 @@ class BasePriceWindow(QWidget):
         )
         return widget
 
+    # === BaseTableWindow abstract method implementations ===
+    
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+        """Get the value for a cell based on column configuration."""
+        col_name, field_type, field_name, *_ = col_config
+        
+        if field_name == "calculated":
+            # Handle calculated fields
+            if col_name == "Basis":
+                return data_obj.mForwardPrice - data_obj.mSpotPrice
+            elif col_name == "Actual Rate":
+                return (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
+            return 0
+        
+        # Regular field extraction
+        return getattr(data_obj, field_name)
+    
+    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+        """Get cell background color from column config."""
+        # Color is at index 3 in base_price COLUMN_CONFIG
+        if len(col_config) > 3:
+            return col_config[3]
+        return None
+    
+    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+        """Create a styled table item with formatting and color."""
+        field_type = col_config[1]
+        item = self.base_price_table_widget.create_styled_item(value, field_type)
+        if color is not None:
+            item.setBackground(color)
+        return item
+    
+    def get_table_widget(self) -> CopyableTableWidget:
+        """Return the base price table widget."""
+        return self.base_price_table_widget
+
     def update_base_price(self, timestamp, base_price):
         self.data[base_price.mExpiryDate] = base_price
         if self.base_price_table_widget.rowCount() < len(self.data):
@@ -87,7 +124,7 @@ class BasePriceWindow(QWidget):
             data_obj = self.data[expiry_date]
             
             # Iterate through all columns using COLUMN_CONFIG
-            for col_idx, (col_name, field_type, field_name, *_) in enumerate(COLUMN_CONFIG):
+            for col_idx, (col_name, field_type, field_name, cell_color, *_) in enumerate(COLUMN_CONFIG):
                 if field_name == "calculated":
                     # Handle calculated fields (e.g., Basis)
                     if col_name == "Basis":
@@ -100,10 +137,12 @@ class BasePriceWindow(QWidget):
                     # Get value from data object
                     value = getattr(data_obj, field_name)
                 
-                # Format and set the item
-                item = QTableWidgetItem(self.base_price_table_widget.format_cell_value(value, field_type))
+                # Create styled item with proper formatting and font styles
+                item = self.base_price_table_widget.create_styled_item(value, field_type)
+                if cell_color is not None:
+                    item.setBackground(cell_color)
                 self.base_price_table_widget.setItem(index, col_idx, item)
-            
+
             # Collect data for plotting term structure: x as expiry datetime
             try:
                 dt = datetime.strptime(str(expiry_date), "%Y%m%d")

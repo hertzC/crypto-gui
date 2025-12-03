@@ -1,21 +1,15 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QButtonGroup, QPushButton
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QButtonGroup, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 import time
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
-from config.instruments_info_config import (
-    FIELD_TYPES,
-    COLUMN_CONFIG,
-    DEFAULT_DELTA_MIN,
-    DEFAULT_DELTA_MAX,
-    USD_MODE_PRICE_DECIMALS,
-    REFRESH_INTERVAL
-)
+from widgets.base_table_window import BaseTableWindow
+from config.instruments_info_config import FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS
 
 
-class InstrumentsInfoWindow(QWidget):
+class InstrumentsInfoWindow(BaseTableWindow):
     data = {}
     selected_expiry_date = 0
     last_updated = 0
@@ -45,13 +39,12 @@ class InstrumentsInfoWindow(QWidget):
         self.instrument_info_layout = QVBoxLayout(self)
 
         self.expiry_layout = QHBoxLayout()
-        self.expiry_radio_group = QButtonGroup(self)
-        self.expiry_radio_buttons = []
+
         self.base_price_label = QLabel("BP: 0.0000")
         self.forward_price_label = QLabel("FP: 0.0000")
         
-        self.base_price_label.setFixedWidth(110)
-        self.forward_price_label.setFixedWidth(110)
+        self.base_price_label.setFixedWidth(100)
+        self.forward_price_label.setFixedWidth(100)
 
         self.expiry_layout.addWidget(self.base_price_label)
         self.expiry_layout.addWidget(self.forward_price_label)
@@ -62,7 +55,7 @@ class InstrumentsInfoWindow(QWidget):
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.multiplier_button = QPushButton("USD" if self.usd_mode else "BTC")
-        self.multiplier_button.setFixedWidth(80)
+        self.multiplier_button.setFixedWidth(60)
         self.multiplier_button.clicked.connect(self.on_multiplier_changed)
         self.expiry_layout.addWidget(self.multiplier_button, alignment=Qt.AlignmentFlag.AlignLeft)
 
@@ -93,13 +86,12 @@ class InstrumentsInfoWindow(QWidget):
         self.strike_column_idx = [col[0] for col in COLUMN_CONFIG].index("Strike")
 
     def create_table_widget(self) -> CopyableTableWidget:
-        widget = CopyableTableWidget(
+        return CopyableTableWidget(
             columns=[col[0] for col in COLUMN_CONFIG],
             column_config=COLUMN_CONFIG,
             field_types=FIELD_TYPES,
             usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
-        return widget
 
     def update_instruments_info(self, timestamp, instruments_info):
         self.base_price = instruments_info.mBasePrice
@@ -136,7 +128,6 @@ class InstrumentsInfoWindow(QWidget):
                 first_item = self.expiry_dropdown.list_view.item(0)
                 first_item.setCheckState(Qt.CheckState.Checked)
                 self.selected_expiry_date = int(expiry_date)
-            # self.expiry_dropdown.set_default_text()
 
     def on_expiry_dropdown_changed(self):
         """
@@ -167,6 +158,102 @@ class InstrumentsInfoWindow(QWidget):
         deltas.sort()
         self.current_atm_strikes = [strike for _, strike in deltas[:2]]
 
+    def _get_cell_value(self, col_name, field_name, source, apply_multiplier, call_info, put_info, strike_price, multiplier):
+        """Get the value for a cell, handling calculated fields and regular fields."""
+        # Check if this is a calculated field
+        if col_name in CALCULATED_FIELDS:
+            return CALCULATED_FIELDS[col_name](call_info, put_info, multiplier)
+        
+        # Handle strike column
+        if source == "strike" and col_name == "Strike":
+            return strike_price / 100
+        
+        # Regular field from info object
+        if field_name is None:
+            return None
+            
+        info_obj = call_info if source == "call" else put_info
+        value = getattr(info_obj, field_name)
+        
+        # Apply multiplier if needed
+        if apply_multiplier:
+            value *= multiplier
+        
+        return value
+
+    def _get_cell_color(self, col_name, source, base_color, call_info, put_info, value):
+        """Determine cell color based on conditional rules."""
+        # Check if there's a conditional color rule for this column
+        if col_name in CONDITIONAL_COLORS:
+            condition_func, true_color, false_color = CONDITIONAL_COLORS[col_name]
+            info_obj = call_info if source == "call" else put_info
+            
+            # Skip coloring if value is 0 (for position-type columns)
+            if value == 0:
+                return base_color
+            
+            if condition_func(info_obj, value):
+                return true_color if true_color else base_color
+            else:
+                return false_color if false_color else base_color
+        
+        return base_color
+
+    def _create_cell_item(self, value, field_type, field_name, color, is_atm_strike, col_name):
+        """Create a QTableWidgetItem with proper formatting and styling."""
+        # Handle empty values for position fields
+        if field_name == "mPositionSize" and value == 0:
+            item = QTableWidgetItem("")
+        elif col_name == "Strike":
+            item = QTableWidgetItem(str(value))
+            if is_atm_strike:
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
+        else:
+            # Use create_styled_item for proper formatting and font styles
+            item = self.instrument_info_table_widget.create_styled_item(value, field_type)
+        
+        # Apply background color
+        if color is not None:
+            item.setBackground(color)
+        
+        return item
+
+    # === BaseTableWindow abstract method implementations ===
+    
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+        """Implementation of BaseTableWindow.get_cell_value for instruments info."""
+        col_name, field_type, source, field_name, apply_multiplier, *_ = col_config
+        call_info = context.get('call_info')
+        put_info = context.get('put_info')
+        strike_price = context.get('strike_price')
+        multiplier = context.get('multiplier', 1)
+        
+        return self._get_cell_value(
+            col_name, field_name, source, apply_multiplier,
+            call_info, put_info, strike_price, multiplier
+        )
+    
+    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+        """Implementation of BaseTableWindow.get_cell_color for instruments info."""
+        col_name, field_type, source, field_name, apply_multiplier, color, *_ = col_config
+        call_info = context.get('call_info')
+        put_info = context.get('put_info')
+        
+        return self._get_cell_color(col_name, source, color, call_info, put_info, value)
+    
+    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+        """Implementation of BaseTableWindow.create_cell_item for instruments info."""
+        col_name, field_type, source, field_name, *_ = col_config
+        is_atm_strike = context.get('is_atm_strike', False)
+        
+        return self._create_cell_item(value, field_type, field_name, color, is_atm_strike, col_name)
+    
+    def get_table_widget(self) -> CopyableTableWidget:
+        """Return the instruments info table widget."""
+        return self.instrument_info_table_widget
+
     def repaint(self, force=False):
         if time.time() - self.last_updated < REFRESH_INTERVAL and not force:
             return
@@ -190,9 +277,8 @@ class InstrumentsInfoWindow(QWidget):
                     data.pop(strike_price)
 
         index = 0        
-        self.base_price_label.setText(f"BP: {self.base_price:.4f}")
-        self.forward_price_label.setText(f"FP: {self.forward_price:.4f}")
-        # print(f"Repainting instruments info table with {sorted_data} {self.selected_expiry_date}")
+        self.base_price_label.setText(f"BP: {self.base_price:.1f}")
+        self.forward_price_label.setText(f"FP: {self.forward_price:.1f}")
 
         if self.instrument_info_table_widget.rowCount() != len(data):
             self.instrument_info_table_widget.setRowCount(len(data))
@@ -202,74 +288,42 @@ class InstrumentsInfoWindow(QWidget):
         for strike_price in sorted(data.keys()):
             call_info = data[strike_price][0]
             put_info = data[strike_price][1]
-            if call_info is None:
-                print(f"No call info for strike price: {strike_price}")
-                continue
-            if put_info is None:
-                print(f"No put info for strike price: {strike_price}")
+            if call_info is None or put_info is None:
                 continue
 
-            # print(f"call_info.mToken: {call_info.mToken}")
-            # print(f"put_info.mToken: {put_info.mToken}")
             multiplier = self.base_price if self.usd_mode else 1
-            
-            # Check if this strike is one of the ATM strikes
             is_atm_strike = strike_price in self.current_atm_strikes
             
             # Iterate through all columns using COLUMN_CONFIG
             for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
-                if source == "strike":
-                    # Special formatting for strike price
-                    strike_item = QTableWidgetItem(f"{strike_price/100}")
-                    # Highlight ATM strikes in light gray, otherwise use configured color
-                    strike_item.setBackground(Qt.GlobalColor.lightGray if is_atm_strike else color if color is not None else strike_item.background())
-                    self.instrument_info_table_widget.setItem(index, col_idx, strike_item)
-                elif field_type == "button":
+                # Handle button columns
+                if field_type == "button":
                     if not self.is_simulation:
-                        continue  # Skip buttons in non-simulation mode
+                        continue
                     trade_button = QPushButton(col_name[0])
                     token = call_info.mToken if source == "call" else put_info.mToken
-                    trade_button.clicked.connect(lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": self.handle_trade_button_clicked(row, token, buy))
+                    trade_button.clicked.connect(
+                        lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": 
+                        self.handle_trade_button_clicked(row, token, buy)
+                    )
                     self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
-                else:
-                    # Get the appropriate info object (call or put)
-                    info_obj = call_info if source == "call" else put_info
-                    value = getattr(info_obj, field_name)
-                    
-                    # Apply multiplier if needed
-                    if apply_multiplier:
-                        value *= multiplier
-
-                    # Special handling for position fields - show empty for zero, color for long/short
-                    if field_name == "mPositionSize":
-                        if value == 0:
-                            item = QTableWidgetItem("")
-                        else:
-                            item = QTableWidgetItem(self.instrument_info_table_widget.format_cell_value(value, field_type))
-                            # Green for long (positive), red for short (negative)
-                            item.setBackground(Qt.GlobalColor.green if value > 0 else Qt.GlobalColor.red)
-                    else:
-                        item = QTableWidgetItem(self.instrument_info_table_widget.format_cell_value(value, field_type))
-                    
-                    # Determine cell color based on bid/ask vs TV comparison
-                    cell_color = color
-                    if field_name == "mBidPrice":
-                        # Highlight bid if TV < bid (we can sell above fair value)
-                        if source == "call" and call_info.mFairPrice < call_info.mBidPrice:
-                            cell_color = Qt.GlobalColor.green
-                        elif source == "put" and put_info.mFairPrice < put_info.mBidPrice:
-                            cell_color = Qt.GlobalColor.green
-                    elif field_name == "mAskPrice":
-                        # Highlight ask if TV > ask (we can buy below fair value)
-                        if source == "call" and call_info.mFairPrice > call_info.mAskPrice and call_info.mAskPrice != 0:
-                            cell_color = Qt.GlobalColor.red
-                        elif source == "put" and put_info.mFairPrice > put_info.mAskPrice and put_info.mAskPrice != 0:
-                            cell_color = Qt.GlobalColor.red
-                    
-                    # Apply color if not already set by position coloring
-                    if cell_color is not None and field_name != "mPositionSize":
-                        item.setBackground(cell_color)
-                    self.instrument_info_table_widget.setItem(index, col_idx, item)
+                    continue
+                
+                # Get cell value
+                value = self._get_cell_value(
+                    col_name, field_name, source, apply_multiplier,
+                    call_info, put_info, strike_price, multiplier
+                )
+                
+                if value is None:
+                    continue
+                
+                # Determine cell color
+                cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value)
+                
+                # Create and set the cell item
+                item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
+                self.instrument_info_table_widget.setItem(index, col_idx, item)
             
             index += 1
         self.instrument_info_table_widget.update()
