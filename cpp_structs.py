@@ -66,6 +66,7 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mStrikePrice;
             uint8_t mIsOption;
             uint8_t mIsCall;
+            uint8_t mIsTradeable;
             double mDelta;
             double mGamma;
             double mTheta;

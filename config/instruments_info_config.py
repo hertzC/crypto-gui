@@ -50,6 +50,7 @@ COLUMN_CONFIG = [
     (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",        False, QColor(173, 216, 230), "Call Delta: price sensitivity to underlying"),
     (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize", False, None, "Call position (green=long, red=short)"),
     ("Strike",                            "strike",     "strike", None,            False, Qt.GlobalColor.yellow, "Strike price (ATM strikes highlighted)"),
+    ("Trade",                             "button",     "trade",  "mIsTradeable",  False, None, "Trade button"),
     (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize", False, None, "Put position (green=long, red=short)"),
     ("StrikePos",                         "position",   "strike", None,            False, None, "Call + Put position at this strike"),
     (f"BidIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mTargetIvBid",  False, None, "Put target implied volatility at bid price"),
