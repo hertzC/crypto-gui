@@ -3,19 +3,19 @@ Configuration for Base Price Window
 Defines column layout, field types, and formatting rules
 """
 
-from widgets.copyable_table_widget import ValueType, FontStyle
+from widgets.field_types import ValueType, FontStyle
 from PyQt6.QtCore import Qt
 
 # Field type definitions for consistent formatting
 # Format: field_type: (width, decimal_places, value_type, style)
 FIELD_TYPES = {
-    "date":             (75, 0, ValueType.STRING, FontStyle.BOLD),
-    "price":            (100, 1, ValueType.FLOAT, FontStyle.THOUSANDS),
-    "basis":            (100, 2, ValueType.FLOAT, FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE),
-    "discount_factor":  (120, 4, ValueType.FLOAT, FontStyle.NONE),
-    "actual_rate":      (110, 2, ValueType.PERCENTAGE, FontStyle.NONE),
-    "annualized_rate":  (110, 2, ValueType.PERCENTAGE, FontStyle.NONE),
-    "time":             (120, 4, ValueType.FLOAT, FontStyle.NONE),
+    "date":             (75,  0, ValueType.STRING,          FontStyle.BOLD, None),
+    "price":            (100, 1, ValueType.FLOAT,           FontStyle.THOUSANDS, None),
+    "basis":            (100, 2, ValueType.FLOAT,           FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
+    "discount_factor":  (120, 4, ValueType.FLOAT,           FontStyle.NONE, None),
+    "actual_rate":      (110, 2, ValueType.PERCENTAGE,      FontStyle.NONE, None),
+    "annualized_rate":  (110, 2, ValueType.PERCENTAGE,      FontStyle.NONE, None),
+    "time":             (120, 4, ValueType.FLOAT,           FontStyle.NONE, None),
 }
 
 # Column configuration: (name, field_type, field_name, tooltip)

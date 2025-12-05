@@ -7,10 +7,14 @@ from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
 from config.parameter_window_config import (
     VOL_RETREAT_COLUMNS,
+    VOL_RETREAT_PARAM_PATTERNS,
     OTHER_RETREAT_PARAMS,
     VOL_RETREAT_COLUMN_CONFIG,
     FIELD_TYPES
 )
+
+EDIT_DEFAULT_TEXT = ""
+
 
 class ParameterWindow(BaseTableWindow):
     params_layout = {}
@@ -26,7 +30,7 @@ class ParameterWindow(BaseTableWindow):
         self.parameter_layout = QVBoxLayout(self)
         
         # Vol Retreat Multiplier Table (per expiry)
-        vol_retreat_label = QLabel("Vol Retreat Multipliers (per Expiry):")
+        vol_retreat_label = QLabel("Risk Reference Size for each parameter (per Expiry).  Larger size => smaller risk adjustment")
         self.parameter_layout.addWidget(vol_retreat_label)
         
         # Create column headers from config
@@ -53,11 +57,11 @@ class ParameterWindow(BaseTableWindow):
             value = QLineEdit("")
             value.setFixedWidth(80)
             value.setReadOnly(True)
-            edit = QLineEdit("-")
+            edit = QLineEdit(EDIT_DEFAULT_TEXT)
             edit.setFixedWidth(80)
             button = QPushButton("Update")
             button.setFixedWidth(60)
-            button.clicked.connect(lambda _checked=False, p=param: self.handle_other_retreat_update(p))
+            button.clicked.connect(lambda _checked=False, p=param: self.handle_other_risk_update(p))
             
             self.other_retreat_layout.addWidget(label)
             self.other_retreat_layout.addWidget(value)
@@ -126,7 +130,7 @@ class ParameterWindow(BaseTableWindow):
             except (ValueError, TypeError):
                 item = QTableWidgetItem(str(value))
         else:
-            item = QTableWidgetItem("")
+            item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
         
         if not editable:
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -142,34 +146,37 @@ class ParameterWindow(BaseTableWindow):
     
     def parse_vol_retreat_param(self, param_name):
         """Parse vol retreat param name to extract expiry and column type
-        Expected format: {col}_retreat_multiplier_{expiry}
-        e.g., call_curve_retreat_multiplier_20240301, vol_retreat_multiplier_20240301
+        Expected formats:
+            vega_per_vol_{expiry}              -> col: vol
+            slope_risk_per_point_{expiry}      -> col: slope
+            call_curve_risk_per_point_{expiry} -> col: call_curve
+            put_curve_risk_per_point_{expiry}  -> col: put_curve
         Returns (expiry, col_type) or (None, None)
         """
         import re
-        # Check if it contains 'retreat_multiplier' pattern
-        if 'retreat_multiplier' not in param_name.lower():
-            return None, None
         
         param_lower = param_name.lower()
-        for col in VOL_RETREAT_COLUMNS:
-            # Match pattern: {col}_retreat_multiplier_{expiry}
-            if param_lower.startswith(col.lower() + '_retreat_multiplier_'):
-                # Extract expiry date (8 digits)
-                match = re.search(r'(\d{8})', param_name)
+        
+        # Check each column's pattern
+        for col, pattern in VOL_RETREAT_PARAM_PATTERNS.items():
+            # Match pattern: {pattern}_{expiry} where expiry is 8 digits
+            if param_lower.startswith(pattern.lower() + '_'):
+                # Extract expiry date (8 digits at the end)
+                match = re.search(r'(\d{8})$', param_name)
                 if match:
                     return match.group(1), col
+        
         return None, None
     
     def parse_other_retreat_param(self, param_name):
         """Parse other retreat param name to extract type (roll/delta)
-        Expected format: {param}_retreat_multiplier
-        e.g., roll_retreat_multiplier, delta_retreat_multiplier
+        Expected format: {param}_risk_per_{param}_point
+        e.g., roll_risk_per_roll_point, delta_risk_per_delta_point
         """
         param_lower = param_name.lower()
         for param in OTHER_RETREAT_PARAMS:
-            # Match pattern: {param}_retreat_multiplier (without expiry date)
-            if param_lower == f"{param}_retreat_multiplier":
+            # Match pattern: {param}_risk_per_{param}_point (without expiry date)
+            if param_lower == f"{param}_risk_per_{param}_point":
                 return param
         return None
 
@@ -190,7 +197,7 @@ class ParameterWindow(BaseTableWindow):
             self.vol_retreat_table.setItem(row, 0, expiry_item)
             
             for col_idx, col in enumerate(VOL_RETREAT_COLUMNS):
-                value = self.vol_retreat_data.get(expiry, {}).get(col, "")
+                value = self.vol_retreat_data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
                 
                 # Get the field_type and color from column config using tuple unpacking
                 # Value columns are at positions: 1, 3, 5, 7... (1 + col_idx * 2)
@@ -198,20 +205,20 @@ class ParameterWindow(BaseTableWindow):
                 col_name, field_type, is_edit, color, tooltip = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
                 
                 # Value cell (read-only) - offset by 1 for expiry column
-                if value != "":
+                if value != EDIT_DEFAULT_TEXT:
                     try:
                         value_item = self.vol_retreat_table.create_styled_item(float(value), field_type)
                     except (ValueError, TypeError):
                         value_item = QTableWidgetItem(str(value))
                 else:
-                    value_item = QTableWidgetItem("")
+                    value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
                 value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 if color is not None:
                     value_item.setBackground(QColor(color))
                 self.vol_retreat_table.setItem(row, value_col_index, value_item)
                 
                 # Edit cell (editable) - offset by 1 for expiry column
-                edit_item = QTableWidgetItem("-")
+                edit_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
                 self.vol_retreat_table.setItem(row, value_col_index + 1, edit_item)
     
     def update_vol_retreat_cell(self, expiry, col, value):
@@ -254,25 +261,26 @@ class ParameterWindow(BaseTableWindow):
                 # Edit column is at value_col_index + 1
                 value_col_index = 1 + col_idx * 2
                 edit_item = self.vol_retreat_table.item(row, value_col_index + 1)
-                if edit_item and edit_item.text() != "-" and edit_item.text().strip():
+                if edit_item and edit_item.text() != EDIT_DEFAULT_TEXT and edit_item.text().strip():
                     new_value = edit_item.text()
-                    # Construct param name: {col}_retreat_multiplier_{expiry}
-                    param_name = f"{col}_retreat_multiplier_{expiry}"
+                    # Construct param name using the pattern mapping
+                    pattern = VOL_RETREAT_PARAM_PATTERNS.get(col, col)
+                    param_name = f"{pattern}_{expiry}"
                     message = f"param$set${param_name}${new_value}"
                     self.parameter_changed_signal.emit(message)
-                    edit_item.setText("-")
-    
-    def handle_other_retreat_update(self, param_type):
+                    edit_item.setText(EDIT_DEFAULT_TEXT)
+
+    def handle_other_risk_update(self, param_type):
         """Handle update button click for roll/delta retreat"""
         widgets = self.other_retreat_widgets.get(param_type)
         if widgets:
             edit_text = widgets['edit'].text()
-            if edit_text != "-" and edit_text.strip():
-                # Construct param name: {param_type}_retreat_multiplier
-                param_name = f"{param_type}_retreat_multiplier"
+            if edit_text != EDIT_DEFAULT_TEXT and edit_text.strip():
+                # Construct param name: {param_type}_retreat_multiplier delta_risk_per_delta_point
+                param_name = f"{param_type}_risk_per_{param_type}_point"
                 message = f"param$set${param_name}${edit_text}"
                 self.parameter_changed_signal.emit(message)
-                widgets['edit'].setText("-")
+                widgets['edit'].setText(EDIT_DEFAULT_TEXT)
 
     def update_param_list(self, param_list):
         print(f"Updating param list: {param_list.mCount}")
@@ -303,10 +311,8 @@ class ParameterWindow(BaseTableWindow):
 
     def repaint_all(self, params, full_rebuild=False):
         for param_name, param_value in params.items():
-            print(f"repaint_all: param_name={param_name}, param_value={param_value}")
             # Check if it's a vol retreat param (per expiry)
             expiry, col = self.parse_vol_retreat_param(param_name)
-            print(f"  parsed vol retreat: expiry={expiry}, col={col}")
             if expiry and col:
                 if expiry not in self.vol_retreat_data:
                     self.vol_retreat_data[expiry] = {}
@@ -319,7 +325,9 @@ class ParameterWindow(BaseTableWindow):
             # Check if it's other retreat param (roll/delta)
             retreat_type = self.parse_other_retreat_param(param_name)
             if retreat_type and retreat_type in self.other_retreat_widgets:
-                self.other_retreat_widgets[retreat_type]['value'].setText(str(param_value))
+                print(f"Updating other retreat param: {retreat_type} = {param_value}")
+                text = f"{float(param_value):,.2f}"
+                self.other_retreat_widgets[retreat_type]['value'].setText(text)
                 continue
             
         # Update the vol retreat table after processing all params
