@@ -4,21 +4,18 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QWidget,
     QVBoxLayout,
-    QTableWidget,
-    QTableWidgetItem,
     QPushButton,
     QLabel,
     QHBoxLayout,
-    QHeaderView,
-    QTabWidget
+    QTabWidget,
+    QScrollArea
 )
 from PyQt6.QtCore import QDateTime, Qt, QThread, pyqtSlot
 from udp_worker import UDPWorker
 from udp_sender import UDPSender
 from parser import Parser
-from cpp_structs import BasePriceUI
 from windows.base_price_window import BasePriceWindow
-from windows.instruments_info_window import InstrumentsInfoWindow
+from windows.instruments_info import InstrumentsInfoWindow
 from windows.vol_fitting_window import VolFittingWindow
 from windows.parameter_window import ParameterWindow
 from windows.risk_window import RiskWindow
@@ -32,7 +29,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("BTCUSD Deribit Options Chain")
-        self.setGeometry(100, 100, 1400, 820)
+        self.resize(1400, 900)  # Add this line
         # self.showFullScreen()
 
         # --- Member Variables ---
@@ -40,8 +37,15 @@ class MainWindow(QMainWindow):
         self.worker = None
 
         # --- UI Setup ---
+        # Use a scroll area as the central widget to allow content to scroll
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.setCentralWidget(scroll_area)
+        
         self.central_widget = QWidget()
-        self.setCentralWidget(self.central_widget)
+        scroll_area.setWidget(self.central_widget)
         self.layout = QVBoxLayout(self.central_widget)
         self.parser = Parser()
         self.udp_sender = UDPSender(UDP_SEND_IP, UDP_SEND_PORT)

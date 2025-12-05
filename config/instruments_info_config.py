@@ -5,25 +5,28 @@ Defines column layout, field types, and formatting rules
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
-from widgets.copyable_table_widget import ValueType, FontStyle
+from widgets.field_types import TextColor, ValueType, FontStyle
 
 # Unicode subscripts for call and put
 CALL_SUBSCRIPT_UNICODE = "\u1D9C"
 PUT_SUBSCRIPT_UNICODE = "\u209A"
 
 # Field type definitions for consistent formatting
-# Format: field_type: (width, decimal_places, value_type, style)
-FIELD_TYPES = {
-    "gamma":        (46, 4, ValueType.FLOAT, FontStyle.NONE),
-    "delta":        (45, 2, ValueType.FLOAT, FontStyle.NONE),
-    "vega":         (45, 2, ValueType.FLOAT, FontStyle.NONE),
-    "theta":        (45, 1, ValueType.FLOAT, FontStyle.NONE),
-    "volatility":   (45, 1, ValueType.PERCENTAGE, FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO),
-    "price":        (50, 4, ValueType.FLOAT, FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE),
-    "price_empty":  (50, 4, ValueType.FLOAT, FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO),
-    "position":     (5, 1, ValueType.FLOAT, FontStyle.EMPTY_ZERO),
-    "strike":       (60, 0, ValueType.STRING, FontStyle.NONE),
-    "button":       (5, 0, ValueType.STRING, FontStyle.NONE),
+# Format: field_type: (width, decimal_places, value_type, style, text_color)
+FIELD_TYPES = {     
+    "gamma":        (46, 4, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "delta":        (45, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "vega":         (45, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "theta":        (45, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "adjustment":   (45, 1, ValueType.FLOAT,        FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
+    "vol_retreat":  (45, 2, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
+    "volatility":   (45, 1, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  None),
+    "quantity":     (45, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "price":        (50, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
+    "price_empty":  (50, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
+    "position":     (5, 1, ValueType.FLOAT,         FontStyle.EMPTY_ZERO,                           None),
+    "strike":       (60, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
+    "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
 }
 
 # Column configuration: (name, field_type, source, field_name, apply_multiplier, color, tooltip)
@@ -35,45 +38,51 @@ FIELD_TYPES = {
 # color: Background color for the column (None for default)
 # tooltip: Description shown on hover
 COLUMN_CONFIG = [
-    (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,            None,  None, "Buy call option"),
-    (f"Sell{CALL_SUBSCRIPT_UNICODE}",     "button",     "call",   None,            None,  None, "Sell call option"),
-    (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",        False, None, "Call Gamma: rate of change of delta"),
-    (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",        False, None, "Call Theta: time decay per day"),
-    (f"TvBid{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFairBidPrice", True,  QColor(233, 233, 233), "Call theoretical value (fair bid price)"),
-    (f"TvAsk{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFairAskPrice", True,  QColor(233, 233, 233), "Call theoretical value (fair ask price)"),
-    (f"Adj{CALL_SUBSCRIPT_UNICODE}",      "price",      "call",   None,            True,  Qt.GlobalColor.lightGray, "Adjustment on the call option (from vol retreat and delta retreat)"),    
-    (f"TvFit{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFittedPrice",  True,  Qt.GlobalColor.lightGray, "Call theoretical value (without retreats)"),    
-    (f"BidP{CALL_SUBSCRIPT_UNICODE}",     "price_empty","call",   "mBidPrice",     True,  None, "Call bid price (green if TV < bid)"),
-    (f"TvFair{CALL_SUBSCRIPT_UNICODE}",   "price",      "call",   "mFairPrice",    True,  Qt.GlobalColor.lightGray, "Call theoretical value (fair price)"),
-    (f"AskP{CALL_SUBSCRIPT_UNICODE}",     "price_empty","call",   "mAskPrice",     True,  None, "Call ask price (red if TV > ask)"),
-    (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "vega",       "call",   "mVega",         False, QColor(173, 216, 230), "Call Vega: sensitivity to volatility"),
-    (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",        False, QColor(173, 216, 230), "Call Delta: price sensitivity to underlying"),
-    (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize", False, None, "Call position (green=long, red=short)"),
-    ("Strike",                            "strike",     "strike", None,            False, Qt.GlobalColor.yellow, "Strike price (ATM strikes highlighted)"),
-    ("Trade",                             "button",     "trade",  "mIsTradeable",  False, None, "Trade button"),
-    (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize", False, None, "Put position (green=long, red=short)"),
-    ("StrikePos",                         "position",   "strike", None,            False, None, "Call + Put position at this strike"),
-    (f"BidIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mTargetIvBid",  False, None, "Put target implied volatility at bid price"),
-    (f"FitIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mFittedIv",     False, None, "Put fitted implied volatility"),
-    (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIv",       False, None, "Put fair implied volatility"),
-    ("VolRetreat",                        "volatility", "strike", None,            False, None, "Volatility retreat amount"),
-    ("STVolRef",                          "strike",     "strike", "mSensitivityToVolRef",    False, None, "Sensitivity to vol ref"),
-    ("STS",                               "strike",     "strike", "mSensitivityToSlope",     False, None, "Sensitivity to slope"),
-    ("STPC",                              "strike",     "strike", "mSensitivityToPutCurve",  False, None, "Sensitivity to put curve"),
-    ("STCC",                              "strike",     "strike", "mSensitivityToCallCurve", False, None, "Sensitivity to call curve"),
-    (f"AskIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mTargetIvAsk",  False, None, "Put target implied volatility at ask price"),    
-    (f"Delta{PUT_SUBSCRIPT_UNICODE}",     "delta",      "put",    "mDelta",        False, QColor(173, 216, 230), "Put Delta: price sensitivity to underlying"),
-    (f"Vega{PUT_SUBSCRIPT_UNICODE}",      "vega",       "put",    "mVega",         False, QColor(173, 216, 230), "Put Vega: sensitivity to volatility"),
-    (f"BidP{PUT_SUBSCRIPT_UNICODE}",      "price_empty","put",    "mBidPrice",     True,  None, "Put bid price (green if TV < bid)"),
-    (f"TvFair{PUT_SUBSCRIPT_UNICODE}",    "price",      "put",    "mFairPrice",    True,  Qt.GlobalColor.lightGray, "Put theoretical value (fair price)"),
-    (f"AskP{PUT_SUBSCRIPT_UNICODE}",      "price_empty","put",    "mAskPrice",     True,  None, "Put ask price (red if TV > ask)"),
-    (f"TvFit{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFittedPrice",  True,  Qt.GlobalColor.lightGray, "Put theoretical value (without retreats)"),
-    (f"Adj{PUT_SUBSCRIPT_UNICODE}",       "price",      "put",    None,            True,  Qt.GlobalColor.lightGray, "Adjustment on the put option (from vol retreat and delta retreat)"),    
-    (f"TvBid{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairBidPrice", True,  QColor(233, 233, 233), "Put theoretical value (fair bid price)"),    
-    (f"TvAsk{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairAskPrice", True,  QColor(233, 233, 233), "Put theoretical value (fair ask price)"),
-    (f"Theta{PUT_SUBSCRIPT_UNICODE}",     "theta",      "put",    "mTheta",        False, None, "Put Theta: time decay per day"),
-    (f"Buy{PUT_SUBSCRIPT_UNICODE}",       "button",     "put",    None,            None,  None, "Buy put option"),
-    (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,            None,  None, "Sell put option"),
+    (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,                      None,  None, "Buy call option"),
+    (f"Sell{CALL_SUBSCRIPT_UNICODE}",     "button",     "call",   None,                      None,  None, "Sell call option"),
+    (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",                  False, None, "Call Gamma: rate of change of delta"),
+    (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",                  False, None, "Call Theta: time decay per day"),
+    (f"TvBid{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFairBidPrice",           True,  QColor(233, 233, 233), "Call theoretical value (fair bid price)"),
+    (f"TvAsk{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFairAskPrice",           True,  QColor(233, 233, 233), "Call theoretical value (fair ask price)"),
+    (f"Adj{CALL_SUBSCRIPT_UNICODE}",      "adjustment", "call",   None,                      True,  Qt.GlobalColor.lightGray, "Adjustment on the call option (from vol retreat and delta retreat)"),    
+    (f"TvFit{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFittedPrice",            True,  Qt.GlobalColor.lightGray, "Call theoretical value (without retreats)"),    
+    
+    (f"BidQ{CALL_SUBSCRIPT_UNICODE}",     "quantity",   "call",   "mBidQty",                 True,  None, "Call bid quantity"),
+    (f"BidP{CALL_SUBSCRIPT_UNICODE}",     "price_empty","call",   "mBidPrice",               True,  None, "Call bid price (green if TV < bid)"),
+    (f"TvFair{CALL_SUBSCRIPT_UNICODE}",   "price",      "call",   "mFairPrice",              True,  Qt.GlobalColor.lightGray, "Call theoretical value (fair price)"),
+    (f"AskP{CALL_SUBSCRIPT_UNICODE}",     "price_empty","call",   "mAskPrice",               True,  None, "Call ask price (red if TV > ask)"),
+    (f"AskQ{CALL_SUBSCRIPT_UNICODE}",     "quantity",   "call",   "mAskQty",                 True,  None, "Call ask quantity"),
+    
+    (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "vega",       "call",   "mVega",                   False, QColor(173, 216, 230), "Call Vega: sensitivity to volatility"),
+    (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",                  False, QColor(173, 216, 230), "Call Delta: price sensitivity to underlying"),
+    (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize",           False, None, "Call position (green=long, red=short)"),
+    ("Strike",                            "strike",     "strike", None,                      False, Qt.GlobalColor.yellow, "Strike price (ATM strikes highlighted)"),
+    ("Trade",                             "button",     "trade",  "mIsTradeable",            False, None, "Trade button"),
+    (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize",           False, None, "Put position (green=long, red=short)"),
+    ("StrikePos",                         "position",   "strike", None,                      False, None, "Call + Put position at this strike"),
+    (f"BidIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mTargetIvBid",            False, None, "Put target implied volatility at bid price"),
+    (f"FitIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mFittedIv",               False, QColor(173, 116, 230, 100), "Put fitted implied volatility"),
+    (f"FairIV{PUT_SUBSCRIPT_UNICODE}",    "volatility", "put",    "mFairIv",                 False, QColor(173, 116, 230, 120), "Put fair implied volatility"), 
+    ("VolRetreat",                        "vol_retreat", "strike", None,                     False, None, "Volatility retreat amount"),
+    (f"AskIV{PUT_SUBSCRIPT_UNICODE}",     "volatility", "put",    "mTargetIvAsk",            False, None, "Put target implied volatility at ask price"),   
+    ("STS",                               "vega",       "strike", "mSensitivityToSlope",     False, QColor(173, 216, 230, 120), "Sensitivity to slope (for 0.01 slope change)"),
+    ("STPC",                              "vega",       "strike", "mSensitivityToPutCurve",  False, QColor(173, 216, 230, 120), "Sensitivity to put curve (for 0.01 PC change)"),
+    ("STCC",                              "vega",       "strike", "mSensitivityToCallCurve", False, QColor(173, 216, 230, 120), "Sensitivity to call curve (for 0.01 CC change)"),
+    (f"Delta{PUT_SUBSCRIPT_UNICODE}",     "delta",      "put",    "mDelta",                  False, QColor(173, 216, 230), "Put Delta: price sensitivity to underlying"),
+    (f"Vega{PUT_SUBSCRIPT_UNICODE}",      "vega",       "put",    "mVega",                   False, QColor(173, 216, 230), "Put Vega: sensitivity to volatility"),
+    
+    (f"BidQ{PUT_SUBSCRIPT_UNICODE}",      "quantity",   "put",    "mBidQty",                 True,  None, "Put bid quantity"),
+    (f"BidP{PUT_SUBSCRIPT_UNICODE}",      "price_empty","put",    "mBidPrice",               True,  None, "Put bid price (green if TV < bid)"),
+    (f"TvFair{PUT_SUBSCRIPT_UNICODE}",    "price",      "put",    "mFairPrice",              True,  Qt.GlobalColor.lightGray, "Put theoretical value (fair price)"),    
+    (f"AskP{PUT_SUBSCRIPT_UNICODE}",      "price_empty","put",    "mAskPrice",               True,  None, "Put ask price (red if TV > ask)"),
+    (f"AskQ{PUT_SUBSCRIPT_UNICODE}",      "quantity",   "put",    "mAskQty",                 True,  None, "Put ask quantity"),
+    
+    (f"TvFit{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFittedPrice",            True,  Qt.GlobalColor.lightGray, "Put theoretical value (without retreats)"),
+    (f"Adj{PUT_SUBSCRIPT_UNICODE}",       "adjustment", "put",    None,                      True,  Qt.GlobalColor.lightGray, "Adjustment on the put option (from vol retreat and delta retreat)"),    
+    (f"TvBid{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairBidPrice",           True,  QColor(233, 233, 233), "Put theoretical value (fair bid price)"),    
+    (f"TvAsk{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairAskPrice",           True,  QColor(233, 233, 233), "Put theoretical value (fair ask price)"),
+    (f"Buy{PUT_SUBSCRIPT_UNICODE}",       "button",     "put",    None,                      None,  None, "Buy put option"),
+    (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,                      None,  None, "Sell put option"),
 ]
 
 # Default filter settings
@@ -86,6 +95,7 @@ USD_MODE_PRICE_DECIMALS = 0  # Decimal places for prices in USD mode
 # UI update settings
 REFRESH_INTERVAL = 1.0  # seconds
 
+DERIBIT_COIN_QUANTITY_MULTIPLIERS = 1 # from raw quantity to coin quantity (1 for BTC, 10 for ETH in Deribit)
 
 # Conditional coloring rules for cells
 # Format: field_name -> (condition_func, true_color, false_color)
