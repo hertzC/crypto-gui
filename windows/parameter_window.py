@@ -102,12 +102,9 @@ class ParameterWindow(BaseTableWindow):
     # === BaseTableWindow abstract method implementations ===
     
     def create_table_widget(self) -> CopyableTableWidget:
-        """Create and configure the vol retreat table widget."""
-        headers = [col_config[0] for col_config in VOL_RETREAT_COLUMN_CONFIG]
         return CopyableTableWidget(
-            columns=headers,
-            font_size=10,
             column_config=VOL_RETREAT_COLUMN_CONFIG,
+            font_size=10,
             field_types=FIELD_TYPES
         )
     

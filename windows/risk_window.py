@@ -37,10 +37,7 @@ class RiskWindow(BaseTableWindow):
     # === BaseTableWindow abstract method implementations ===
     
     def create_table_widget(self) -> CopyableTableWidget:
-        """Create and configure the risk table widget."""
-        headers = [col_config[0] for col_config in RISK_COLUMN_CONFIG]
         return CopyableTableWidget(
-            columns=headers,
             column_config=RISK_COLUMN_CONFIG,
             field_types=FIELD_TYPES
         )
@@ -60,10 +57,7 @@ class RiskWindow(BaseTableWindow):
         field_type = context.get('field_type', 'float')
         is_bold = context.get('is_bold', False)
         
-        if value is not None:
-            item = self.risk_table.create_styled_item(value, field_type)
-        else:
-            item = QTableWidgetItem("-")
+        item = self.risk_table.create_styled_item(value, field_type) if value is not None else QTableWidgetItem("-")
         
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
         
@@ -103,10 +97,7 @@ class RiskWindow(BaseTableWindow):
         for col_idx, (display_name, field_type, field_name, color, tooltip) in enumerate(RISK_COLUMN_CONFIG):
             value = expiry_label if field_name is None else data.get(field_name)
             
-            if value is not None:
-                item = self.risk_table.create_styled_item(value, field_type)
-            else:
-                item = QTableWidgetItem("-")
+            item = self.risk_table.create_styled_item(value, field_type) if value is not None else QTableWidgetItem("-")
             
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             

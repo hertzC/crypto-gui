@@ -65,15 +65,13 @@ class BasePriceWindow(BaseTableWindow):
         return rate_plot
 
     def create_table_widget(self) -> CopyableTableWidget:
-        widget = CopyableTableWidget(
-            columns=[col[0] for col in COLUMN_CONFIG],
+        return CopyableTableWidget(
+            column_config=COLUMN_CONFIG,
             row_size=20,
             font_size=10,
             background_color="white",
-            column_config=COLUMN_CONFIG,
             field_types=FIELD_TYPES,
         )
-        return widget
 
     # === BaseTableWindow abstract method implementations ===
     

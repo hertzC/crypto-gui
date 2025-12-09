@@ -148,3 +148,39 @@ CALCULATED_FIELDS = {
     f"Adj{PUT_SUBSCRIPT_UNICODE}": calc_put_adjustment,
     "VolRetreat": calc_vol_retreat,
 }
+
+# Column visibility presets
+# Each preset is a set of column names to show (all others will be hidden)
+# Hotkey: preset mapping
+COLUMN_PRESETS = {
+    # F1: Trading view - bid/ask prices, quantities, fair values, delta, position
+    "F1": {
+        f"BidQ{CALL_SUBSCRIPT_UNICODE}", f"BidP{CALL_SUBSCRIPT_UNICODE}", f"TvFair{CALL_SUBSCRIPT_UNICODE}",
+        f"AskP{CALL_SUBSCRIPT_UNICODE}", f"AskQ{CALL_SUBSCRIPT_UNICODE}",
+        f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
+        "Strike", "Trade",
+        f"Pos{PUT_SUBSCRIPT_UNICODE}", f"Delta{PUT_SUBSCRIPT_UNICODE}",
+        f"BidQ{PUT_SUBSCRIPT_UNICODE}", f"BidP{PUT_SUBSCRIPT_UNICODE}", f"TvFair{PUT_SUBSCRIPT_UNICODE}",
+        f"AskP{PUT_SUBSCRIPT_UNICODE}", f"AskQ{PUT_SUBSCRIPT_UNICODE}",
+    },
+    # F2: Greeks view - delta, gamma, vega, theta
+    "F2": {
+        f"Gamma{CALL_SUBSCRIPT_UNICODE}", f"Theta{CALL_SUBSCRIPT_UNICODE}",
+        f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
+        "Strike", "Trade",
+        f"Pos{PUT_SUBSCRIPT_UNICODE}", f"Delta{PUT_SUBSCRIPT_UNICODE}", f"Vega{PUT_SUBSCRIPT_UNICODE}",
+        f"Gamma{PUT_SUBSCRIPT_UNICODE}", f"Theta{PUT_SUBSCRIPT_UNICODE}",
+    },
+    # F3: Volatility view - IVs, vol retreat, sensitivities
+    "F3": {
+        f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
+        "Strike", "Trade",
+        f"Pos{PUT_SUBSCRIPT_UNICODE}",
+        f"BidIV{PUT_SUBSCRIPT_UNICODE}", f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}",
+        "VolRetreat", f"AskIV{PUT_SUBSCRIPT_UNICODE}",
+        "STS", "STPC", "STCC",
+        f"Delta{PUT_SUBSCRIPT_UNICODE}",
+    },
+    # F4: Show all columns
+    "F4": None,  # None means show all
+}

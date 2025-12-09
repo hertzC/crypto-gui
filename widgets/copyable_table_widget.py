@@ -15,8 +15,8 @@ class CopyableTableWidget(QTableWidget):
     Supports automatic column width, tooltip configuration, and cell value formatting.
     """
     
-    def __init__(self, columns: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, 
-                 background_color: str = "white", column_config: list = None, field_types: dict = None,
+    def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, 
+                 background_color: str = "white", field_types: dict = None,
                  usd_price_decimals: int = None):
         """
         Args:
@@ -31,6 +31,7 @@ class CopyableTableWidget(QTableWidget):
             usd_price_decimals: Optional decimal places for prices in USD mode.
         """
         super().__init__(parent)
+        columns = [col[0] for col in column_config]
         
         # Price display mode: True = USD, False = BTC (uses field_type decimals)
         self.is_usd_mode = True
