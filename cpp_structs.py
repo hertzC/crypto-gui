@@ -81,6 +81,7 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mSensitivityToSlope;
             double mSensitivityToPutCurve;
             double mSensitivityToCallCurve;
+            uint8_t mIsAutofit;
         }
     """
 
