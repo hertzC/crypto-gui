@@ -43,7 +43,7 @@ class VolParamsTable(QTableWidget):
             cell_widget.setMaximumHeight(16777215)  # set max height (QWIDGET default max)
             cell_widget.setMinimumHeight(0)
 
-            editline = QLineEdit("-")
+            editline = QLineEdit("")
             editline.setFixedWidth(80)
             button = QPushButton("Enter")
             button.setFixedWidth(60)
@@ -85,6 +85,7 @@ class VolParamsTable(QTableWidget):
         column_name = column[col]
         print(f"Setting vol {column_name} to {value}")
         self.vol_param_changed_signal.emit(f"vol-fit$set${self.expiry}${column_name}${value}")
+        line_edit.clear()
 
     def _set_row(self, row: int, params):
         """Set all values for a single row."""

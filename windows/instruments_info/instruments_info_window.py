@@ -1,13 +1,14 @@
-from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton, QDialog
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 import time
+from widgets.column_visiblity_dialog import ColumnVisibilityDialog
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
 from .vol_params_table import VolParamsTable
-from config.instruments_info_config import DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS
+from config.instruments_info_config import DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 
 
 # Light brown color for ATM strike rows (highest precedence)
@@ -124,6 +125,15 @@ class InstrumentsInfoWindow(BaseTableWindow):
 
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         save_shortcut.activated.connect(self.on_multiplier_changed)
+
+        # Column visibility dialog hotkey
+        column_visibility_shortcut = QShortcut(QKeySequence("Ctrl+H"), self)
+        column_visibility_shortcut.activated.connect(self.show_column_visibility_dialog)
+
+        # Column preset hotkeys (F1, F2, F3, F4, etc.)
+        for key in COLUMN_PRESETS.keys():
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
 
         self.strike_column_idx = [col[0] for col in COLUMN_CONFIG].index("Strike")
 
@@ -334,7 +344,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
 
         for strike_price in sorted(data.keys()):
             call_info = data[strike_price][0]
-            print(call_info)
             put_info = data[strike_price][1]
             if call_info is None or put_info is None:
                 continue
@@ -423,3 +432,40 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 self.instrument_info_table_widget.item(atm_row_index, self.strike_column_idx),
                 CopyableTableWidget.ScrollHint.PositionAtCenter
             )
+
+    def apply_column_preset(self, preset_key: str):
+        """
+        Apply a column visibility preset from COLUMN_PRESETS.
+        
+        :param preset_key: The hotkey name (e.g., 'F1', 'F2')
+        """
+        preset = COLUMN_PRESETS.get(preset_key)
+        
+        for col_idx in range(self.instrument_info_table_widget.columnCount()):
+            col_name = self.instrument_info_table_widget.horizontalHeaderItem(col_idx).text()
+            
+            if preset is None:
+                # None means show all columns
+                self.instrument_info_table_widget.setColumnHidden(col_idx, False)
+            else:
+                # Show only columns in the preset set
+                self.instrument_info_table_widget.setColumnHidden(col_idx, col_name not in preset)
+
+    def show_column_visibility_dialog(self):
+        """
+        Show dialog to select which columns to display.
+        Triggered by Ctrl+H hotkey.
+        """
+        # Build column data: (index, name, is_visible)
+        column_data = []
+        for col_idx in range(self.instrument_info_table_widget.columnCount()):
+            col_name = self.instrument_info_table_widget.horizontalHeaderItem(col_idx).text()
+            is_visible = not self.instrument_info_table_widget.isColumnHidden(col_idx)
+            column_data.append((col_idx, col_name, is_visible))
+        
+        # Show dialog
+        dialog = ColumnVisibilityDialog(column_data, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            # Apply selected states
+            for col_idx, is_visible in dialog.get_selected_states().items():
+                self.instrument_info_table_widget.setColumnHidden(col_idx, not is_visible)
