@@ -15,16 +15,16 @@ PUT_SUBSCRIPT_UNICODE = "\u209A"
 # Format: field_type: (width, decimal_places, value_type, style, text_color)
 FIELD_TYPES = {     
     "gamma":        (46, 4, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "delta":        (45, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "vega":         (45, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "theta":        (45, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "adjustment":   (45, 1, ValueType.FLOAT,        FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
+    "delta":        (40, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "vega":         (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "theta":        (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "adjustment":   (45, 4, ValueType.FLOAT,        FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
     "vol_retreat":  (45, 2, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
     "volatility":   (45, 1, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  None),
-    "quantity":     (45, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "price":        (50, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
-    "price_empty":  (50, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
-    "position":     (5, 1, ValueType.FLOAT,         FontStyle.EMPTY_ZERO,                           None),
+    "quantity":     (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    "price":        (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
+    "price_empty":  (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
+    "position":     (30, 1, ValueType.FLOAT,        FontStyle.EMPTY_ZERO,                           None),
     "strike":       (60, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
     "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
 }
@@ -38,10 +38,11 @@ FIELD_TYPES = {
 # color: Background color for the column (None for default)
 # tooltip: Description shown on hover
 COLUMN_CONFIG = [
-    (f"Buy{CALL_SUBSCRIPT_UNICODE}",      "button",     "call",   None,                      None,  None, "Buy call option"),
-    (f"Sell{CALL_SUBSCRIPT_UNICODE}",     "button",     "call",   None,                      None,  None, "Sell call option"),
+    (f"B{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Buy call option"),
+    (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
     (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",                  False, None, "Call Gamma: rate of change of delta"),
     (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",                  False, None, "Call Theta: time decay per day"),
+    (f"Credit{CALL_SUBSCRIPT_UNICODE}",   "price",      "call",   None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
     (f"TvBid{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFairBidPrice",           True,  QColor(233, 233, 233), "Call theoretical value (fair bid price)"),
     (f"TvAsk{CALL_SUBSCRIPT_UNICODE}",    "price",      "call",   "mFairAskPrice",           True,  QColor(233, 233, 233), "Call theoretical value (fair ask price)"),
     (f"Adj{CALL_SUBSCRIPT_UNICODE}",      "adjustment", "call",   None,                      True,  Qt.GlobalColor.lightGray, "Adjustment on the call option (from vol retreat and delta retreat)"),    
@@ -81,8 +82,10 @@ COLUMN_CONFIG = [
     (f"Adj{PUT_SUBSCRIPT_UNICODE}",       "adjustment", "put",    None,                      True,  Qt.GlobalColor.lightGray, "Adjustment on the put option (from vol retreat and delta retreat)"),    
     (f"TvBid{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairBidPrice",           True,  QColor(233, 233, 233), "Put theoretical value (fair bid price)"),    
     (f"TvAsk{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairAskPrice",           True,  QColor(233, 233, 233), "Put theoretical value (fair ask price)"),
-    (f"Buy{PUT_SUBSCRIPT_UNICODE}",       "button",     "put",    None,                      None,  None, "Buy put option"),
-    (f"Sell{PUT_SUBSCRIPT_UNICODE}",      "button",     "put",    None,                      None,  None, "Sell put option"),
+    
+    (f"Credit{PUT_SUBSCRIPT_UNICODE}",    "price",      "put",    None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
+    (f"B{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Buy put option"),
+    (f"S{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Sell put option"),
 ]
 
 # Default filter settings
@@ -142,11 +145,21 @@ def calc_vol_retreat(call_info, put_info, multiplier):
     """Calculate vol retreat amount (placeholder)"""
     return call_info.mFairIv - call_info.mFittedIv
 
+def calc_call_credit(call_info, put_info, multiplier):
+    """Calculate call adjustment (fair price - fitted price)"""
+    return (call_info.mFairAskPrice - call_info.mFairBidPrice) * multiplier
+
+def calc_put_credit(call_info, put_info, multiplier):
+    """Calculate put adjustment (fair price - fitted price)"""
+    return (put_info.mFairAskPrice - put_info.mFairBidPrice) * multiplier
+    
 CALCULATED_FIELDS = {
     "StrikePos": calc_strike_position,
     f"Adj{CALL_SUBSCRIPT_UNICODE}": calc_call_adjustment,
     f"Adj{PUT_SUBSCRIPT_UNICODE}": calc_put_adjustment,
     "VolRetreat": calc_vol_retreat,
+    f"Credit{CALL_SUBSCRIPT_UNICODE}": calc_call_credit,
+    f"Credit{PUT_SUBSCRIPT_UNICODE}": calc_put_credit,
 }
 
 # Column visibility presets
@@ -155,32 +168,27 @@ CALCULATED_FIELDS = {
 COLUMN_PRESETS = {
     # F1: Trading view - bid/ask prices, quantities, fair values, delta, position
     "F1": {
-        f"BidQ{CALL_SUBSCRIPT_UNICODE}", f"BidP{CALL_SUBSCRIPT_UNICODE}", f"TvFair{CALL_SUBSCRIPT_UNICODE}",
-        f"AskP{CALL_SUBSCRIPT_UNICODE}", f"AskQ{CALL_SUBSCRIPT_UNICODE}",
-        f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
+        f"Buy{CALL_SUBSCRIPT_UNICODE}", f"Sell{CALL_SUBSCRIPT_UNICODE}",
+        f"BidQ{CALL_SUBSCRIPT_UNICODE}", f"BidP{CALL_SUBSCRIPT_UNICODE}", f"TvFair{CALL_SUBSCRIPT_UNICODE}", f"TvFit{CALL_SUBSCRIPT_UNICODE}", f"Adj{CALL_SUBSCRIPT_UNICODE}", 
+        f"AskP{CALL_SUBSCRIPT_UNICODE}", f"AskQ{CALL_SUBSCRIPT_UNICODE}", 
+        f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
         "Strike", "Trade",
-        f"Pos{PUT_SUBSCRIPT_UNICODE}", f"Delta{PUT_SUBSCRIPT_UNICODE}",
-        f"BidQ{PUT_SUBSCRIPT_UNICODE}", f"BidP{PUT_SUBSCRIPT_UNICODE}", f"TvFair{PUT_SUBSCRIPT_UNICODE}",
+        f"Pos{PUT_SUBSCRIPT_UNICODE}", "StrikePos", f"Delta{PUT_SUBSCRIPT_UNICODE}",
+        f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}", "VolRetreat",
+        f"BidQ{PUT_SUBSCRIPT_UNICODE}", f"BidP{PUT_SUBSCRIPT_UNICODE}", f"TvFair{PUT_SUBSCRIPT_UNICODE}", f"TvFit{PUT_SUBSCRIPT_UNICODE}", f"Adj{PUT_SUBSCRIPT_UNICODE}", 
         f"AskP{PUT_SUBSCRIPT_UNICODE}", f"AskQ{PUT_SUBSCRIPT_UNICODE}",
+        f"Buy{PUT_SUBSCRIPT_UNICODE}", f"Sell{PUT_SUBSCRIPT_UNICODE}"
     },
     # F2: Greeks view - delta, gamma, vega, theta
     "F2": {
         f"Gamma{CALL_SUBSCRIPT_UNICODE}", f"Theta{CALL_SUBSCRIPT_UNICODE}",
         f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
         "Strike", "Trade",
-        f"Pos{PUT_SUBSCRIPT_UNICODE}", f"Delta{PUT_SUBSCRIPT_UNICODE}", f"Vega{PUT_SUBSCRIPT_UNICODE}",
-        f"Gamma{PUT_SUBSCRIPT_UNICODE}", f"Theta{PUT_SUBSCRIPT_UNICODE}",
-    },
-    # F3: Volatility view - IVs, vol retreat, sensitivities
-    "F3": {
-        f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
-        "Strike", "Trade",
-        f"Pos{PUT_SUBSCRIPT_UNICODE}",
         f"BidIV{PUT_SUBSCRIPT_UNICODE}", f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}",
         "VolRetreat", f"AskIV{PUT_SUBSCRIPT_UNICODE}",
-        "STS", "STPC", "STCC",
-        f"Delta{PUT_SUBSCRIPT_UNICODE}",
+        f"Vega{PUT_SUBSCRIPT_UNICODE}", "STS", "STPC", "STCC",
+        f"Gamma{PUT_SUBSCRIPT_UNICODE}", f"Theta{PUT_SUBSCRIPT_UNICODE}",
     },
-    # F4: Show all columns
-    "F4": None,  # None means show all
+    # F3: Show all columns
+    "F3": None,  # None means show all    
 }
