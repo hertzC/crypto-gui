@@ -2,11 +2,12 @@
 CopyableTableWidget: QTableWidget subclass with copy/paste functionality and formatting
 """
 
-from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QPushButton, QApplication, QHeaderView
+from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QPushButton, QApplication, QHeaderView, QDialog
 from PyQt6.QtGui import QKeySequence, QShortcut, QFont
 from PyQt6.QtCore import Qt
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
+from widgets.column_visiblity_dialog import ColumnVisibilityDialog
 
 
 class CopyableTableWidget(QTableWidget):
@@ -15,9 +16,9 @@ class CopyableTableWidget(QTableWidget):
     Supports automatic column width, tooltip configuration, and cell value formatting.
     """
     
-    def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, 
-                 background_color: str = "white", field_types: dict = None,
-                 usd_price_decimals: int = None):
+    def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, header_font_size: int|None = None,
+                 background_color: str = "white", field_types: dict|None = None,
+                 usd_price_decimals: int|None = None):
         """
         Args:
             columns: List of column names
@@ -46,9 +47,16 @@ class CopyableTableWidget(QTableWidget):
         paste_shortcut = QShortcut(QKeySequence.StandardKey.Paste, self)
         paste_shortcut.activated.connect(self.paste_selection)
         
+        # Column visibility dialog shortcut (Ctrl+H)
+        column_visibility_shortcut = QShortcut(QKeySequence("Ctrl+H"), self)
+        column_visibility_shortcut.activated.connect(self.show_column_visibility_dialog)
+        
         # set the horizontal columns
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(columns)
+        if header_font_size is not None:
+            self.horizontalHeader().setFont(QFont(font_type, header_font_size))
+        
         self.horizontalHeader().setSectionsMovable(True)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
@@ -97,7 +105,7 @@ class CopyableTableWidget(QTableWidget):
         width, decimal_places, value_type, style, text_color = self.get_field_type_info(field_type)
         
         # For price types in USD mode, use configured decimal places
-        if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty'):
+        if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty', 'adjustment'):
             decimal_places = self.usd_price_decimals
         
         # Check for empty zero
@@ -252,3 +260,23 @@ class CopyableTableWidget(QTableWidget):
                     item.setText(cell_text)
         
         print(f"Pasted data starting at row {start_row}, col {start_col}")
+
+    def show_column_visibility_dialog(self):
+        """
+        Show dialog to select which columns to display.
+        Triggered by Ctrl+H hotkey.
+        """
+        # Build column data: (index, name, is_visible)
+        column_data = []
+        for col_idx in range(self.columnCount()):
+            header_item = self.horizontalHeaderItem(col_idx)
+            col_name = header_item.text() if header_item else f"Column {col_idx}"
+            is_visible = not self.isColumnHidden(col_idx)
+            column_data.append((col_idx, col_name, is_visible))
+        
+        # Show dialog
+        dialog = ColumnVisibilityDialog(column_data, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            # Apply selected states
+            for col_idx, is_visible in dialog.get_selected_states().items():
+                self.setColumnHidden(col_idx, not is_visible)

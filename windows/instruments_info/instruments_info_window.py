@@ -1,8 +1,7 @@
-from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton, QDialog
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 import time
-from widgets.column_visiblity_dialog import ColumnVisibilityDialog
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
@@ -126,10 +125,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         save_shortcut.activated.connect(self.on_multiplier_changed)
 
-        # Column visibility dialog hotkey
-        column_visibility_shortcut = QShortcut(QKeySequence("Ctrl+H"), self)
-        column_visibility_shortcut.activated.connect(self.show_column_visibility_dialog)
-
         # Column preset hotkeys (F1, F2, F3, F4, etc.)
         for key in COLUMN_PRESETS.keys():
             shortcut = QShortcut(QKeySequence(key), self)
@@ -141,6 +136,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
         return CopyableTableWidget(
             column_config=COLUMN_CONFIG,
             field_types=FIELD_TYPES,
+            header_font_size=8,
             usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
 
@@ -228,16 +224,21 @@ class InstrumentsInfoWindow(BaseTableWindow):
         
         # Apply multiplier if needed
         if apply_multiplier:
-            # Quantity fields use inverted multiplier (1/price for coin mode)
-            if field_type == "quantity":
-                value *= qty_multiplier
-            else:
-                value *= price_multiplier
+            value = value * (qty_multiplier if field_type == "quantity" else price_multiplier)
         
         return value
 
-    def _get_cell_color(self, col_name, source, base_color, call_info, put_info, value):
-        """Determine cell color based on conditional rules."""
+    def _get_cell_color(self, col_name, source, base_color, call_info, put_info, value, is_atm_strike):
+        """Determine cell color based on conditional rules and ATM status.
+        
+        For ATM rows:
+        - Conditional columns (Pos, BidP, AskP): highlight color if True, ATM_ROW_COLOR if False
+        - Non-conditional columns: ATM_ROW_COLOR
+        
+        For non-ATM rows:
+        - Conditional columns: highlight color if True, false_color if False
+        - Non-conditional columns: base_color from config
+        """
         # Check if there's a conditional color rule for this column
         if col_name in CONDITIONAL_COLORS:
             condition_func, true_color, false_color = CONDITIONAL_COLORS[col_name]
@@ -245,13 +246,19 @@ class InstrumentsInfoWindow(BaseTableWindow):
             
             # Skip coloring if value is 0 (for position-type columns)
             if value == 0:
-                return base_color
+                return ATM_ROW_COLOR if is_atm_strike else base_color
             
             if condition_func(info_obj, value):
                 return true_color if true_color else base_color
             else:
+                # For ATM rows, use ATM color instead of false_color
+                if is_atm_strike:
+                    return ATM_ROW_COLOR
                 return false_color if false_color else base_color
         
+        # Non-conditional columns: ATM rows get ATM_ROW_COLOR, others get base_color
+        if is_atm_strike:
+            return ATM_ROW_COLOR
         return base_color
     
     def _create_cell_item(self, value, field_type, field_name, color, is_atm_strike, col_name):
@@ -269,10 +276,8 @@ class InstrumentsInfoWindow(BaseTableWindow):
             # Use create_styled_item for proper formatting and font styles
             item = self.instrument_info_table_widget.create_styled_item(value, field_type)
         
-        # Apply background color - ATM row color has highest precedence
-        if is_atm_strike and "Pos" not in col_name:
-            item.setBackground(ATM_ROW_COLOR)
-        elif color is not None:
+        # Apply background color (all logic handled by _get_cell_color)
+        if color is not None:
             item.setBackground(color)
         
         return item
@@ -297,8 +302,9 @@ class InstrumentsInfoWindow(BaseTableWindow):
         col_name, field_type, source, field_name, apply_multiplier, color, *_ = col_config
         call_info = context.get('call_info')
         put_info = context.get('put_info')
+        is_atm_strike = context.get('is_atm_strike', False)
         
-        return self._get_cell_color(col_name, source, color, call_info, put_info, value)
+        return self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
     
     def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
         """Implementation of BaseTableWindow.create_cell_item for instruments info."""
@@ -388,7 +394,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                     continue
                 
                 # Determine cell color
-                cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value)
+                cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
                 
                 # Create and set the cell item
                 item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
@@ -450,22 +456,3 @@ class InstrumentsInfoWindow(BaseTableWindow):
             else:
                 # Show only columns in the preset set
                 self.instrument_info_table_widget.setColumnHidden(col_idx, col_name not in preset)
-
-    def show_column_visibility_dialog(self):
-        """
-        Show dialog to select which columns to display.
-        Triggered by Ctrl+H hotkey.
-        """
-        # Build column data: (index, name, is_visible)
-        column_data = []
-        for col_idx in range(self.instrument_info_table_widget.columnCount()):
-            col_name = self.instrument_info_table_widget.horizontalHeaderItem(col_idx).text()
-            is_visible = not self.instrument_info_table_widget.isColumnHidden(col_idx)
-            column_data.append((col_idx, col_name, is_visible))
-        
-        # Show dialog
-        dialog = ColumnVisibilityDialog(column_data, self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            # Apply selected states
-            for col_idx, is_visible in dialog.get_selected_states().items():
-                self.instrument_info_table_widget.setColumnHidden(col_idx, not is_visible)

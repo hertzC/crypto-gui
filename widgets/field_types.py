@@ -45,6 +45,7 @@ class TextColor(Enum):
     DARK_RED = QColor(139, 0, 0)
     ORANGE = QColor(255, 165, 0)
     LIGHT_BLUE = QColor(173, 216, 230)
+    DARK_BLUE = QColor(0, 0, 139)
 
 
 # Default field type definitions: (width, decimal_places, value_type, style, text_color)
