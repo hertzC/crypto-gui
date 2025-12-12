@@ -15,11 +15,11 @@ UI_MSG_TYPE_BASE_PRICE_UPDATE = 1
 UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE = 2
 UI_MSG_TYPE_METADATA_UPDATE = 3
 UI_MSG_TYPE_VOL_FITTING_UPDATE = 4
-UI_MSG_TYPE_PARAM_LIST = 5
-UI_MSG_TYPE_PARAM_UPDATE = 6
-UI_MSG_TYPE_RISK_UPDATE = 7
+UI_MSG_TYPE_PARAM_UPDATE = 5
+UI_MSG_TYPE_RISK_UPDATE = 6
+UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE = 7
 
-class BasePriceUI(cstruct.MemCStruct):
+class BasePriceExpiryUI(cstruct.MemCStruct):
     __def__ = """
         struct {
             uint32_t mExpiryDate;
@@ -31,24 +31,18 @@ class BasePriceUI(cstruct.MemCStruct):
         }
     """
 
-class VolParamsUI(cstruct.MemCStruct):
+class BasePriceUI(cstruct.MemCStruct):
     __def__ = """
         struct {
-            double mVolRef;
-            double mSlope;
-            double mPutCurve;
-            double mCallCurve;
-            double mDownCutoff;
-            double mUpCutoff;
-            double mDownSmoothing;
-            double mUpSmoothing;
+            int32_t mCount;
+            struct BasePriceExpiryUI mBasePriceExpiry[30];
         }
     """
+
 
 class InstrumentInfoUI(cstruct.MemCStruct):
     __def__ = """
         struct {
-            char mSymbol[24];
             uint64_t mToken;
             uint32_t mInstrumentIndex;
             uint32_t mExpiryDate;
@@ -75,13 +69,20 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mTargetIvAsk;
             double mFittedIv;
             double mFairIv;
-            struct VolParamsUI mVolParamsFitted;
-            struct VolParamsUI mVolParamsFair;
             double mSensitivityToVolRef;
             double mSensitivityToSlope;
             double mSensitivityToPutCurve;
             double mSensitivityToCallCurve;
-            uint8_t mIsAutofit;
+            uint8_t mIsVolFittingAuto;
+        }
+    """
+
+class InstrumentInfoExpiryUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            uint32_t mExpiryDate;
+            int32_t mCount;
+            struct InstrumentInfoUI mInstrumentInfo[200];
         }
     """
 
@@ -93,15 +94,33 @@ class MetadataUI(cstruct.MemCStruct):
             uint32_t mExpiries[30];
             uint32_t mNumInstruments[30];
             uint8_t mIsSimulation;
+            uint32_t mParamCount;
+            char mParamNameValue[200][60];
         }
     """
 
-class VolFittingUI(cstruct.MemCStruct):
+class VolParamsUI(cstruct.MemCStruct):
     __def__ = """
         struct {
-            uint32_t mCount;
+            double mVolRef;
+            double mSlope;
+            double mPutCurve;
+            double mCallCurve;
+            double mDownCutoff;
+            double mUpCutoff;
+            double mDownSmoothing;
+            double mUpSmoothing;
+        }
+    """
+
+class VolFittingExpiryUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            int32_t mCount;
             uint32_t mExpiryDate;
             double mErrorFit;
+            VolParamsUI mVolParamsFitted;
+            VolParamsUI mVolParamsFair;
             float mStrikes[60];
             float mTargetIvBid[60];
             float mTargetIvAsk[60];
@@ -110,18 +129,11 @@ class VolFittingUI(cstruct.MemCStruct):
         }
     """
 
-class ParamEntry(cstruct.MemCStruct):
+class VolFittingUI(cstruct.MemCStruct):
     __def__ = """
         struct {
-            char mData[60];
-        }
-    """
-
-class ParamListUI(cstruct.MemCStruct):
-    __def__ = """
-        struct ParamListUI {
             uint32_t mCount;
-            struct ParamEntry mParamNameValue[20];
+            struct VolFittingExpiryUI mVolFittingExpiry[30];
         }
     """
 
@@ -157,3 +169,14 @@ class RiskUpdateUI(cstruct.MemCStruct):
         struct RiskInfoUI mRiskInfo[15];
     }
 """
+
+class InstrumentSymbolMapUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            uint32_t mCount;
+            struct {
+                uint64_t mToken;
+                char mSymbol[24];
+            } mInstrumentSymbolMap[2000];
+        }
+    """
