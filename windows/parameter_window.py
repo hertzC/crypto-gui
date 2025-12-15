@@ -20,10 +20,10 @@ class ParameterWindow(BaseTableWindow):
     params_layout = {}
     parameter_changed_signal = pyqtSignal(str)
     
-    def __init__(self, geometry):
+    def __init__(self):
         super().__init__()
         self.setWindowTitle("Parameters")
-        self.setGeometry(geometry)
+        self.setGeometry(100, 100, 900, 600)
 
         from PyQt6.QtWidgets import QScrollArea, QWidget
 
@@ -279,11 +279,11 @@ class ParameterWindow(BaseTableWindow):
                 self.parameter_changed_signal.emit(message)
                 widgets['edit'].setText(EDIT_DEFAULT_TEXT)
 
-    def update_param_list(self, param_list):
-        print(f"Updating param list: {param_list.mCount}")
+    def update_param_list(self, param_list_count, param_list_data):
+        print(f"Updating param list: {param_list_count}")
         params = {}
-        for i in range(param_list.mCount):
-            entry = param_list.mParamNameValue[i].mData.split(b'\x00', 1)[0].decode('utf-8')
+        for i in range(param_list_count):
+            entry = param_list_data[i].mData.split(b'\x00', 1)[0].decode('utf-8')
             print(f"Entry: {entry}")
             split_entry = entry.split('$', 1)
             if len(split_entry) == 2:

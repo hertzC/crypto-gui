@@ -4,6 +4,7 @@ from PyQt6.QtGui import QFont, QCursor, QColor
 from datetime import datetime
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
+from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 
 
@@ -109,8 +110,9 @@ class BasePriceWindow(BaseTableWindow):
         """Return the base price table widget."""
         return self.base_price_table_widget
 
-    def update_base_price(self, timestamp, base_price):
-        self.data[base_price.mExpiryDate] = base_price
+    def update_base_price(self, base_price: BasePriceUI):
+        for expiry in range(base_price.mCount):
+            self.data[base_price.mBasePriceExpiry[expiry].mExpiryDate] = base_price.mBasePriceExpiry[expiry]
         if self.base_price_table_widget.rowCount() < len(self.data):
             self.base_price_table_widget.setRowCount(len(self.data))
         sorted_data = sorted(self.data.keys())

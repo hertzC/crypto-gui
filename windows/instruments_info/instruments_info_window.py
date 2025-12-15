@@ -8,7 +8,7 @@ from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
 from .vol_params_table import VolParamsTable
 from config.instruments_info_config import DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
-
+from cpp_structs import InstrumentInfoExpiryUI
 
 # Light brown color for ATM strike rows (highest precedence)
 ATM_ROW_COLOR = QColor(210, 180, 140)  # Tan/light brown
@@ -16,7 +16,7 @@ ATM_ROW_COLOR = QColor(210, 180, 140)  # Tan/light brown
 
 class InstrumentsInfoWindow(BaseTableWindow):
     data = {}
-    selected_expiry_date = 0
+    selected_expiry_dates = set()
     last_updated = 0
     tab_change_signal = pyqtSignal(str)
     is_simulation = False
@@ -29,8 +29,8 @@ class InstrumentsInfoWindow(BaseTableWindow):
     usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
     coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity (some in USD terms, some has contract multiplier)
 
-    def handle_vol_param_changed(self, vol_param_change_message):
-        self.tab_change_signal.emit(vol_param_change_message)
+    # def handle_vol_param_changed(self, vol_param_change_message):
+    #     self.tab_change_signal.emit(vol_param_change_message)
 
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -38,10 +38,10 @@ class InstrumentsInfoWindow(BaseTableWindow):
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
     
-    def on_autofit_button_clicked(self):
-        # self.autofit_button.setText("Autofit-ON" if self.autofit_button.text() == "Autofit-ON" else "Autofit-OFF")
-        self.tab_change_signal.emit(f"vol-fit$autofit${self.selected_expiry_date}${'true' if self.autofit_button.text() == 'Autofit-OFF' else 'false'}")
-        self.repaint(True)
+    # def on_autofit_button_clicked(self):
+    #     # self.autofit_button.setText("Autofit-ON" if self.autofit_button.text() == "Autofit-ON" else "Autofit-OFF")
+    #     self.tab_change_signal.emit(f"vol-fit$autofit${self.selected_expiry_date}${'true' if self.autofit_button.text() == 'Autofit-OFF' else 'false'}")
+    #     self.repaint(True)
 
     def handle_trade_status_button_clicked(self, put_instrument, call_instrument, button):
         print(f"Trade status button clicked for put instrument {put_instrument} and call instrument {call_instrument} and button {button.text()}")
@@ -55,10 +55,10 @@ class InstrumentsInfoWindow(BaseTableWindow):
             self.tab_change_signal.emit(f"trade-status${call_instrument}$false")
             button.setText("X")
 
-    def __init__(self, geometry):
+    def __init__(self):
         super().__init__()
         self.setWindowTitle("Instrument Info")
-        self.setGeometry(geometry)
+        self.setGeometry(100, 100, 900, 600)
 
         self.instrument_info_layout = QVBoxLayout(self)
 
@@ -103,10 +103,10 @@ class InstrumentsInfoWindow(BaseTableWindow):
 
 
         # Autofitting button
-        self.autofit_button = QPushButton("Autofit-OFF")
-        self.autofit_button.setFixedWidth(100)
-        self.autofit_button.clicked.connect(self.on_autofit_button_clicked)
-        self.expiry_layout.addWidget(self.autofit_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        # self.autofit_button = QPushButton("Autofit-OFF")
+        # self.autofit_button.setFixedWidth(100)
+        # self.autofit_button.clicked.connect(self.on_autofit_button_clicked)
+        # self.expiry_layout.addWidget(self.autofit_button, alignment=Qt.AlignmentFlag.AlignLeft)
 
         # ATM center button
         self.atm_button = QPushButton("Center ATM")
@@ -115,9 +115,9 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.expiry_layout.addWidget(self.atm_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
-        self.vol_table_widget = VolParamsTable()
-        self.vol_table_widget.vol_param_changed_signal.connect(self.handle_vol_param_changed)
-        self.instrument_info_layout.addWidget(self.vol_table_widget)
+        # self.vol_table_widget = VolParamsTable()
+        # self.vol_table_widget.vol_param_changed_signal.connect(self.handle_vol_param_changed)
+        # self.instrument_info_layout.addWidget(self.vol_table_widget)
     
         self.instrument_info_table_widget = self.create_table_widget()        
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
@@ -140,15 +140,18 @@ class InstrumentsInfoWindow(BaseTableWindow):
             usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
 
-    def update_instruments_info(self, timestamp, instruments_info):
-        self.base_price = instruments_info.mBasePrice
-        self.forward_price = instruments_info.mForwardPrice
-        if instruments_info.mIsOption == 1:
-            expiry = instruments_info.mExpiryDate
-            strike = int(100 * instruments_info.mStrikePrice)
-            is_call = int(instruments_info.mIsCall)
-            self.data.setdefault(expiry, {}).setdefault(strike, {0: None, 1: None})[1 - is_call] = instruments_info
-            self.repaint()
+    def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI):
+        self.base_price = instruments_info.mInstrumentInfo[0].mBasePrice
+        self.forward_price = instruments_info.mInstrumentInfo[0].mForwardPrice
+        expiry = instruments_info.mExpiryDate
+        for i in range(instruments_info.mCount):
+            instrument_info = instruments_info.mInstrumentInfo[i]
+            if instrument_info.mIsOption != 1:
+                continue
+            strike = int(100 * instrument_info.mStrikePrice)
+            is_call = int(instrument_info.mIsCall)
+            self.data.setdefault(expiry, {}).setdefault(strike, {0: None, 1: None})[1 - is_call] = instrument_info
+        self.repaint()
 
     def on_multiplier_changed(self):
         self.usd_price_mode = not self.usd_price_mode
@@ -168,25 +171,28 @@ class InstrumentsInfoWindow(BaseTableWindow):
         """
         Updates the expiry dropdown with available expiry dates.
         """
+        print(f"Adding expiry dropdown: {expiry_date}")
         if expiry_date not in self.expiry_dropdown.get_all_items():
             self.expiry_dropdown.addItem(expiry_date)
             # If this is the first item, select it automatically
             if self.expiry_dropdown.list_view.count() == 1:
                 first_item = self.expiry_dropdown.list_view.item(0)
                 first_item.setCheckState(Qt.CheckState.Checked)
-                self.selected_expiry_date = int(expiry_date)
+                self.selected_expiry_dates.add(int(expiry_date))
 
     def on_expiry_dropdown_changed(self):
         """
         Slot called when the expiry dropdown selection changes.
         """
         selected_items = self.expiry_dropdown.getCheckedItems()
+        print(f"Selected items: {selected_items}")
         if selected_items:
             # Store single selected expiry date
-            self.selected_expiry_date = int(selected_items[0])
-            self.expiry_dropdown.set_text(selected_items[0])
+            self.selected_expiry_dates = set(int(item) for item in selected_items)
+            # self.expiry_dropdown.set_text(", ".join(selected_items))
             self.repaint(True)
-            self.tab_change_signal.emit(f"ui$tab$instrument_info${selected_items[0]}")
+            print(f"Selected expiry dates: {selected_items}")
+            self.tab_change_signal.emit(f"ui$instrument_info${",".join(str(item) for item in selected_items)}")
 
     def on_delta_range_changed(self, min_val, max_val):
         """Called when delta range changes"""
@@ -321,92 +327,110 @@ class InstrumentsInfoWindow(BaseTableWindow):
         if time.time() - self.last_updated < REFRESH_INTERVAL and not force:
             return
         self.last_updated = time.time()
-        if int(self.selected_expiry_date) not in self.data:
+        if len(self.selected_expiry_dates) == 0:
             print(f"No data for expiry date: {self.selected_expiry_date} {sorted(self.data.keys())}")
             self.instrument_info_table_widget.setRowCount(0)
             self.instrument_info_table_widget.update()
             return
-        data = self.data[int(self.selected_expiry_date)]
+        data = {}
+        print(f"Repainting instruments info for expiry dates: {self.selected_expiry_dates}")
+        for expiry_date in self.selected_expiry_dates:
+            if int(expiry_date) not in self.data:
+                continue
+            expiry_data = self.data[int(expiry_date)]
+            data[expiry_date] = {strike_price: strike_data for strike_price, strike_data in expiry_data.items()}
+            for strike_price in sorted(expiry_data.keys()):
+                strike_data = expiry_data[strike_price]
+                call_info = strike_data[0]
+                if call_info and hasattr(call_info, 'mDelta'):
+                    call_delta = call_info.mDelta    
+                    if not (self.delta_min <= call_delta <= self.delta_max):
+                        data[expiry_date].pop(strike_price)
+
+        print(f"Data after delta filter: {data.keys()} ")
+        for expiry_date in data.keys():
+            print(f"Expiry date: {expiry_date} {len(data[expiry_date])}")
 
         # Filter data based on delta range
-        for strike_price in sorted(data.keys()):
-            strike_data = data[strike_price]
-            call_info = strike_data[0]
-            
-            # Filter by call delta range
-            if call_info and hasattr(call_info, 'mDelta'):
-                call_delta = call_info.mDelta
-                if not (self.delta_min <= call_delta <= self.delta_max):
-                    data.pop(strike_price)
+        for expiry_date in data.keys():
+            for strike_price in sorted(data[expiry_date].keys()):
+                strike_data = data[expiry_date][strike_price]
+                call_info = strike_data[0]
+                
+                # Filter by call delta range
+                if call_info and hasattr(call_info, 'mDelta'):
+                    call_delta = call_info.mDelta
+                    if not (self.delta_min <= call_delta <= self.delta_max):
+                        data[expiry_date].pop(strike_price)
 
         index = 0        
         self.base_price_label.setText(f"BP: {self.base_price:.1f}")
         self.forward_price_label.setText(f"FP: {self.forward_price:.1f}")
 
-        if self.instrument_info_table_widget.rowCount() != len(data):
-            self.instrument_info_table_widget.setRowCount(len(data))
+        if self.instrument_info_table_widget.rowCount() != sum(len(expiry_data) for expiry_data in data.values()):
+            self.instrument_info_table_widget.setRowCount(sum(len(expiry_data) for expiry_data in data.values()))
         
-        self.set_current_atm_strikes(data)
+        # self.set_current_atm_strikes(data)
+        for expiry_date in data.keys():
+            for strike_price in sorted(data[expiry_date].keys()):
+                call_info = data[expiry_date][strike_price][0]
+                put_info = data[expiry_date][strike_price][1]
+                if call_info is None or put_info is None:
+                    continue
 
-        for strike_price in sorted(data.keys()):
-            call_info = data[strike_price][0]
-            put_info = data[strike_price][1]
-            if call_info is None or put_info is None:
-                continue
-
-            price_multiplier = self.base_price if self.usd_price_mode else 1
-            # Quantity multiplier: 1/price to convert USD qty to coin, or 1 for raw
-            qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
-            is_atm_strike = strike_price in self.current_atm_strikes
-            
-            # Iterate through all columns using COLUMN_CONFIG
-            for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
-                # Handle button columns
-                if field_type == "button":
-                    if source == "trade":
-                        ## TODO check if only one instrument is tradeable
-                        button_text = "T" if call_info.mIsTradeable and put_info.mIsTradeable else "X"
-                        trade_button = QPushButton(button_text)
+                price_multiplier = self.base_price if self.usd_price_mode else 1
+                # Quantity multiplier: 1/price to convert USD qty to coin, or 1 for raw
+                qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
+                is_atm_strike = strike_price in self.current_atm_strikes
+                
+                # Iterate through all columns using COLUMN_CONFIG
+                for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
+                    # Handle button columns
+                    if field_type == "button":
+                        if source == "trade":
+                            ## TODO check if only one instrument is tradeable
+                            button_text = "T" if call_info.mIsTradeable and put_info.mIsTradeable else "X"
+                            trade_button = QPushButton(button_text)
+                            trade_button.clicked.connect(
+                                lambda _checked=False, put_instrument=put_info.mToken, call_instrument=call_info.mToken, button=trade_button: 
+                                self.handle_trade_status_button_clicked(put_instrument, call_instrument, button)
+                            )
+                            self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
+                            continue
+                        if not self.is_simulation:
+                            continue
+                        trade_button = QPushButton(col_name[0])
+                        token = call_info.mToken if source == "call" else put_info.mToken
                         trade_button.clicked.connect(
-                            lambda _checked=False, put_instrument=put_info.mToken, call_instrument=call_info.mToken, button=trade_button: 
-                            self.handle_trade_status_button_clicked(put_instrument, call_instrument, button)
+                            lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": 
+                            self.handle_trade_button_clicked(row, token, buy)
                         )
                         self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                         continue
-                    if not self.is_simulation:
-                        continue
-                    trade_button = QPushButton(col_name[0])
-                    token = call_info.mToken if source == "call" else put_info.mToken
-                    trade_button.clicked.connect(
-                        lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": 
-                        self.handle_trade_button_clicked(row, token, buy)
+                    
+                    # Get cell value
+                    value = self._get_cell_value(
+                        col_name, field_type, field_name, source, apply_multiplier,
+                        call_info, put_info, strike_price, price_multiplier, qty_multiplier
                     )
-                    self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
-                    continue
+                    
+                    if value is None:
+                        continue
+                    
+                    # Determine cell color
+                    cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
+                    
+                    # Create and set the cell item
+                    item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
+                    self.instrument_info_table_widget.setItem(index, col_idx, item)
                 
-                # Get cell value
-                value = self._get_cell_value(
-                    col_name, field_type, field_name, source, apply_multiplier,
-                    call_info, put_info, strike_price, price_multiplier, qty_multiplier
-                )
-                
-                if value is None:
-                    continue
-                
-                # Determine cell color
-                cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
-                
-                # Create and set the cell item
-                item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
-                self.instrument_info_table_widget.setItem(index, col_idx, item)
-            
-            index += 1       
+                index += 1       
 
-        first_strike = sorted(data.keys())[0]
-        fitted_vol_params = data[first_strike][0].mVolParamsFitted
-        fair_vol_params = data[first_strike][0].mVolParamsFair
-        self.vol_table_widget.update_params(self.selected_expiry_date, fitted_vol_params, fair_vol_params)
-        self.autofit_button.setText("Autofit-ON" if data[first_strike][0].mIsAutofit == 1 else "Autofit-OFF")
+        # first_strike = sorted(data.keys())[0]
+        # fitted_vol_params = data[first_strike][0].mVolParamsFitted
+        # fair_vol_params = data[first_strike][0].mVolParamsFair
+        # self.vol_table_widget.update_params(self.selected_expiry_date, fitted_vol_params, fair_vol_params)
+        # self.autofit_button.setText("Autofit-ON" if data[first_strike][0].mIsAutofit == 1 else "Autofit-OFF")
 
         self.instrument_info_table_widget.update()
     

@@ -1,5 +1,6 @@
 from PyQt6.QtWidgets import QVBoxLayout, QLabel, QTableWidgetItem, QHeaderView
 from PyQt6.QtCore import Qt
+from cpp_structs import RiskUpdateUI
 from PyQt6.QtGui import QFont, QColor
 
 from widgets.copyable_table_widget import CopyableTableWidget
@@ -15,10 +16,10 @@ class RiskWindow(BaseTableWindow):
     risk_data = {}  # {expiry: {field_name: value}}
     total_risk_data = {}  # {field_name: value}
     
-    def __init__(self, geometry):
+    def __init__(self):
         super().__init__()
         self.setWindowTitle("Risk")
-        self.setGeometry(geometry)
+        self.setGeometry(100, 100, 900, 600)
 
         self.risk_layout = QVBoxLayout(self)
         
@@ -110,7 +111,7 @@ class RiskWindow(BaseTableWindow):
             
             self.risk_table.setItem(row, col_idx, item)
 
-    def update_risk(self, risk_update):
+    def update_risk(self, risk_update: RiskUpdateUI):
         """Update risk data from incoming update and refresh table."""
         num_expiries = risk_update.mCount
         self.risk_table.setRowCount(num_expiries + 1)  # +1 for Total row

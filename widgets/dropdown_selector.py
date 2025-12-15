@@ -6,8 +6,10 @@ class MultiSelectComboBox(QComboBox):
     """Multi-select dropdown that actually works"""
     
     popupAboutToBeShown = pyqtSignal()
+    single_select_mode = False
     
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, single_select_mode = False):
+        self.single_select_mode = single_select_mode
         super().__init__(parent)
         
         # Setup
@@ -48,20 +50,20 @@ class MultiSelectComboBox(QComboBox):
                 if index.isValid():
                     item = self.list_view.item(index.row())
                     
-                    # # OLD CODE: Multi-select mode - toggle checkbox
-                    # if item.checkState() == Qt.CheckState.Checked:
-                    #     item.setCheckState(Qt.CheckState.Unchecked)
-                    # else:
-                    #     item.setCheckState(Qt.CheckState.Checked)
-                    
-                    # NEW CODE: Single selection mode - uncheck all other items first
-                    for i in range(self.list_view.count()):
-                        other_item = self.list_view.item(i)
-                        if other_item != item:
-                            other_item.setCheckState(Qt.CheckState.Unchecked)
-                    
-                    # Always check the clicked item (cannot uncheck)
-                    item.setCheckState(Qt.CheckState.Checked)
+                    # OLD CODE: Multi-select mode - toggle checkbox
+                    if self.single_select_mode:
+                        for i in range(self.list_view.count()):
+                            other_item = self.list_view.item(i)
+                            if other_item != item:
+                                other_item.setCheckState(Qt.CheckState.Unchecked)
+                        
+                        # Always check the clicked item (cannot uncheck)
+                        item.setCheckState(Qt.CheckState.Checked)
+                    else:
+                        if item.checkState() == Qt.CheckState.Checked:
+                            item.setCheckState(Qt.CheckState.Unchecked)
+                        else:
+                            item.setCheckState(Qt.CheckState.Checked)
                     
                     # self.lineEdit().setText('Expiry Date')
                     self.skip_next_hide = True

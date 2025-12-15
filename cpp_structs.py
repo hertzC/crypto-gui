@@ -73,9 +73,16 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mSensitivityToSlope;
             double mSensitivityToPutCurve;
             double mSensitivityToCallCurve;
-            uint8_t mIsVolFittingAuto;
         }
     """
+
+class ParamEntry(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            char mData[60];
+        }
+    """
+
 
 class InstrumentInfoExpiryUI(cstruct.MemCStruct):
     __def__ = """
@@ -95,7 +102,7 @@ class MetadataUI(cstruct.MemCStruct):
             uint32_t mNumInstruments[30];
             uint8_t mIsSimulation;
             uint32_t mParamCount;
-            char mParamNameValue[200][60];
+            struct ParamEntry mParamNameValue[200];
         }
     """
 
@@ -119,8 +126,9 @@ class VolFittingExpiryUI(cstruct.MemCStruct):
             int32_t mCount;
             uint32_t mExpiryDate;
             double mErrorFit;
-            VolParamsUI mVolParamsFitted;
-            VolParamsUI mVolParamsFair;
+            uint8_t mIsVolFittingAuto;
+            struct VolParamsUI mVolParamsFitted;
+            struct VolParamsUI mVolParamsFair;
             float mStrikes[60];
             float mTargetIvBid[60];
             float mTargetIvAsk[60];

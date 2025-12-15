@@ -1,5 +1,6 @@
 import math
 import pyqtgraph as pg
+from cpp_structs import VolFittingExpiryUI, VolFittingUI
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtCore import pyqtSignal, Qt
 from widgets.dropdown_selector import MultiSelectComboBox
@@ -23,7 +24,7 @@ class VolFittingWindow(QWidget):
         self.error_label.setFixedWidth(150)
         self.expiry_layout.addWidget(self.error_label, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        self.expiry_dropdown = MultiSelectComboBox()
+        self.expiry_dropdown = MultiSelectComboBox(None, True)
         self.expiry_dropdown.setFixedWidth(150)
         self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -78,12 +79,20 @@ class VolFittingWindow(QWidget):
         """Update the secondary viewbox geometry to match the main plot."""
         self.retreat_viewbox.setGeometry(self.vol_fitting_plot.plotItem.vb.sceneBoundingRect())
 
-    def update_vol_fitting(self, timestamp, vol_fitting):
+    def update_vol_fitting(self, vol_fitting_all: VolFittingUI):
+        vol_fitting = None
+        for vol_fitting_expiry in range(vol_fitting_all.mCount):
+            if int(vol_fitting_all.mVolFittingExpiry[vol_fitting_expiry].mExpiryDate) == self.selected_expiry_date:
+                vol_fitting = vol_fitting_all.mVolFittingExpiry[vol_fitting_expiry]
+                break
+        if vol_fitting is None:
+            print(f"Vol fitting not found for expiry date: {self.selected_expiry_date} {vol_fitting_all.mCount}")
+            return
         self.error_label.setText(f"Error: {vol_fitting.mErrorFit:0.5f}")
         if vol_fitting.mCount > 59:
             print(f"Vol fitting count is too high: {vol_fitting.mCount}")
             return
-        self.selected_expiry_date = vol_fitting.mExpiryDate
+        # self.selected_expiry_date = vol_fitting.mExpiryDate
         self.vol_fitting_plot.clear()  # Clear the existing plot
         self.retreat_viewbox.clear()  # Clear the secondary viewbox
         
@@ -210,7 +219,7 @@ class VolFittingWindow(QWidget):
             self.selected_expiry_date = int(selected_items[0])
             self.expiry_dropdown.set_text(selected_items[0])
             self.vol_fitting_plot.clear()  # Clear the existing plot
-            self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
+            # self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
 
     def on_mouse_moved(self, pos):
         """
