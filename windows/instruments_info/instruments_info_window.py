@@ -333,7 +333,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
             self.instrument_info_table_widget.update()
             return
         data = {}
-        print(f"Repainting instruments info for expiry dates: {self.selected_expiry_dates}")
+        # print(f"Repainting instruments info for expiry dates: {self.selected_expiry_dates}")
         for expiry_date in self.selected_expiry_dates:
             if int(expiry_date) not in self.data:
                 continue
@@ -347,9 +347,9 @@ class InstrumentsInfoWindow(BaseTableWindow):
                     if not (self.delta_min <= call_delta <= self.delta_max):
                         data[expiry_date].pop(strike_price)
 
-        print(f"Data after delta filter: {data.keys()} ")
-        for expiry_date in data.keys():
-            print(f"Expiry date: {expiry_date} {len(data[expiry_date])}")
+        # print(f"Data after delta filter: {data.keys()} ")
+        # for expiry_date in data.keys():
+        #     print(f"Expiry date: {expiry_date} {len(data[expiry_date])}")
 
         # Filter data based on delta range
         for expiry_date in data.keys():

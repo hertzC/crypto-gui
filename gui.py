@@ -57,12 +57,12 @@ class MultiWindowGUI(QMainWindow):
 
 
         # Show all windows
-        # self.base_price_window.show()
+        self.base_price_window.show()
         self.instruments_info_window.show()
-        # self.vol_fitting_window.show()
+        self.vol_fitting_window.show()
         self.vol_fitting_param_window.show()
-        # self.parameter_window.show()
-        # self.risk_window.show()
+        self.parameter_window.show()
+        self.risk_window.show()
 
 
     def send_message_to_router(self, message):

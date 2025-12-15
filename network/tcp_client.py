@@ -33,7 +33,7 @@ class TCPClient(QObject):
     @pyqtSlot()
     def read_data(self):
         data = self.socket.readAll().data()
-        print(f"Reading data..  {len(data)}")
+        # print(f"Reading data..  {len(data)}")
         self.pending_data.extend(data)
         while True:
             # print(f"Pending data: {len(self.pending_data)}")
@@ -48,7 +48,7 @@ class TCPClient(QObject):
             if len(self.pending_data) < packet_length + UIHeader.size:
                 return
             packet = self.pending_data[:packet_length + UIHeader.size]
-            print(f"Emitting packet: {len(packet)}")
+            # print(f"Emitting packet: {len(packet)}")
             self.tcp_data_received.emit(bytes(packet))
             self.pending_data = self.pending_data[packet_length + UIHeader.size:]
 

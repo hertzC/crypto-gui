@@ -31,15 +31,11 @@ class VolFittingParamWindow(QWidget):
         self.vol_fitting_param_layout.addWidget(self.vol_fitting_param_table[expiry])
 
     def update_vol_fitting_param(self, vol_fitting_param_all: VolFittingUI):
-        print(f"Updating vol fitting param for {vol_fitting_param_all.mCount} expiries")
+        # print(f"Updating vol fitting param for {vol_fitting_param_all.mCount} expiries")
         for index in range(int(vol_fitting_param_all.mCount)):
             vol_fitting_param_expiry = vol_fitting_param_all.mVolFittingExpiry[index]
             if str(vol_fitting_param_expiry.mExpiryDate) not in self.autofit_button:
                 continue
             button = self.autofit_button[str(vol_fitting_param_expiry.mExpiryDate)]
             button.setText("AutoFitting" if vol_fitting_param_expiry.mIsVolFittingAuto == 1 else "ManualFitting")
-            print(f"Updating vol fitting param for expiry: {vol_fitting_param_expiry.mExpiryDate}")
-            if str(vol_fitting_param_expiry.mExpiryDate) == "20240229":
-                print(f"Vol fitting param: {vol_fitting_param_expiry.mVolParamsFitted}")
-                print(f"Vol fitting param: {vol_fitting_param_expiry.mVolParamsFair}")
             self.vol_fitting_param_table[str(vol_fitting_param_expiry.mExpiryDate)].update_params(str(vol_fitting_param_expiry.mExpiryDate), vol_fitting_param_expiry.mVolParamsFitted, vol_fitting_param_expiry.mVolParamsFair)
