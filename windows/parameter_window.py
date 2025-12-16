@@ -1,5 +1,4 @@
-from PyQt6.QtWidgets import QVBoxLayout, QLabel, QLineEdit, QPushButton, QHBoxLayout
-from PyQt6.QtWidgets import QTableWidgetItem, QHeaderView
+from PyQt6.QtWidgets import QVBoxLayout, QLabel, QLineEdit, QPushButton, QHBoxLayout, QTableWidgetItem, QHeaderView, QScrollArea, QWidget
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QColor
 
@@ -21,11 +20,7 @@ class ParameterWindow(BaseTableWindow):
     parameter_changed_signal = pyqtSignal(str)
     
     def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Parameters")
-        self.setGeometry(100, 100, 900, 600)
-
-        from PyQt6.QtWidgets import QScrollArea, QWidget
+        super().__init__(window_title_name="Parameters", x_pos=100, y_pos=100, width=900, height=600)
 
         self.parameter_layout = QVBoxLayout(self)
         

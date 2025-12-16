@@ -1,27 +1,21 @@
 import sys
 from PyQt6.QtWidgets import (
     QApplication,
-    QMainWindow,
-    QWidget,
-    QVBoxLayout,
-    QPushButton,
-    QLabel,
-    QHBoxLayout,
-    QTabWidget,
-    QScrollArea
+    QMainWindow
 )
-from PyQt6.QtCore import QDateTime, Qt, QThread, pyqtSlot, pyqtSignal
+from PyQt6.QtCore import QThread, pyqtSignal
 from windows.base_price_window import BasePriceWindow
-from windows.instruments_info import InstrumentsInfoWindow
-from windows.vol_fitting_window import VolFittingWindow
+from windows.instruments_info_window import InstrumentsInfoWindow
+from windows.vol_params_window import FairVolParamsWindow, FittedVolParamsWindow
+from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
-from windows.vol_fitting_param import VolFittingParamWindow
 from windows.risk_window import RiskWindow
 from network.tcp_client import TCPClient
 import json
-from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, VolFittingExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
+from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI
 import traceback
+
 
 
 
@@ -46,13 +40,17 @@ class MultiWindowGUI(QMainWindow):
         # Instantiate all sub-windows
         self.base_price_window = BasePriceWindow()
         self.instruments_info_window = InstrumentsInfoWindow()
-        self.vol_fitting_window = VolFittingWindow()
+        self.vol_fitting_window = VolPlottingWindow()
         self.parameter_window = ParameterWindow()
         self.risk_window = RiskWindow()
-        self.vol_fitting_param_window = VolFittingParamWindow()
+        
+        # Create two separate vol params windows (Fitted and Fair)
+        self.fitted_vol_window = FittedVolParamsWindow(title="Fitted Vol Parameters", param_type="fitted")
+        self.fitted_vol_window.vol_param_changed_signal.connect(self.send_message_to_router)
+        
+        self.fair_vol_window = FairVolParamsWindow(title="Fair Vol Parameters")
 
         self.instruments_info_window.tab_change_signal.connect(self.send_message_to_router)
-        self.vol_fitting_param_window.change_autofit_button_signal.connect(self.send_message_to_router)
         self.parameter_window.parameter_changed_signal.connect(self.send_message_to_router)
 
 
@@ -60,9 +58,10 @@ class MultiWindowGUI(QMainWindow):
         self.base_price_window.show()
         self.instruments_info_window.show()
         self.vol_fitting_window.show()
-        self.vol_fitting_param_window.show()
         self.parameter_window.show()
         self.risk_window.show()
+        self.fitted_vol_window.show()
+        self.fair_vol_window.show()
 
 
     def send_message_to_router(self, message):
@@ -101,7 +100,13 @@ class MultiWindowGUI(QMainWindow):
                 vol_fitting = VolFittingUI()
                 vol_fitting.unpack(data[UIHeader.size:])
                 self.vol_fitting_window.update_vol_fitting(vol_fitting)
-                self.vol_fitting_param_window.update_vol_fitting_param(vol_fitting)
+                
+                # Update vol params windows for all expiries
+                for index in range(int(vol_fitting.mCount)):
+                    vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]
+                    expiry = vol_fitting_expiry.mExpiryDate
+                    self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted)
+                    self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair)
         except Exception as e:
             print("Error in UIHeader.from_bytes or data unpacking:")
             traceback.print_exc()
@@ -115,7 +120,6 @@ class MultiWindowGUI(QMainWindow):
             self.instruments_info_window.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
             self.risk_window.add_expiry(str(metadata.mExpiries[expiry]))
-            self.vol_fitting_param_window.add_expiry(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.update()
             self.risk_window.update()
 
