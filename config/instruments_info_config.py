@@ -25,7 +25,8 @@ FIELD_TYPES = {
     "price":        (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
     "price_empty":  (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
     "position":     (30, 1, ValueType.FLOAT,        FontStyle.EMPTY_ZERO,                           None),
-    "strike":       (60, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
+    "strike":       (60, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
+    "expiry":       (60, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
     "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
 }
 
@@ -40,6 +41,7 @@ FIELD_TYPES = {
 COLUMN_CONFIG = [
     (f"B{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Buy call option"),
     (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
+    (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, Qt.GlobalColor.yellow, "option expiry date"),
     (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",                  False, None, "Call Gamma: rate of change of delta"),
     (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",                  False, None, "Call Theta: time decay per day"),
     (f"Credit{CALL_SUBSCRIPT_UNICODE}",   "price",      "call",   None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),

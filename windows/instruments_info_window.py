@@ -47,9 +47,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
             button.setText("X")
 
     def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Instrument Info")
-        self.setGeometry(100, 100, 900, 600)
+        super().__init__(window_title_name="Instrument Info", x_pos=100, y_pos=100, width=900, height=600)
 
         self.instrument_info_layout = QVBoxLayout(self)
 
@@ -64,7 +62,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.expiry_layout.addWidget(self.base_price_label)
         self.expiry_layout.addWidget(self.forward_price_label)
         self.expiry_dropdown = MultiSelectComboBox()
-        self.expiry_dropdown.setFixedWidth(130)
+        self.expiry_dropdown.setFixedWidth(100)
         # Connect to handle selection changes
         self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -92,11 +90,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.delta_range_slider.range_changed.connect(self.on_delta_range_changed)
         self.expiry_layout.addWidget(self.delta_range_slider)
 
-        # ATM center button
-        self.atm_button = QPushButton("Center ATM")
-        self.atm_button.setFixedWidth(100)
-        self.atm_button.clicked.connect(self.center_atm_strikes)
-        self.expiry_layout.addWidget(self.atm_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
         self.instrument_info_table_widget = self.create_table_widget()        
@@ -169,10 +162,21 @@ class InstrumentsInfoWindow(BaseTableWindow):
         if selected_items:
             # Store single selected expiry date
             self.selected_expiry_dates = set(int(item) for item in selected_items)
-            # self.expiry_dropdown.set_text(", ".join(selected_items))
+            
+            # Update dropdown display text to show count
+            count = len(selected_items)
+            if count == 1:
+                self.expiry_dropdown.set_text(selected_items[0])
+            else:
+                self.expiry_dropdown.set_text(f"{count} Exp")
+            
             self.repaint(True)
             print(f"Selected expiry dates: {selected_items}")
             self.tab_change_signal.emit(f"ui$instrument_info${",".join(str(item) for item in selected_items)}")
+        else:
+            # No items selected - show default text
+            self.expiry_dropdown.set_text("Select Exp")
+            self.selected_expiry_dates.clear()
 
     def on_delta_range_changed(self, min_val, max_val):
         """Called when delta range changes"""
@@ -402,35 +406,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 
                 index += 1       
         self.instrument_info_table_widget.update()
-    
-    def center_atm_strikes(self):
-        """
-        Scroll the table to center the ATM strikes in the viewport.
-        """                
-        if int(self.selected_expiry_date) not in self.data or not self.current_atm_strikes:
-            return
-        
-        # Search through table rows to find ATM strike
-        atm_row_index = None
-        for row in range(self.instrument_info_table_widget.rowCount()):
-            item = self.instrument_info_table_widget.item(row, self.strike_column_idx)
-            if item:
-                # Strike is displayed as divided by 100, so multiply back
-                try:
-                    strike_value = int(float(item.text()) * 100)
-                    if strike_value in self.current_atm_strikes:
-                        atm_row_index = row
-                        break
-                except (ValueError, AttributeError):
-                    continue
-        
-        if atm_row_index is not None:
-            print(f"Scrolling to ATM row {atm_row_index}")
-            # Scroll to position the ATM strike in the middle of the viewport
-            self.instrument_info_table_widget.scrollToItem(
-                self.instrument_info_table_widget.item(atm_row_index, self.strike_column_idx),
-                CopyableTableWidget.ScrollHint.PositionAtCenter
-            )
 
     def apply_column_preset(self, preset_key: str):
         """

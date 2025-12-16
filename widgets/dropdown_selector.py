@@ -27,7 +27,6 @@ class MultiSelectComboBox(QComboBox):
         # Install event filter on the view
         self.view().viewport().installEventFilter(self)
         self.lineEdit().installEventFilter(self)
-        # self.lineEdit().setText('Expiry Date')
         
     def addItem(self, text):
         """Add checkable item"""
@@ -65,7 +64,6 @@ class MultiSelectComboBox(QComboBox):
                         else:
                             item.setCheckState(Qt.CheckState.Checked)
                     
-                    # self.lineEdit().setText('Expiry Date')
                     self.skip_next_hide = True
                     return True
                     

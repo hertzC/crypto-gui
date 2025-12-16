@@ -92,7 +92,10 @@ class VolPlottingWindow(QWidget):
         if vol_fitting.mCount > 59:
             print(f"Vol fitting count is too high: {vol_fitting.mCount}")
             return
-        # self.selected_expiry_date = vol_fitting.mExpiryDate
+        if vol_fitting.mCount == 0:
+            print(f"Vol fitting count is zero for expiry date: {self.selected_expiry_date}")
+            return
+        
         self.vol_fitting_plot.clear()  # Clear the existing plot
         self.retreat_viewbox.clear()  # Clear the secondary viewbox
         
@@ -105,7 +108,6 @@ class VolPlottingWindow(QWidget):
         highest_vol = max(vol_fitting.mFittedIv[:vol_fitting.mCount])
         lower_y = round(math.floor(lowest_vol / 0.05) * 0.05, 2)
         upper_y = round(math.ceil(highest_vol / 0.05) * 0.05, 2)
-        # print(f"Setting Y range: {lower_y} to {upper_y} for vols {lowest_vol} to {highest_vol}")
         self.vol_fitting_plot.setYRange(lower_y, upper_y)
         
         self.vol_fitting_plot.setTitle(f"Expiry Date: {vol_fitting.mExpiryDate}", color='k', size='12pt')
