@@ -6,7 +6,6 @@ from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
-from .vol_params_table import VolParamsTable
 from config.instruments_info_config import DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from cpp_structs import InstrumentInfoExpiryUI
 
@@ -29,20 +28,12 @@ class InstrumentsInfoWindow(BaseTableWindow):
     usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
     coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity (some in USD terms, some has contract multiplier)
 
-    # def handle_vol_param_changed(self, vol_param_change_message):
-    #     self.tab_change_signal.emit(vol_param_change_message)
-
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
         print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
-    
-    # def on_autofit_button_clicked(self):
-    #     # self.autofit_button.setText("Autofit-ON" if self.autofit_button.text() == "Autofit-ON" else "Autofit-OFF")
-    #     self.tab_change_signal.emit(f"vol-fit$autofit${self.selected_expiry_date}${'true' if self.autofit_button.text() == 'Autofit-OFF' else 'false'}")
-    #     self.repaint(True)
-
+        
     def handle_trade_status_button_clicked(self, put_instrument, call_instrument, button):
         print(f"Trade status button clicked for put instrument {put_instrument} and call instrument {call_instrument} and button {button.text()}")
         # Insert any logic you'd like to execute here
@@ -101,13 +92,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.delta_range_slider.range_changed.connect(self.on_delta_range_changed)
         self.expiry_layout.addWidget(self.delta_range_slider)
 
-
-        # Autofitting button
-        # self.autofit_button = QPushButton("Autofit-OFF")
-        # self.autofit_button.setFixedWidth(100)
-        # self.autofit_button.clicked.connect(self.on_autofit_button_clicked)
-        # self.expiry_layout.addWidget(self.autofit_button, alignment=Qt.AlignmentFlag.AlignLeft)
-
         # ATM center button
         self.atm_button = QPushButton("Center ATM")
         self.atm_button.setFixedWidth(100)
@@ -115,10 +99,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.expiry_layout.addWidget(self.atm_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
-        # self.vol_table_widget = VolParamsTable()
-        # self.vol_table_widget.vol_param_changed_signal.connect(self.handle_vol_param_changed)
-        # self.instrument_info_layout.addWidget(self.vol_table_widget)
-    
         self.instrument_info_table_widget = self.create_table_widget()        
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
@@ -347,10 +327,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
                     if not (self.delta_min <= call_delta <= self.delta_max):
                         data[expiry_date].pop(strike_price)
 
-        # print(f"Data after delta filter: {data.keys()} ")
-        # for expiry_date in data.keys():
-        #     print(f"Expiry date: {expiry_date} {len(data[expiry_date])}")
-
         # Filter data based on delta range
         for expiry_date in data.keys():
             for strike_price in sorted(data[expiry_date].keys()):
@@ -425,13 +401,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
                     self.instrument_info_table_widget.setItem(index, col_idx, item)
                 
                 index += 1       
-
-        # first_strike = sorted(data.keys())[0]
-        # fitted_vol_params = data[first_strike][0].mVolParamsFitted
-        # fair_vol_params = data[first_strike][0].mVolParamsFair
-        # self.vol_table_widget.update_params(self.selected_expiry_date, fitted_vol_params, fair_vol_params)
-        # self.autofit_button.setText("Autofit-ON" if data[first_strike][0].mIsAutofit == 1 else "Autofit-OFF")
-
         self.instrument_info_table_widget.update()
     
     def center_atm_strikes(self):

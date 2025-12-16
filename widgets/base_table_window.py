@@ -29,6 +29,10 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
     Subclasses SHOULD implement:
         - get_table_widget(): Return the table widget (for multi-table windows)
     """
+    def __init__(self, window_title_name: str = '', x_pos: int = 100, y_pos: int = 100, width: int = 900, height: int = 600):
+        super().__init__()
+        self.setWindowTitle(window_title_name)
+        self.setGeometry(x_pos, y_pos, width, height)
     
     @abstractmethod
     def create_table_widget(self) -> CopyableTableWidget:

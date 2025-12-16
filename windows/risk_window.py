@@ -17,9 +17,7 @@ class RiskWindow(BaseTableWindow):
     total_risk_data = {}  # {field_name: value}
     
     def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Risk")
-        self.setGeometry(100, 100, 900, 600)
+        super().__init__(window_title_name="Risk", x_pos=1200, y_pos=0, width=600, height=300)
 
         self.risk_layout = QVBoxLayout(self)
         

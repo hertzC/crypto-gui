@@ -17,8 +17,7 @@ class CopyableTableWidget(QTableWidget):
     """
     
     def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, header_font_size: int|None = None,
-                 background_color: str = "white", field_types: dict|None = None,
-                 usd_price_decimals: int|None = None):
+                 background_color: str = "white", field_types: dict|None = None, usd_price_decimals: int|None = None):
         """
         Args:
             columns: List of column names

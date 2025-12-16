@@ -12,9 +12,7 @@ class BasePriceWindow(BaseTableWindow):
     data = {}
 
     def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Base Price")
-        self.setGeometry(100, 100, 900, 600)
+        super().__init__(window_title_name="Base Price", x_pos=0, y_pos=100, width=900, height=600)
 
         self.base_price_layout = QVBoxLayout(self)
         self.base_price_table_widget = self.create_table_widget()
