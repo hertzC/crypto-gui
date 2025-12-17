@@ -5,6 +5,7 @@ Defines column layout, field types, and formatting rules
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
+from config.occ_option_code import OCC_MONTH_CODE
 from widgets.field_types import TextColor, ValueType, FontStyle
 
 # Unicode subscripts for call and put
@@ -25,8 +26,9 @@ FIELD_TYPES = {
     "price":        (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
     "price_empty":  (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
     "position":     (30, 1, ValueType.FLOAT,        FontStyle.EMPTY_ZERO,                           None),
-    "strike":       (60, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
-    "expiry":       (60, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
+    "strike":       (48, 0, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "divider":      (70, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
+    "expiry":       (55, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
     "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
 }
 
@@ -41,7 +43,8 @@ FIELD_TYPES = {
 COLUMN_CONFIG = [
     (f"B{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Buy call option"),
     (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
-    (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, Qt.GlobalColor.yellow, "option expiry date"),
+    (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, None, "option expiry date"),
+    (f"Strike{CALL_SUBSCRIPT_UNICODE}",   "strike",     "call",   "mStrikePrice",            False, None, "Strike price"),
     (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",                  False, None, "Call Gamma: rate of change of delta"),
     (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",                  False, None, "Call Theta: time decay per day"),
     (f"Credit{CALL_SUBSCRIPT_UNICODE}",   "price",      "call",   None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
@@ -59,7 +62,7 @@ COLUMN_CONFIG = [
     (f"Vega{CALL_SUBSCRIPT_UNICODE}",     "vega",       "call",   "mVega",                   False, QColor(173, 216, 230), "Call Vega: sensitivity to volatility"),
     (f"Delta{CALL_SUBSCRIPT_UNICODE}",    "delta",      "call",   "mDelta",                  False, QColor(173, 216, 230), "Call Delta: price sensitivity to underlying"),
     (f"Pos{CALL_SUBSCRIPT_UNICODE}",      "position",   "call",   "mPositionSize",           False, None, "Call position (green=long, red=short)"),
-    ("Strike",                            "strike",     "strike", None,                      False, Qt.GlobalColor.yellow, "Strike price (ATM strikes highlighted)"),
+    ("Divider",                           "divider",    "strike", None,                      False, Qt.GlobalColor.yellow, "Strike Divider (ATM strikes highlighted)"),
     ("Trade",                             "button",     "trade",  "mIsTradeable",            False, None, "Trade button"),
     (f"Pos{PUT_SUBSCRIPT_UNICODE}",       "position",   "put",    "mPositionSize",           False, None, "Put position (green=long, red=short)"),
     ("StrikePos",                         "position",   "strike", None,                      False, None, "Call + Put position at this strike"),
@@ -155,6 +158,13 @@ def calc_put_credit(call_info, put_info, multiplier):
     """Calculate put adjustment (fair price - fitted price)"""
     return (put_info.mFairAskPrice - put_info.mFairBidPrice) * multiplier
     
+def get_option_divider(call_info, put_info, multiplier):
+    """Get strike price as divisor"""
+    expiry_date = str(call_info.mExpiryDate)
+    strike_price = str(int(call_info.mStrikePrice))
+    month_code = OCC_MONTH_CODE[expiry_date[4:6]]
+    return str(int(expiry_date[-2:])) + "-" + month_code[0] + strike_price + month_code[1]
+
 CALCULATED_FIELDS = {
     "StrikePos": calc_strike_position,
     f"Adj{CALL_SUBSCRIPT_UNICODE}": calc_call_adjustment,
@@ -162,6 +172,7 @@ CALCULATED_FIELDS = {
     "VolRetreat": calc_vol_retreat,
     f"Credit{CALL_SUBSCRIPT_UNICODE}": calc_call_credit,
     f"Credit{PUT_SUBSCRIPT_UNICODE}": calc_put_credit,
+    "Divider": get_option_divider,
 }
 
 # Column visibility presets
@@ -174,7 +185,7 @@ COLUMN_PRESETS = {
         f"BidQ{CALL_SUBSCRIPT_UNICODE}", f"BidP{CALL_SUBSCRIPT_UNICODE}", f"TvFair{CALL_SUBSCRIPT_UNICODE}", f"TvFit{CALL_SUBSCRIPT_UNICODE}", f"Adj{CALL_SUBSCRIPT_UNICODE}", 
         f"AskP{CALL_SUBSCRIPT_UNICODE}", f"AskQ{CALL_SUBSCRIPT_UNICODE}", 
         f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
-        "Strike", "Trade",
+        "Divider", "Trade",
         f"Pos{PUT_SUBSCRIPT_UNICODE}", "StrikePos", f"Delta{PUT_SUBSCRIPT_UNICODE}",
         f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}", "VolRetreat",
         f"BidQ{PUT_SUBSCRIPT_UNICODE}", f"BidP{PUT_SUBSCRIPT_UNICODE}", f"TvFair{PUT_SUBSCRIPT_UNICODE}", f"TvFit{PUT_SUBSCRIPT_UNICODE}", f"Adj{PUT_SUBSCRIPT_UNICODE}", 
@@ -185,7 +196,7 @@ COLUMN_PRESETS = {
     "F2": {
         f"Gamma{CALL_SUBSCRIPT_UNICODE}", f"Theta{CALL_SUBSCRIPT_UNICODE}",
         f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
-        "Strike", "Trade",
+        "Divider", "Trade",
         f"BidIV{PUT_SUBSCRIPT_UNICODE}", f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}",
         "VolRetreat", f"AskIV{PUT_SUBSCRIPT_UNICODE}",
         f"Vega{PUT_SUBSCRIPT_UNICODE}", "STS", "STPC", "STCC",
