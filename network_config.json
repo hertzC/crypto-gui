@@ -1,8 +1,8 @@
 {
     "UDP_IP": "127.0.0.1",
-    "UDP_PORT": 25005,
+    "UDP_PORT": 25006,
     "UDP_SEND_IP": "127.0.0.1",
-    "UDP_SEND_PORT": 35005,
+    "UDP_SEND_PORT": 35006,
     "TCP_SERVER_IP": "127.0.0.1",
-    "TCP_SERVER_PORT": 45005
+    "TCP_SERVER_PORT": 45006
 }

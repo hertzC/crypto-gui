@@ -21,7 +21,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
     is_simulation = False
     # Delta filter range (min, max)
     delta_min, delta_max = DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX
-    current_atm_strikes = []
     
     base_price = 0
     forward_price = 0
@@ -47,7 +46,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
             button.setText("X")
 
     def __init__(self):
-        super().__init__(window_title_name="Instrument Info", x_pos=100, y_pos=100, width=900, height=600)
+        super().__init__(window_title_name="Option Windows", x_pos=100, y_pos=100, width=1500, height=600)
 
         self.instrument_info_layout = QVBoxLayout(self)
 
@@ -103,8 +102,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
 
-        self.strike_column_idx = [col[0] for col in COLUMN_CONFIG].index("Strike")
-
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
             column_config=COLUMN_CONFIG,
@@ -144,7 +141,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         """
         Updates the expiry dropdown with available expiry dates.
         """
-        print(f"Adding expiry dropdown: {expiry_date}")
         if expiry_date not in self.expiry_dropdown.get_all_items():
             self.expiry_dropdown.addItem(expiry_date)
             # If this is the first item, select it automatically
@@ -164,8 +160,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
             self.selected_expiry_dates = set(int(item) for item in selected_items)
             
             # Update dropdown display text to show count
-            count = len(selected_items)
-            if count == 1:
+            if (count:=len(selected_items)) == 1:
                 self.expiry_dropdown.set_text(selected_items[0])
             else:
                 self.expiry_dropdown.set_text(f"{count} Exp")
@@ -184,26 +179,11 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.delta_max = max_val
         self.repaint(True)
 
-    def set_current_atm_strikes(self, data):
-        # Find the two strikes whose call delta are closest to 0.50 (ATM)
-        deltas = []
-        for strike_price in sorted(data.keys()):
-            call_info = data[strike_price][0]
-            if call_info and hasattr(call_info, 'mDelta'):
-                deltas.append((abs(call_info.mDelta - 0.50), strike_price))
-        # Sort by closeness to 0.50 and pick up to two closest strikes
-        deltas.sort()
-        self.current_atm_strikes = [strike for _, strike in deltas[:1]]
-
     def _get_cell_value(self, col_name, field_type, field_name, source, apply_multiplier, call_info, put_info, strike_price, price_multiplier, qty_multiplier):
         """Get the value for a cell, handling calculated fields and regular fields."""
         # Check if this is a calculated field
         if col_name in CALCULATED_FIELDS:
             return CALCULATED_FIELDS[col_name](call_info, put_info, price_multiplier)
-        
-        # Handle strike column
-        if source == "strike" and col_name == "Strike":
-            return strike_price / 100
         
         # Regular field from info object
         if field_name is None:
@@ -256,7 +236,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
         # Handle empty values for position fields
         if field_name == "mPositionSize" and value == 0:
             item = QTableWidgetItem("")
-        elif col_name == "Strike":
+        elif col_name == "divisor":
             item = QTableWidgetItem(str(value))
             if is_atm_strike:
                 font = item.font()
@@ -271,6 +251,18 @@ class InstrumentsInfoWindow(BaseTableWindow):
             item.setBackground(color)
         
         return item
+    
+    def _create_separator_row(self, row_idx):
+        """Create a thin dark grey separator row between expiries."""
+        # Set a very small row height for the separator
+        self.instrument_info_table_widget.setRowHeight(row_idx, 3)
+        
+        # Fill all columns with dark grey color
+        for col_idx in range(self.instrument_info_table_widget.columnCount()):
+            item = QTableWidgetItem("")
+            item.setBackground(QColor(60, 60, 60))  # Dark grey
+            item.setFlags(Qt.ItemFlag.NoItemFlags)  # Make it non-selectable
+            self.instrument_info_table_widget.setItem(row_idx, col_idx, item)
 
     # === BaseTableWindow abstract method implementations ===
     
@@ -282,10 +274,8 @@ class InstrumentsInfoWindow(BaseTableWindow):
         strike_price = context.get('strike_price')
         multiplier = context.get('multiplier', 1)
         
-        return self._get_cell_value(
-            col_name, field_name, source, apply_multiplier,
-            call_info, put_info, strike_price, multiplier
-        )
+        return self._get_cell_value(col_name, field_name, source, apply_multiplier,
+            call_info, put_info, strike_price, multiplier)
     
     def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
         """Implementation of BaseTableWindow.get_cell_color for instruments info."""
@@ -316,42 +306,47 @@ class InstrumentsInfoWindow(BaseTableWindow):
             self.instrument_info_table_widget.setRowCount(0)
             self.instrument_info_table_widget.update()
             return
+        
         data = {}
-        # print(f"Repainting instruments info for expiry dates: {self.selected_expiry_dates}")
+        atm_strikes = {}
+        
         for expiry_date in self.selected_expiry_dates:
             if int(expiry_date) not in self.data:
                 continue
             expiry_data = self.data[int(expiry_date)]
             data[expiry_date] = {strike_price: strike_data for strike_price, strike_data in expiry_data.items()}
+            
+            # Track deltas for ATM calculation while filtering
+            deltas = []
+            atm_strikes[expiry_date] = None
             for strike_price in sorted(expiry_data.keys()):
                 strike_data = expiry_data[strike_price]
                 call_info = strike_data[0]
                 if call_info and hasattr(call_info, 'mDelta'):
                     call_delta = call_info.mDelta    
+                    deltas.append((abs(call_delta - 0.50), strike_price))
                     if not (self.delta_min <= call_delta <= self.delta_max):
-                        data[expiry_date].pop(strike_price)
-
-        # Filter data based on delta range
-        for expiry_date in data.keys():
-            for strike_price in sorted(data[expiry_date].keys()):
-                strike_data = data[expiry_date][strike_price]
-                call_info = strike_data[0]
-                
-                # Filter by call delta range
-                if call_info and hasattr(call_info, 'mDelta'):
-                    call_delta = call_info.mDelta
-                    if not (self.delta_min <= call_delta <= self.delta_max):
-                        data[expiry_date].pop(strike_price)
+                        data[expiry_date].pop(strike_price)                        
+            
+            # Find ATM strike for this expiry (closest to delta 0.50)
+            if deltas:
+                deltas.sort()
+                atm_strikes[expiry_date] = deltas[0][1]        
 
         index = 0        
         self.base_price_label.setText(f"BP: {self.base_price:.1f}")
         self.forward_price_label.setText(f"FP: {self.forward_price:.1f}")
 
-        if self.instrument_info_table_widget.rowCount() != sum(len(expiry_data) for expiry_data in data.values()):
-            self.instrument_info_table_widget.setRowCount(sum(len(expiry_data) for expiry_data in data.values()))
+        # Calculate total rows including separator rows between expiries
+        num_expiries = len(data)
+        num_separator_rows = max(0, num_expiries - 1)  # Separators between expiries (not after last)
+        total_rows = sum(len(expiry_data) for expiry_data in data.values()) + num_separator_rows
         
-        # self.set_current_atm_strikes(data)
-        for expiry_date in data.keys():
+        if self.instrument_info_table_widget.rowCount() != total_rows:
+            self.instrument_info_table_widget.setRowCount(total_rows)
+        
+        expiry_list = sorted(data.keys())  # Sort expiries for consistent ordering
+        for expiry_idx, expiry_date in enumerate(expiry_list):
             for strike_price in sorted(data[expiry_date].keys()):
                 call_info = data[expiry_date][strike_price][0]
                 put_info = data[expiry_date][strike_price][1]
@@ -361,7 +356,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 price_multiplier = self.base_price if self.usd_price_mode else 1
                 # Quantity multiplier: 1/price to convert USD qty to coin, or 1 for raw
                 qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
-                is_atm_strike = strike_price in self.current_atm_strikes
+                is_atm_strike = strike_price == atm_strikes[expiry_date]
                 
                 # Iterate through all columns using COLUMN_CONFIG
                 for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
@@ -404,7 +399,13 @@ class InstrumentsInfoWindow(BaseTableWindow):
                     item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
                     self.instrument_info_table_widget.setItem(index, col_idx, item)
                 
-                index += 1       
+                index += 1
+            
+            # Add separator row after this expiry (except for the last expiry)
+            if expiry_idx < len(expiry_list) - 1:
+                self._create_separator_row(index)
+                index += 1
+                
         self.instrument_info_table_widget.update()
 
     def apply_column_preset(self, preset_key: str):
@@ -416,11 +417,5 @@ class InstrumentsInfoWindow(BaseTableWindow):
         preset = COLUMN_PRESETS.get(preset_key)
         
         for col_idx in range(self.instrument_info_table_widget.columnCount()):
-            col_name = self.instrument_info_table_widget.horizontalHeaderItem(col_idx).text()
-            
-            if preset is None:
-                # None means show all columns
-                self.instrument_info_table_widget.setColumnHidden(col_idx, False)
-            else:
-                # Show only columns in the preset set
-                self.instrument_info_table_widget.setColumnHidden(col_idx, col_name not in preset)
+            col_name = self.instrument_info_table_widget.horizontalHeaderItem(col_idx).text()            
+            self.instrument_info_table_widget.setColumnHidden(col_idx, False if preset is None else col_name not in preset)
