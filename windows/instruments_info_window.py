@@ -6,7 +6,7 @@ from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
-from config.instruments_info_config import DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
+from config.instruments_info_config import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from cpp_structs import InstrumentInfoExpiryUI
 
 # Light brown color for ATM strike rows (highest precedence)
@@ -24,8 +24,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
     # Delta filter range (min, max)
     delta_min, delta_max = DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX
     
-    base_price = 0
-    forward_price = 0
     usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
     coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity (some in USD terms, some has contract multiplier)
 
@@ -53,15 +51,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.instrument_info_layout = QVBoxLayout(self)
 
         self.expiry_layout = QHBoxLayout()
-
-        self.base_price_label = QLabel("BP: 0.0000")
-        self.forward_price_label = QLabel("FP: 0.0000")
-        
-        self.base_price_label.setFixedWidth(90)
-        self.forward_price_label.setFixedWidth(90)
-
-        self.expiry_layout.addWidget(self.base_price_label)
-        self.expiry_layout.addWidget(self.forward_price_label)
         self.expiry_dropdown = MultiSelectComboBox()
         self.expiry_dropdown.setFixedWidth(100)
         # Connect to handle selection changes
@@ -103,6 +92,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
         for key in COLUMN_PRESETS.keys():
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
+        self.apply_column_preset(DEFAULT_COLUMN_PRESET)
 
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
@@ -114,8 +104,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
 
     def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI):
         """Parse server data and update filtered data in a single pass."""
-        self.base_price = instruments_info.mInstrumentInfo[0].mBasePrice
-        self.forward_price = instruments_info.mInstrumentInfo[0].mForwardPrice
         expiry = instruments_info.mExpiryDate
         
         # Only process if this expiry is selected
@@ -383,8 +371,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
             return
 
         index = 0        
-        self.base_price_label.setText(f"BP: {self.base_price:.1f}")
-        self.forward_price_label.setText(f"FP: {self.forward_price:.1f}")
 
         # Calculate total rows including separator rows between expiries
         num_expiries = len(self.filtered_data)
@@ -402,7 +388,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 if call_info is None or put_info is None:
                     continue
 
-                price_multiplier = self.base_price if self.usd_price_mode else 1
+                price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
                 # Quantity multiplier: 1/price to convert USD qty to coin, or 1 for raw
                 qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
                 is_atm_strike = strike_price == self.atm_strikes.get(expiry_date)

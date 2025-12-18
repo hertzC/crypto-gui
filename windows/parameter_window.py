@@ -20,7 +20,7 @@ class ParameterWindow(BaseTableWindow):
     parameter_changed_signal = pyqtSignal(str)
     
     def __init__(self):
-        super().__init__(window_title_name="Parameters", x_pos=100, y_pos=100, width=900, height=600)
+        super().__init__(window_title_name="Parameters", x_pos=1190, y_pos=468, width=686, height=530)
 
         self.parameter_layout = QVBoxLayout(self)
         
@@ -32,7 +32,6 @@ class ParameterWindow(BaseTableWindow):
         self.vol_retreat_table = self.create_table_widget()
         # Hide vertical header since we have an Expiry column
         self.vol_retreat_table.verticalHeader().setVisible(False)
-        self.vol_retreat_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.vol_retreat_table.setMaximumHeight(300)
         self.parameter_layout.addWidget(self.vol_retreat_table)
         

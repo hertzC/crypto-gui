@@ -31,9 +31,25 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
     """
     def __init__(self, window_title_name: str = '', x_pos: int = 100, y_pos: int = 100, width: int = 900, height: int = 600):
         super().__init__()
+        self._base_title = window_title_name
         self.setWindowTitle(window_title_name)
         self.setGeometry(x_pos, y_pos, width, height)
     
+    def moveEvent(self, event):
+        """Update window title with position when window is moved."""
+        super().moveEvent(event)
+        self._update_title_with_geometry()
+    
+    def resizeEvent(self, event):
+        """Update window title with size when window is resized."""
+        super().resizeEvent(event)
+        self._update_title_with_geometry()
+    
+    def _update_title_with_geometry(self):
+        """Update window title to show current geometry."""
+        geo = self.geometry()
+        self.setWindowTitle(f"{self._base_title} [{geo.x()}, {geo.y()}, {geo.width()}x{geo.height()}]")
+        
     @abstractmethod
     def create_table_widget(self) -> CopyableTableWidget:
         """
@@ -121,30 +137,30 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
                 return getattr(self, attr)
         raise NotImplementedError("Override get_table_widget() or use a standard attribute name")
     
-    def populate_row(self, row_idx: int, data_obj, column_config: list, **context):
-        """
-        Populate a table row using the standard pattern.
+    # def populate_row(self, row_idx: int, data_obj, column_config: list, **context):
+    #     """
+    #     Populate a table row using the standard pattern.
         
-        This is a convenience method that uses get_cell_value, get_cell_color,
-        and create_cell_item in sequence.
+    #     This is a convenience method that uses get_cell_value, get_cell_color,
+    #     and create_cell_item in sequence.
         
-        Args:
-            row_idx: Row index in the table
-            data_obj: Data object for this row
-            column_config: List of column configuration tuples
-            **context: Additional context passed to all methods
-        """
-        table = self.get_table_widget()
+    #     Args:
+    #         row_idx: Row index in the table
+    #         data_obj: Data object for this row
+    #         column_config: List of column configuration tuples
+    #         **context: Additional context passed to all methods
+    #     """
+    #     table = self.get_table_widget()
         
-        for col_idx, col_config in enumerate(column_config):
-            # Get value
-            value = self.get_cell_value(col_config, data_obj, **context)
-            if value is None:
-                continue
+    #     for col_idx, col_config in enumerate(column_config):
+    #         # Get value
+    #         value = self.get_cell_value(col_config, data_obj, **context)
+    #         if value is None:
+    #             continue
             
-            # Get color
-            color = self.get_cell_color(col_config, value, data_obj, **context)
+    #         # Get color
+    #         color = self.get_cell_color(col_config, value, data_obj, **context)
             
-            # Create and set item
-            item = self.create_cell_item(value, col_config, color, **context)
-            table.setItem(row_idx, col_idx, item)
+    #         # Create and set item
+    #         item = self.create_cell_item(value, col_config, color, **context)
+    #         table.setItem(row_idx, col_idx, item)
