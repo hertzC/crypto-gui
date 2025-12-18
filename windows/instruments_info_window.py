@@ -14,9 +14,11 @@ ATM_ROW_COLOR = QColor(210, 180, 140)  # Tan/light brown
 
 
 class InstrumentsInfoWindow(BaseTableWindow):
-    data = {}
+    data = {}  # Raw data from server
+    filtered_data = {}  # Cached filtered data (by delta range)
+    atm_strikes = {}  # Cached ATM strikes per expiry
     selected_expiry_dates = set()
-    last_updated = 0
+    last_render_updated = 0  # Track last render time separately
     tab_change_signal = pyqtSignal(str)
     is_simulation = False
     # Delta filter range (min, max)
@@ -111,28 +113,61 @@ class InstrumentsInfoWindow(BaseTableWindow):
         )
 
     def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI):
+        """Parse server data and update filtered data in a single pass."""
         self.base_price = instruments_info.mInstrumentInfo[0].mBasePrice
         self.forward_price = instruments_info.mInstrumentInfo[0].mForwardPrice
         expiry = instruments_info.mExpiryDate
+        
+        # Only process if this expiry is selected
+        is_selected = expiry in self.selected_expiry_dates
+        
+        # Initialize filtered data for this expiry if selected
+        if not is_selected:
+            return
+        
+        self.filtered_data[expiry] = {}
+        deltas = []
+        
+        # Single loop: parse server data AND filter simultaneously
         for i in range(instruments_info.mCount):
             instrument_info = instruments_info.mInstrumentInfo[i]
             if instrument_info.mIsOption != 1:
                 continue
+            
             strike = int(100 * instrument_info.mStrikePrice)
             is_call = int(instrument_info.mIsCall)
+            
+            # Store in raw data
             self.data.setdefault(expiry, {}).setdefault(strike, {0: None, 1: None})[1 - is_call] = instrument_info
-        self.repaint()
+            
+            # update filtered data (only process call side for filtering)
+            if is_call == 1:
+                call_info = instrument_info
+                call_delta = call_info.mDelta
+                deltas.append((abs(call_delta - 0.50), strike))
+                # Add to filtered data if within delta range
+                if self.delta_min <= call_delta <= self.delta_max:
+                    # Get or create strike entry in filtered data
+                    if strike not in self.filtered_data[expiry]:
+                        self.filtered_data[expiry][strike] = self.data[expiry][strike]
+        
+        # Find ATM strike for this expiry
+        if deltas:
+            deltas.sort()
+            self.atm_strikes[expiry] = deltas[0][1]
+        
+        self._render()
 
     def on_multiplier_changed(self):
         self.usd_price_mode = not self.usd_price_mode
         self.price_mode_button.setText("USD" if self.usd_price_mode else "BTC")
         self.instrument_info_table_widget.set_price_mode(self.usd_price_mode)
-        self.repaint()
+        self._render(force=True)
 
     def on_quantity_mode_changed(self):
         self.coin_quantity_mode = not self.coin_quantity_mode
         self.quantity_mode_button.setText("Coin" if self.coin_quantity_mode else "Raw")
-        self.repaint(True)
+        self._render(force=True)
 
     def set_simulation(self):
         self.is_simulation = True
@@ -154,7 +189,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         Slot called when the expiry dropdown selection changes.
         """
         selected_items = self.expiry_dropdown.getCheckedItems()
-        print(f"Selected items: {selected_items}")
         if selected_items:
             # Store single selected expiry date
             self.selected_expiry_dates = set(int(item) for item in selected_items)
@@ -165,19 +199,21 @@ class InstrumentsInfoWindow(BaseTableWindow):
             else:
                 self.expiry_dropdown.set_text(f"{count} Exp")
             
-            self.repaint(True)
-            print(f"Selected expiry dates: {selected_items}")
-            self.tab_change_signal.emit(f"ui$instrument_info${",".join(str(item) for item in selected_items)}")
+            # Re-filter and render (expiry selection changed)
+            self._refilter_and_render()
+            self.tab_change_signal.emit(f"ui$instrument_info${','.join(str(item) for item in selected_items)}")
         else:
             # No items selected - show default text
             self.expiry_dropdown.set_text("Select Exp")
             self.selected_expiry_dates.clear()
+            self._render(force=True)
 
     def on_delta_range_changed(self, min_val, max_val):
         """Called when delta range changes"""
         self.delta_min = min_val
         self.delta_max = max_val
-        self.repaint(True)
+        # Re-filter and render (delta range changed)
+        self._refilter_and_render()
 
     def _get_cell_value(self, col_name, field_type, field_name, source, apply_multiplier, call_info, put_info, strike_price, price_multiplier, qty_multiplier):
         """Get the value for a cell, handling calculated fields and regular fields."""
@@ -297,66 +333,79 @@ class InstrumentsInfoWindow(BaseTableWindow):
         """Return the instruments info table widget."""
         return self.instrument_info_table_widget
 
-    def repaint(self, force=False):
-        if time.time() - self.last_updated < REFRESH_INTERVAL and not force:
+    def _update_filtered_expiry(self, expiry_date):
+        """Update filtered data and ATM strike for a single expiry."""
+        expiry_key = int(expiry_date)
+        if expiry_key not in self.data:
             return
-        self.last_updated = time.time()
-        if len(self.selected_expiry_dates) == 0:
-            print(f"No data for expiry date: {self.selected_expiry_date} {sorted(self.data.keys())}")
+        
+        expiry_data = self.data[expiry_key]
+        self.filtered_data[expiry_date] = {}
+        
+        # Track deltas for ATM calculation while filtering
+        deltas = []
+        self.atm_strikes[expiry_date] = None
+        
+        for strike_price, strike_data in expiry_data.items():
+            call_info = strike_data[0]
+            if call_info and hasattr(call_info, 'mDelta'):
+                call_delta = call_info.mDelta
+                deltas.append((abs(call_delta - 0.50), strike_price))
+                # Only include strikes within delta range
+                if self.delta_min <= call_delta <= self.delta_max:
+                    self.filtered_data[expiry_date][strike_price] = strike_data
+        
+        # Find ATM strike for this expiry (closest to delta 0.50)
+        if deltas:
+            deltas.sort()
+            self.atm_strikes[expiry_date] = deltas[0][1]
+    
+    def _refilter_and_render(self):
+        """Re-filter all selected expiries and render. Called when filter/expiry changes."""
+        # Clear and rebuild filtered data
+        self.filtered_data = {}
+        self.atm_strikes = {}
+        
+        for expiry_date in self.selected_expiry_dates:
+            self._update_filtered_expiry(expiry_date)
+        
+        self._render(force=True)
+    
+    def _render(self, force=False):
+        """Render the cached filtered data to the table. No filtering here."""
+        if time.time() - self.last_render_updated < REFRESH_INTERVAL and not force:
+            return
+        self.last_render_updated = time.time()
+        
+        if len(self.selected_expiry_dates) == 0 or len(self.filtered_data) == 0:
             self.instrument_info_table_widget.setRowCount(0)
             self.instrument_info_table_widget.update()
             return
-        
-        data = {}
-        atm_strikes = {}
-        
-        for expiry_date in self.selected_expiry_dates:
-            if int(expiry_date) not in self.data:
-                continue
-            expiry_data = self.data[int(expiry_date)]
-            data[expiry_date] = {strike_price: strike_data for strike_price, strike_data in expiry_data.items()}
-            
-            # Track deltas for ATM calculation while filtering
-            deltas = []
-            atm_strikes[expiry_date] = None
-            for strike_price in sorted(expiry_data.keys()):
-                strike_data = expiry_data[strike_price]
-                call_info = strike_data[0]
-                if call_info and hasattr(call_info, 'mDelta'):
-                    call_delta = call_info.mDelta    
-                    deltas.append((abs(call_delta - 0.50), strike_price))
-                    if not (self.delta_min <= call_delta <= self.delta_max):
-                        data[expiry_date].pop(strike_price)                        
-            
-            # Find ATM strike for this expiry (closest to delta 0.50)
-            if deltas:
-                deltas.sort()
-                atm_strikes[expiry_date] = deltas[0][1]        
 
         index = 0        
         self.base_price_label.setText(f"BP: {self.base_price:.1f}")
         self.forward_price_label.setText(f"FP: {self.forward_price:.1f}")
 
         # Calculate total rows including separator rows between expiries
-        num_expiries = len(data)
+        num_expiries = len(self.filtered_data)
         num_separator_rows = max(0, num_expiries - 1)  # Separators between expiries (not after last)
-        total_rows = sum(len(expiry_data) for expiry_data in data.values()) + num_separator_rows
+        total_rows = sum(len(expiry_data) for expiry_data in self.filtered_data.values()) + num_separator_rows
         
         if self.instrument_info_table_widget.rowCount() != total_rows:
             self.instrument_info_table_widget.setRowCount(total_rows)
         
-        expiry_list = sorted(data.keys())  # Sort expiries for consistent ordering
+        expiry_list = sorted(self.filtered_data.keys())  # Sort expiries for consistent ordering
         for expiry_idx, expiry_date in enumerate(expiry_list):
-            for strike_price in sorted(data[expiry_date].keys()):
-                call_info = data[expiry_date][strike_price][0]
-                put_info = data[expiry_date][strike_price][1]
+            for strike_price in sorted(self.filtered_data[expiry_date].keys()):
+                call_info = self.filtered_data[expiry_date][strike_price][0]
+                put_info = self.filtered_data[expiry_date][strike_price][1]
                 if call_info is None or put_info is None:
                     continue
 
                 price_multiplier = self.base_price if self.usd_price_mode else 1
                 # Quantity multiplier: 1/price to convert USD qty to coin, or 1 for raw
                 qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
-                is_atm_strike = strike_price == atm_strikes[expiry_date]
+                is_atm_strike = strike_price == self.atm_strikes.get(expiry_date)
                 
                 # Iterate through all columns using COLUMN_CONFIG
                 for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
