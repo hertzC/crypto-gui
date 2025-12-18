@@ -12,7 +12,7 @@ class BasePriceWindow(BaseTableWindow):
     data = {}
 
     def __init__(self):
-        super().__init__(window_title_name="Base Price", x_pos=0, y_pos=100, width=900, height=600)
+        super().__init__(window_title_name="Base Price", x_pos=5, y_pos=100, width=730, height=650)
 
         self.base_price_layout = QVBoxLayout(self)
         self.base_price_table_widget = self.create_table_widget()
@@ -35,8 +35,6 @@ class BasePriceWindow(BaseTableWindow):
         # Hover handler
         self.rate_plot.scene().sigMouseMoved.connect(self._on_rate_plot_mouse_moved)
         self.base_price_layout.addWidget(self.rate_plot)
-
-        self.base_price_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
     
     def create_rate_plot(self) -> PlotWidget:
         # Plot showing term structure of interest rates (Actual vs Annualized) across expiries

@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QVBoxLayout, QLabel, QTableWidgetItem, QHeaderView
+from PyQt6.QtWidgets import QVBoxLayout, QLabel, QTableWidgetItem
 from PyQt6.QtCore import Qt
 from cpp_structs import RiskUpdateUI
 from PyQt6.QtGui import QFont, QColor
@@ -6,6 +6,7 @@ from PyQt6.QtGui import QFont, QColor
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
 from config.risk_window_config import (
+    CALCULATED_FIELDS,
     RISK_COLUMN_CONFIG,
     FIELD_TYPES
 )
@@ -17,7 +18,7 @@ class RiskWindow(BaseTableWindow):
     total_risk_data = {}  # {field_name: value}
     
     def __init__(self):
-        super().__init__(window_title_name="Risk", x_pos=1200, y_pos=0, width=600, height=300)
+        super().__init__(window_title_name="Risk", x_pos=1375, y_pos=50, width=500, height=300)
 
         self.risk_layout = QVBoxLayout(self)
         
@@ -26,7 +27,6 @@ class RiskWindow(BaseTableWindow):
         self.risk_layout.addWidget(risk_table_label)
         
         self.risk_table = self.create_table_widget()
-        self.risk_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.risk_layout.addWidget(self.risk_table)
         
         # Bold font for total row
@@ -94,7 +94,7 @@ class RiskWindow(BaseTableWindow):
     def _populate_row(self, row: int, expiry_label: str, data: dict, expiry_color, is_bold: bool):
         """Populate a single row in the risk table."""
         for col_idx, (display_name, field_type, field_name, color, tooltip) in enumerate(RISK_COLUMN_CONFIG):
-            value = expiry_label if field_name is None else data.get(field_name)
+            value = expiry_label if field_name is None else data.get(field_name)           
             
             item = self.risk_table.create_styled_item(value, field_type) if value is not None else QTableWidgetItem("-")
             
@@ -112,46 +112,35 @@ class RiskWindow(BaseTableWindow):
     def update_risk(self, risk_update: RiskUpdateUI):
         """Update risk data from incoming update and refresh table."""
         num_expiries = risk_update.mCount
-        self.risk_table.setRowCount(num_expiries + 1)  # +1 for Total row
-        
-        expiry_color = RISK_COLUMN_CONFIG[0][3]
         total = risk_update.mTotalRiskInfo
-        total_row = num_expiries
         
-        # Single loop through columns - update all rows for each column
-        for col_idx, (display_name, field_type, field_name, color, tooltip) in enumerate(RISK_COLUMN_CONFIG):
-            cell_color = expiry_color if field_name is None else color
+        # Parse and cache expiry data
+        for row in range(num_expiries):
+            expiry_risk = risk_update.mRiskInfo[row]
+            expiry = int(expiry_risk.mExpiryDate)
             
-            # Process each expiry row
-            for row in range(num_expiries):
-                expiry_risk = risk_update.mRiskInfo[row]
-                expiry = int(expiry_risk.mExpiryDate)
-                
-                if expiry not in self.risk_data:
-                    self.risk_data[expiry] = {}
-                
+            if expiry not in self.risk_data:
+                self.risk_data[expiry] = {}
+            
+            # Cache all field values
+            for (display_name, field_type, field_name, color, tooltip) in RISK_COLUMN_CONFIG:
                 if field_name is None:
-                    value = str(expiry)
+                    continue
+                elif display_name in CALCULATED_FIELDS:
+                    value = CALCULATED_FIELDS[display_name](expiry_risk.mDelta, expiry_risk.mCashDelta, expiry_risk.mGamma)
                 else:
                     value = getattr(expiry_risk, field_name)
-                    self.risk_data[expiry][field_name] = value
-                
-                item = self.risk_table.create_styled_item(value, field_type)
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                if cell_color is not None:
-                    item.setBackground(cell_color)
-                self.risk_table.setItem(row, col_idx, item)
-            
-            # Process Total row
+                self.risk_data[expiry][field_name] = value
+        
+        # Cache total row data
+        for (display_name, field_type, field_name, color, tooltip) in RISK_COLUMN_CONFIG:
             if field_name is None:
-                total_value = "Total"
+                continue
+            elif display_name in CALCULATED_FIELDS:
+                value = CALCULATED_FIELDS[display_name](total.mDelta, total.mCashDelta, total.mGamma)
             else:
-                total_value = getattr(total, field_name)
-                self.total_risk_data[field_name] = total_value
-            
-            total_item = self.risk_table.create_styled_item(total_value, field_type)
-            total_item.setFlags(total_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            total_item.setFont(self.bold_font)
-            if cell_color is not None:
-                total_item.setBackground(cell_color)
-            self.risk_table.setItem(total_row, col_idx, total_item)
+                value = getattr(total, field_name)
+            self.total_risk_data[field_name] = value
+        
+        # Refresh display
+        self._refresh_table()

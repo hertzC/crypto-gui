@@ -17,18 +17,19 @@ PUT_SUBSCRIPT_UNICODE = "\u209A"
 FIELD_TYPES = {     
     "gamma":        (46, 4, ValueType.FLOAT,        FontStyle.NONE,                                 None),
     "delta":        (40, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "vega":         (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "vega":         (38, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
     "theta":        (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
     "adjustment":   (45, 4, ValueType.FLOAT,        FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
     "vol_retreat":  (45, 2, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
     "volatility":   (45, 1, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  None),
-    "quantity":     (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    "quantity":     (38, 1, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    "uly_price":    (45, 0, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
     "price":        (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
     "price_empty":  (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
     "position":     (30, 1, ValueType.FLOAT,        FontStyle.EMPTY_ZERO,                           None),
-    "strike":       (48, 0, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "divider":      (70, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
-    "expiry":       (55, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
+    "strike":       (46, 0, ValueType.FLOAT,        FontStyle.NONE,                                 None),
+    "divider":      (72, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
+    "expiry":       (60, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
     "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
 }
 
@@ -45,6 +46,8 @@ COLUMN_CONFIG = [
     (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
     (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, None, "option expiry date"),
     (f"Strike{CALL_SUBSCRIPT_UNICODE}",   "strike",     "call",   "mStrikePrice",            False, None, "Strike price"),
+    ("Base",                              "uly_price",  "strike", "mBasePrice",              False, None, "Underlying base spot price"),  
+    ("Forward",                           "uly_price",  "strike", "mForwardPrice",           False, None, "Underlying forward price at expiry"),
     (f"Gamma{CALL_SUBSCRIPT_UNICODE}",    "gamma",      "call",   "mGamma",                  False, None, "Call Gamma: rate of change of delta"),
     (f"Theta{CALL_SUBSCRIPT_UNICODE}",    "theta",      "call",   "mTheta",                  False, None, "Call Theta: time decay per day"),
     (f"Credit{CALL_SUBSCRIPT_UNICODE}",   "price",      "call",   None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
@@ -205,3 +208,5 @@ COLUMN_PRESETS = {
     # F3: Show all columns
     "F3": None,  # None means show all    
 }
+
+DEFAULT_COLUMN_PRESET = "F1"
