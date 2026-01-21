@@ -89,6 +89,7 @@ class InstrumentInfoExpiryUI(cstruct.MemCStruct):
         struct {
             uint32_t mExpiryDate;
             int32_t mCount;
+            uint8_t mGlobalTradingOn;
             struct InstrumentInfoUI mInstrumentInfo[200];
         }
     """

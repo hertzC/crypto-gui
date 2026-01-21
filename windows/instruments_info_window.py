@@ -80,6 +80,10 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.delta_range_slider.range_changed.connect(self.on_delta_range_changed)
         self.expiry_layout.addWidget(self.delta_range_slider)
 
+        self.global_trade_button = QPushButton("Start Trade")
+        self.global_trade_button.clicked.connect(self.on_global_trade_button_clicked)
+        self.expiry_layout.addWidget(self.global_trade_button)
+
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
         self.instrument_info_table_widget = self.create_table_widget()        
@@ -105,7 +109,12 @@ class InstrumentsInfoWindow(BaseTableWindow):
     def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI):
         """Parse server data and update filtered data in a single pass."""
         expiry = instruments_info.mExpiryDate
-        
+
+        if instruments_info.mGlobalTradingOn == 1 and self.global_trade_button.text() == "Start Trade":
+            self.global_trade_button.setText("Stop Trade")
+        elif instruments_info.mGlobalTradingOn == 0 and self.global_trade_button.text() == "Stop Trade":
+            self.global_trade_button.setText("Start Trade")
+
         # Only process if this expiry is selected
         is_selected = expiry in self.selected_expiry_dates
         
@@ -202,6 +211,14 @@ class InstrumentsInfoWindow(BaseTableWindow):
         self.delta_max = max_val
         # Re-filter and render (delta range changed)
         self._refilter_and_render()
+
+    def on_global_trade_button_clicked(self):
+        print("Global trade button clicked")
+        # Insert any logic you'd like to execute here
+        if self.global_trade_button.text() == "Start Trade":
+            self.tab_change_signal.emit(f"global-trade$true")
+        else:
+            self.tab_change_signal.emit(f"global-trade$false")
 
     def _get_cell_value(self, col_name, field_type, field_name, source, apply_multiplier, call_info, put_info, strike_price, price_multiplier, qty_multiplier):
         """Get the value for a cell, handling calculated fields and regular fields."""
