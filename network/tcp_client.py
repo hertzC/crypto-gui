@@ -61,5 +61,7 @@ class TCPClient(QObject):
 
     @pyqtSlot(str)
     def send(self, message):
+        message = message+"/"
         self.socket.write(message.encode('utf-8'))
         print(f"Sent message to router: {message}")
+
