@@ -33,16 +33,14 @@ class InstrumentsInfoWindow(BaseTableWindow):
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
         
-    def handle_trade_status_button_clicked(self, put_instrument, call_instrument, button):
-        print(f"Trade status button clicked for put instrument {put_instrument} and call instrument {call_instrument} and button {button.text()}")
+    def handle_trade_status_button_clicked(self, instrument, button):
+        print(f"Trade status button clicked for instrument {instrument} and button {button.text()}")
         # Insert any logic you'd like to execute here
         if button.text() == "X":
-            self.tab_change_signal.emit(f"trade-status${put_instrument}$true")
-            self.tab_change_signal.emit(f"trade-status${call_instrument}$true")
+            self.tab_change_signal.emit(f"trade-status${instrument}$true")
             button.setText("T")
-        else:    
-            self.tab_change_signal.emit(f"trade-status${put_instrument}$false")
-            self.tab_change_signal.emit(f"trade-status${call_instrument}$false")
+        else:
+            self.tab_change_signal.emit(f"trade-status${instrument}$false")
             button.setText("X")
 
     def __init__(self):
@@ -414,13 +412,23 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
                     # Handle button columns
                     if field_type == "button":
-                        if source == "trade":
+                        if source == "callTrade":
                             ## TODO check if only one instrument is tradeable
-                            button_text = "T" if call_info.mIsTradeable and put_info.mIsTradeable else "X"
+                            button_text = "T" if call_info.mIsTradeable else "X"
                             trade_button = QPushButton(button_text)
                             trade_button.clicked.connect(
-                                lambda _checked=False, put_instrument=put_info.mToken, call_instrument=call_info.mToken, button=trade_button: 
-                                self.handle_trade_status_button_clicked(put_instrument, call_instrument, button)
+                                lambda _checked=False, instrument=call_info.mToken, button=trade_button: 
+                                self.handle_trade_status_button_clicked(instrument, button)
+                            )
+                            self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
+                            continue
+                        if source == "putTrade":
+                            ## TODO check if only one instrument is tradeable
+                            button_text = "T" if put_info.mIsTradeable else "X"
+                            trade_button = QPushButton(button_text)
+                            trade_button.clicked.connect(
+                                lambda _checked=False, instrument=put_info.mToken, button=trade_button: 
+                                self.handle_trade_status_button_clicked(instrument, button)
                             )
                             self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                             continue
