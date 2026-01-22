@@ -9,6 +9,9 @@ from config.parameter_window_config import (
     VOL_RETREAT_PARAM_PATTERNS,
     OTHER_RETREAT_PARAMS,
     VOL_RETREAT_COLUMN_CONFIG,
+    WIDTH_COLUMNS,
+    WIDTH_PARAM_PATTERNS,
+    WIDTH_COLUMN_CONFIG,
     FIELD_TYPES
 )
 
@@ -71,23 +74,26 @@ class ParameterWindow(BaseTableWindow):
         separator = QLabel("─" * 50)
         self.parameter_layout.addWidget(separator)
         
-        # Other Parameters (scrollable)
-        other_params_label = QLabel("Other Parameters:")
-        self.parameter_layout.addWidget(other_params_label)
-
-        # Create a QWidget to contain the param_list_layout, which will be scrollable
-        self.param_list_container = QWidget()
-        self.param_list_layout = QVBoxLayout(self.param_list_container)
-        self.param_list_layout.setContentsMargins(0, 0, 0, 0)
-        self.param_list_layout.setSpacing(3)
-
-        # Create the QScrollArea and set the param_list_container as its widget
-        self.scroll_area = QScrollArea()
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setWidget(self.param_list_container)
-
-        # Add the scroll area to the main parameter layout
-        self.parameter_layout.addWidget(self.scroll_area)
+        # Width Parameters table (per expiry, like vol retreat)
+        width_params_label = QLabel("Width Parameters (per Expiry):")
+        self.parameter_layout.addWidget(width_params_label)
+        
+        self.width_table = CopyableTableWidget(
+            column_config=WIDTH_COLUMN_CONFIG,
+            font_size=10,
+            field_types=FIELD_TYPES
+        )
+        self.width_table.verticalHeader().setVisible(False)
+        self.width_table.setMaximumHeight(300)
+        self.parameter_layout.addWidget(self.width_table)
+        
+        # Update button for width table
+        self.width_update_btn = QPushButton("Update Width Params")
+        self.width_update_btn.clicked.connect(self.handle_width_update)
+        self.parameter_layout.addWidget(self.width_update_btn)
+        
+        # Store width param values {expiry: {col: value}}
+        self.width_data = {}
         
         # Store expiry list for vol retreat table
         self.expiry_list = []
@@ -273,6 +279,117 @@ class ParameterWindow(BaseTableWindow):
                 self.parameter_changed_signal.emit(message)
                 widgets['edit'].setText(EDIT_DEFAULT_TEXT)
 
+    def parse_width_param(self, param_name):
+        """Parse width param name to extract expiry and column type
+        Expected formats:
+            base_inst_width_mult_{expiry}      -> col: base_inst_width_mult
+            cost_width_{expiry}                -> col: cost_width
+            delta_width_multiplier_{expiry}    -> col: delta_width_multiplier
+            max_width_{expiry}                 -> col: max_width
+        Returns (expiry, col_type) or (None, None)
+        """
+        import re
+        
+        param_lower = param_name.lower()
+        
+        # Check each column's pattern
+        for col, pattern in WIDTH_PARAM_PATTERNS.items():
+            # Match pattern: {pattern}_{expiry} where expiry is 8 digits
+            if param_lower.startswith(pattern.lower() + '_'):
+                # Extract expiry date (8 digits at the end)
+                match = re.search(r'(\d{8})$', param_name)
+                if match:
+                    return match.group(1), col
+        
+        return None, None
+
+    def update_width_table(self):
+        """Update the width parameters table (per expiry)"""
+        expiries = sorted(self.width_data.keys())
+        self.width_table.setRowCount(len(expiries))
+        
+        # Get expiry column config
+        expiry_col_name, expiry_field_type, expiry_is_edit, expiry_color, expiry_tooltip = WIDTH_COLUMN_CONFIG[0]
+        
+        for row, expiry in enumerate(expiries):
+            # Expiry column (first column, index 0)
+            expiry_item = self.width_table.create_styled_item(str(expiry), expiry_field_type)
+            expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            if expiry_color is not None:
+                expiry_item.setBackground(QColor(expiry_color))
+            self.width_table.setItem(row, 0, expiry_item)
+            
+            for col_idx, col in enumerate(WIDTH_COLUMNS):
+                value = self.width_data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
+                
+                # Value columns are at positions: 1, 3, 5, 7... (1 + col_idx * 2)
+                value_col_index = 1 + col_idx * 2
+                col_name, field_type, is_edit, color, tooltip = WIDTH_COLUMN_CONFIG[value_col_index]
+                
+                # Value cell (read-only)
+                if value != EDIT_DEFAULT_TEXT:
+                    try:
+                        value_item = self.width_table.create_styled_item(float(value), field_type)
+                    except (ValueError, TypeError):
+                        value_item = QTableWidgetItem(str(value))
+                else:
+                    value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
+                value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                if color is not None:
+                    value_item.setBackground(QColor(color))
+                self.width_table.setItem(row, value_col_index, value_item)
+                
+                # Edit cell (editable)
+                edit_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
+                self.width_table.setItem(row, value_col_index + 1, edit_item)
+
+    def update_width_cell(self, expiry, col, value):
+        """Update only a specific value cell in the width table"""
+        expiries = sorted(self.width_data.keys())
+        if expiry not in expiries:
+            return
+        row = expiries.index(expiry)
+        if col not in WIDTH_COLUMNS:
+            return
+        col_idx = WIDTH_COLUMNS.index(col)
+        
+        # Get the field_type from column config
+        value_col_index = 1 + col_idx * 2
+        col_name, field_type, is_edit, color, tooltip = WIDTH_COLUMN_CONFIG[value_col_index]
+        
+        # Update only the value cell, not the edit cell
+        value_item = self.width_table.item(row, value_col_index)
+        if value_item:
+            try:
+                formatted = self.width_table.format_cell_value(float(value), field_type)
+            except (ValueError, TypeError):
+                formatted = str(value)
+            value_item.setText(formatted)
+        else:
+            try:
+                value_item = self.width_table.create_styled_item(float(value), field_type)
+            except (ValueError, TypeError):
+                value_item = QTableWidgetItem(str(value))
+            value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.width_table.setItem(row, value_col_index, value_item)
+
+    def handle_width_update(self):
+        """Handle update button click for width params table"""
+        expiries = sorted(self.width_data.keys())
+        for row, expiry in enumerate(expiries):
+            for col_idx, col in enumerate(WIDTH_COLUMNS):
+                # Edit column is at value_col_index + 1
+                value_col_index = 1 + col_idx * 2
+                edit_item = self.width_table.item(row, value_col_index + 1)
+                if edit_item and edit_item.text() != EDIT_DEFAULT_TEXT and edit_item.text().strip():
+                    new_value = edit_item.text()
+                    # Construct param name using the pattern mapping
+                    pattern = WIDTH_PARAM_PATTERNS.get(col, col)
+                    param_name = f"{pattern}_{expiry}"
+                    message = f"param$set${param_name}${new_value}"
+                    self.parameter_changed_signal.emit(message)
+                    edit_item.setText(EDIT_DEFAULT_TEXT)
+
     def update_param_list(self, param_list_count, param_list_data):
         print(f"Updating param list: {param_list_count}")
         params = {}
@@ -320,7 +437,21 @@ class ParameterWindow(BaseTableWindow):
                 text = f"{float(param_value):,.2f}"
                 self.other_retreat_widgets[retreat_type]['value'].setText(text)
                 continue
+
+            # Check if it's a width param (per expiry)
+            width_expiry, width_col = self.parse_width_param(param_name)
+            if width_expiry and width_col:
+                if width_expiry not in self.width_data:
+                    self.width_data[width_expiry] = {}
+                self.width_data[width_expiry][width_col] = param_value
+                # If not a full rebuild, update just the cell
+                if not full_rebuild:
+                    self.update_width_cell(width_expiry, width_col, param_value)
+                continue
+
+            print(f"Unknown parameter: {param_name}")
             
-        # Update the vol retreat table after processing all params
+        # Update tables after processing all params
         self.update_vol_retreat_table()
+        self.update_width_table()
             
