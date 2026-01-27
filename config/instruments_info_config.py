@@ -44,6 +44,8 @@ FIELD_TYPES = {
 COLUMN_CONFIG = [
     (f"B{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Buy call option"),
     (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
+    (f"Mode{CALL_SUBSCRIPT_UNICODE}","drop",      "call",   None,                      None,  None, "Quote mode Call"),
+    (f"MinDimeQty{CALL_SUBSCRIPT_UNICODE}","fill",      "call",   None,                      None,  None, "Min Dime quantity Call"),
     (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, None, "option expiry date"),
     (f"Strike{CALL_SUBSCRIPT_UNICODE}",   "strike",     "call",   "mStrikePrice",            False, None, "Strike price"),
     ("Base",                              "uly_price",  "strike", "mBasePrice",              False, None, "Underlying base spot price"),  
@@ -93,6 +95,8 @@ COLUMN_CONFIG = [
     (f"TvAsk{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairAskPrice",           True,  QColor(233, 233, 233), "Put theoretical value (fair ask price)"),
     
     (f"Credit{PUT_SUBSCRIPT_UNICODE}",    "price",      "put",    None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
+    (f"MinDimeQty{PUT_SUBSCRIPT_UNICODE}","fill",      "put",    None,                      None,  None, "Min Dime quantity Put"), 
+    (f"Mode{PUT_SUBSCRIPT_UNICODE}",      "drop",      "put",    None,                      None,  None, "Quote mode Put"),
     (f"B{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Buy put option"),
     (f"S{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Sell put option"),
 ]

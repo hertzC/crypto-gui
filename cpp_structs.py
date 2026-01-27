@@ -19,6 +19,11 @@ UI_MSG_TYPE_PARAM_UPDATE = 5
 UI_MSG_TYPE_RISK_UPDATE = 6
 UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE = 7
 
+QUOTING_TYPE_BASE = 1
+QUOTING_TYPE_JOIN = 1
+QUOTING_TYPE_DIME = 1
+
+
 class BasePriceExpiryUI(cstruct.MemCStruct):
     __def__ = """
         struct {
@@ -73,6 +78,8 @@ class InstrumentInfoUI(cstruct.MemCStruct):
             double mSensitivityToSlope;
             double mSensitivityToPutCurve;
             double mSensitivityToCallCurve;
+            double mMinDimeQuantity;
+            uint8_t mQuotingType;
         }
     """
 
