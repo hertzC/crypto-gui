@@ -1,4 +1,3 @@
-# INSERT_YOUR_CODE
 import cstruct
 class UIHeader(cstruct.MemCStruct):
     __def__ = """

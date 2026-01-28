@@ -6,7 +6,7 @@ from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
-from config.instruments_info_config import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
+from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from cpp_structs import InstrumentInfoExpiryUI
 
 # Light brown color for ATM strike rows (highest precedence)
@@ -40,9 +40,11 @@ class InstrumentsInfoWindow(BaseTableWindow):
         if button.text() == "X":
             self.tab_change_signal.emit(f"trade-status${instrument}$true")
             button.setText("T")
+            self._style_trade_status_button(button)
         else:
             self.tab_change_signal.emit(f"trade-status${instrument}$false")
             button.setText("X")
+            self._style_trade_status_button(button)
 
     def __init__(self):
         super().__init__(window_title_name="Option Windows", x_pos=100, y_pos=100, width=1500, height=600)
@@ -96,6 +98,20 @@ class InstrumentsInfoWindow(BaseTableWindow):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
         self.apply_column_preset(DEFAULT_COLUMN_PRESET)
+
+    def _style_trade_status_button(self, button: QPushButton):
+        """Apply color styling based on trade status text: 'T' (green) vs 'X' (red)."""
+        if button.text() == "T":
+            button.setStyleSheet("background-color: #2e7d32; color: white; border: 1px solid #1b5e20; border-radius: 3px;")
+        else:
+            button.setStyleSheet("background-color: #c62828; color: white; border: 1px solid #8e0000; border-radius: 3px;")
+
+    def _style_action_button(self, button: QPushButton, action_char: str):
+        """Color buy/sell simulation buttons: 'B' (green) vs 'S' (red)."""
+        if action_char == "B":
+            button.setStyleSheet("background-color: #1b5e20; color: white; border: 1px solid #0d3d14; border-radius: 3px;")
+        else:
+            button.setStyleSheet("background-color: #b71c1c; color: white; border: 1px solid #7f0000; border-radius: 3px;")
 
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
@@ -443,6 +459,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                                 lambda _checked=False, instrument=call_info.mToken, button=trade_button: 
                                 self.handle_trade_status_button_clicked(instrument, button)
                             )
+                            self._style_trade_status_button(trade_button)
                             self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                             continue
                         if source == "putTrade":
@@ -453,6 +470,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                                 lambda _checked=False, instrument=put_info.mToken, button=trade_button: 
                                 self.handle_trade_status_button_clicked(instrument, button)
                             )
+                            self._style_trade_status_button(trade_button)
                             self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                             continue
                         if not self.is_simulation:
@@ -463,6 +481,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                             lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": 
                             self.handle_trade_button_clicked(row, token, buy)
                         )
+                        self._style_action_button(trade_button, col_name[0])
                         self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
                         continue
 
