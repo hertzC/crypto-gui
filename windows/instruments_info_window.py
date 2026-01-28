@@ -6,7 +6,7 @@ from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
-from config.instruments_info_config import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
+from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from cpp_structs import InstrumentInfoExpiryUI
 
 # Light brown color for ATM strike rows (highest precedence)
