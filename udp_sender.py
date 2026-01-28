@@ -13,11 +13,4 @@ class UDPSender(QObject):
     def send(self, data):
         payload = UIHeader(message_code = 12, component_id = 1, message_length = len(data), timestamp = 0).pack()
         payload = payload + data.encode('utf-8')
-
-        print(f"Sending payload: {payload}")
-
-        xx = UIHeader()
-        xx.unpack(payload[:UIHeader.size])
-        print(xx, str(payload[UIHeader.size:]))
-
         self.socket.sendto(payload, (self.host, self.port))
