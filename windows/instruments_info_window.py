@@ -5,6 +5,7 @@ import time
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
+from widgets.validators import create_numeric_validator
 from widgets.base_table_window import BaseTableWindow
 from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from cpp_structs import InstrumentInfoExpiryUI
@@ -515,6 +516,7 @@ class InstrumentsInfoWindow(BaseTableWindow):
                         new_val = str(call_info.mMinDimeQuantity if source == "call" else put_info.mMinDimeQuantity)
                         if token not in self.min_dime_quantity_map:
                             line_edit = QLineEdit(new_val)
+                            line_edit.setValidator(create_numeric_validator(min_value=0.0, decimals=4))
                             line_edit.returnPressed.connect(lambda t=token: self.on_min_dime_qty_changed(t, self.min_dime_quantity_map[t].text()))
                             
                             self.min_dime_quantity_map[token] = line_edit
