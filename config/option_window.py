@@ -31,6 +31,8 @@ FIELD_TYPES = {
     "divider":      (80, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
     "expiry":       (60, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
     "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
+    # Used for editable dime quantity inputs
+    "fill":         (42, 0, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
 }
 
 # Column configuration: (name, field_type, source, field_name, apply_multiplier, color, tooltip)
@@ -45,7 +47,7 @@ COLUMN_CONFIG = [
     (f"B{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Buy call option"),
     (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
     (f"Mode{CALL_SUBSCRIPT_UNICODE}",     "drop",       "call",   None,                      None,  None, "Quote mode Call"),
-    (f"DimeQty{CALL_SUBSCRIPT_UNICODE}",   "fill",      "call",   None,                      None,  None, "Dime quantity Call"),
+    (f"DimeQ{CALL_SUBSCRIPT_UNICODE}",    "fill",      "call",   None,                      None,  None, "Dime quantity Call"),
     (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, None, "option expiry date"),
     (f"Strike{CALL_SUBSCRIPT_UNICODE}",   "strike",     "call",   "mStrikePrice",            False, None, "Strike price"),
     ("Base",                              "uly_price",  "strike", "mBasePrice",              False, None, "Underlying base spot price"),  
@@ -95,7 +97,7 @@ COLUMN_CONFIG = [
     (f"TvAsk{PUT_SUBSCRIPT_UNICODE}",     "price",      "put",    "mFairAskPrice",           True,  QColor(233, 233, 233), "Put theoretical value (fair ask price)"),
     
     (f"Credit{PUT_SUBSCRIPT_UNICODE}",    "price",      "put",    None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
-    (f"DimeQty{PUT_SUBSCRIPT_UNICODE}",   "fill",      "put",    None,                      None,  None, "Dime quantity Put"), 
+    (f"DimeQ{PUT_SUBSCRIPT_UNICODE}",     "fill",      "put",    None,                      None,  None, "Dime quantity Put"), 
     (f"Mode{PUT_SUBSCRIPT_UNICODE}",      "drop",      "put",    None,                      None,  None, "Quote mode Put"),
     (f"B{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Buy put option"),
     (f"S{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Sell put option"),
