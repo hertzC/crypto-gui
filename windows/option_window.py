@@ -1,11 +1,10 @@
-from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton, QLineEdit
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 import time
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.copyable_table_widget import CopyableTableWidget
-from widgets.validators import create_numeric_validator
 from widgets.base_table_window import BaseTableWindow
 from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from cpp_structs import InstrumentInfoExpiryUI
@@ -22,30 +21,77 @@ class InstrumentsInfoWindow(BaseTableWindow):
     last_render_updated = 0  # Track last render time separately
     tab_change_signal = pyqtSignal(str)
     is_simulation = False
-    min_dime_quantity_map = {} # token -> min dime quantity
     # Delta filter range (min, max)
     delta_min, delta_max = DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX
     
     usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
     coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity (some in USD terms, some has contract multiplier)
 
+    def handle_mode_toggled(self, token, new_mode):
+        """Handle mode toggle from table interaction."""
+        print(f"Mode toggled for token {token} to mode {new_mode}")
+        self.tab_change_signal.emit(f"ui$mode${token}${new_mode}")
+    
+    def handle_dime_quantity_changed(self, token, new_quantity):
+        """Handle dime quantity change from table interaction."""
+        print(f"Dime quantity changed for token {token} to {new_quantity}")
+        self.tab_change_signal.emit(f"ui$dime_qty${token}${new_quantity}")
+        
+    def handle_trade_toggled(self, token, is_tradeable):
+        """Handle trade status toggle from table interaction."""
+        print(f"Trade status toggled for token {token} to {is_tradeable}")
+        self.tab_change_signal.emit(f"trade-status${token}${str(is_tradeable).lower()}")
+        
+        # Update the underlying data and re-render to apply proper conditional colors
+        self._update_tradeable_status_in_data(token, is_tradeable)
+        self._render(force=True)
+
+    def handle_item_changed(self, item):
+        """Handle direct edits to table items (e.g., DimeQ column)."""
+        if not item:
+            return
+            
+        # Get column header to determine if this is a DimeQ column
+        col = item.column()
+        header_item = self.instrument_info_table_widget.horizontalHeaderItem(col)
+        if not header_item:
+            return
+            
+        col_name = header_item.text()
+        if "DimeQ" in col_name:
+            token = item.data(Qt.ItemDataRole.UserRole)
+            if token:
+                try:
+                    new_value = float(item.text())
+                    self.handle_dime_quantity_changed(token, new_value)
+                except ValueError:
+                    # Reset to 0 if invalid input
+                    item.setText("0.0")
+    
+    def _update_tradeable_status_in_data(self, token, is_tradeable):
+        """Update the tradeable status in the underlying data structures."""
+        # Update in both raw data and filtered data
+        for expiry_data in self.data.values():
+            for strike_data in expiry_data.values():
+                call_info, put_info = strike_data[0], strike_data[1]
+                if call_info and call_info.mToken == token:
+                    call_info.mIsTradeable = is_tradeable
+                if put_info and put_info.mToken == token:
+                    put_info.mIsTradeable = is_tradeable
+        
+        for expiry_data in self.filtered_data.values():
+            for strike_data in expiry_data.values():
+                call_info, put_info = strike_data[0], strike_data[1]
+                if call_info and call_info.mToken == token:
+                    call_info.mIsTradeable = is_tradeable
+                if put_info and put_info.mToken == token:
+                    put_info.mIsTradeable = is_tradeable
+        
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
         print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
-        
-    def handle_trade_status_button_clicked(self, instrument, button):
-        print(f"Trade status button clicked for instrument {instrument} and button {button.text()}")
-        # Insert any logic you'd like to execute here
-        if button.text() == "X":
-            self.tab_change_signal.emit(f"trade-status${instrument}$true")
-            button.setText("T")
-            self._style_trade_status_button(button)
-        else:
-            self.tab_change_signal.emit(f"trade-status${instrument}$false")
-            button.setText("X")
-            self._style_trade_status_button(button)
 
     def __init__(self):
         super().__init__(window_title_name="Option Windows", x_pos=100, y_pos=100, width=1500, height=600)
@@ -88,7 +134,13 @@ class InstrumentsInfoWindow(BaseTableWindow):
 
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
-        self.instrument_info_table_widget = self.create_table_widget()        
+        self.instrument_info_table_widget = self.create_table_widget()
+        # Connect table signals for user interactions
+        self.instrument_info_table_widget.mode_toggled.connect(self.handle_mode_toggled)
+        self.instrument_info_table_widget.dime_quantity_changed.connect(self.handle_dime_quantity_changed)
+        self.instrument_info_table_widget.trade_toggled.connect(self.handle_trade_toggled)
+        # Connect itemChanged for direct edits to DimeQ columns
+        self.instrument_info_table_widget.itemChanged.connect(self.handle_item_changed)
         self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
 
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
@@ -99,20 +151,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
         self.apply_column_preset(DEFAULT_COLUMN_PRESET)
-
-    def _style_trade_status_button(self, button: QPushButton):
-        """Apply color styling based on trade status text: 'T' (green) vs 'X' (red)."""
-        if button.text() == "T":
-            button.setStyleSheet("background-color: #2e7d32; color: white; border: 1px solid #1b5e20; border-radius: 3px;")
-        else:
-            button.setStyleSheet("background-color: #c62828; color: white; border: 1px solid #8e0000; border-radius: 3px;")
-
-    def _style_action_button(self, button: QPushButton, action_char: str):
-        """Color buy/sell simulation buttons: 'B' (green) vs 'S' (red)."""
-        if action_char == "B":
-            button.setStyleSheet("background-color: #1b5e20; color: white; border: 1px solid #0d3d14; border-radius: 3px;")
-        else:
-            button.setStyleSheet("background-color: #b71c1c; color: white; border: 1px solid #7f0000; border-radius: 3px;")
 
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
@@ -384,7 +422,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
     def _refilter_and_render(self):
         """Re-filter all selected expiries and render. Called when filter/expiry changes."""
         # Clear and rebuild filtered data
-        self.min_dime_quantity_map.clear()
         self.filtered_data = {}
         self.atm_strikes = {}
         
@@ -399,20 +436,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"param$set-inst$quoting_type${token}${quote_mode}")
 
-    def on_min_dime_qty_changed(self, token, min_dime_qty):
-        print(f"Min dime quantity changed for token {token} to {min_dime_qty}")
-        # Insert any logic you'd like to execute here
-        self.tab_change_signal.emit(f"param$set-inst$min_dime_quantity${token}${min_dime_qty}")
-        self.min_dime_quantity_map[token].setModified(False)
-        self.min_dime_quantity_map[token].clearFocus()
-        self.min_dime_quantity_map[token].setText("-")
-
-    def handle_radio_button_clicked(self, token, button_group):
-        checked_btn = button_group.checkedButton()
-        # print(f"clicked: Checked button: {checked_btn.text()} for token {token}")
-        if checked_btn:
-            self.on_quote_mode_dropdown_changed(token, checked_btn.text())
-    
     def _render(self, force=False):
         """Render the cached filtered data to the table. No filtering here."""
         if time.time() - self.last_render_updated < REFRESH_INTERVAL and not force:
@@ -432,7 +455,6 @@ class InstrumentsInfoWindow(BaseTableWindow):
         total_rows = sum(len(expiry_data) for expiry_data in self.filtered_data.values()) + num_separator_rows
         
         if self.instrument_info_table_widget.rowCount() != total_rows:
-            self.min_dime_quantity_map.clear()
             self.instrument_info_table_widget.setRowCount(total_rows)
         
         expiry_list = sorted(self.filtered_data.keys())  # Sort expiries for consistent ordering
@@ -450,88 +472,84 @@ class InstrumentsInfoWindow(BaseTableWindow):
                 
                 # Iterate through all columns using COLUMN_CONFIG
                 for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
-                    # Handle button columns
+                    # Handle button columns (now as styled QTableWidgetItem)
                     if field_type == "button":
                         if source == "callTrade":
-                            ## TODO check if only one instrument is tradeable
                             button_text = "T" if call_info.mIsTradeable else "X"
-                            trade_button = QPushButton(button_text)
-                            trade_button.clicked.connect(
-                                lambda _checked=False, instrument=call_info.mToken, button=trade_button: 
-                                self.handle_trade_status_button_clicked(instrument, button)
-                            )
-                            self._style_trade_status_button(trade_button)
-                            self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
+                            item = QTableWidgetItem(button_text)
+                            item.setData(Qt.ItemDataRole.UserRole, call_info.mToken)
+                            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                            
+                            # Use conditional coloring system for proper color hierarchy
+                            cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, call_info.mIsTradeable, is_atm_strike)
+                            if cell_color:
+                                item.setBackground(cell_color)
+                            elif call_info.mIsTradeable:
+                                item.setBackground(QColor(144, 238, 144))  # Light green
+                            else:
+                                item.setBackground(QColor(255, 182, 193))  # Light pink
+                            
+                            item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                            self.instrument_info_table_widget.setItem(index, col_idx, item)
                             continue
                         if source == "putTrade":
-                            ## TODO check if only one instrument is tradeable
                             button_text = "T" if put_info.mIsTradeable else "X"
-                            trade_button = QPushButton(button_text)
-                            trade_button.clicked.connect(
-                                lambda _checked=False, instrument=put_info.mToken, button=trade_button: 
-                                self.handle_trade_status_button_clicked(instrument, button)
-                            )
-                            self._style_trade_status_button(trade_button)
-                            self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
+                            item = QTableWidgetItem(button_text)
+                            item.setData(Qt.ItemDataRole.UserRole, put_info.mToken)
+                            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                            
+                            # Use conditional coloring system for proper color hierarchy
+                            cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, put_info.mIsTradeable, is_atm_strike)
+                            if cell_color:
+                                item.setBackground(cell_color)
+                            elif put_info.mIsTradeable:
+                                item.setBackground(QColor(144, 238, 144))  # Light green
+                            else:
+                                item.setBackground(QColor(255, 182, 193))  # Light pink
+                            
+                            item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                            self.instrument_info_table_widget.setItem(index, col_idx, item)
                             continue
+                        # Skip simulation trade buttons if not in simulation mode
                         if not self.is_simulation:
                             continue
-                        trade_button = QPushButton(col_name[0])
+                        # Create trade button item for simulation
+                        item = QTableWidgetItem(col_name[0])
                         token = call_info.mToken if source == "call" else put_info.mToken
-                        trade_button.clicked.connect(
-                            lambda _checked=False, row=index, token=token, buy=col_name[0] == "B": 
-                            self.handle_trade_button_clicked(row, token, buy)
-                        )
-                        self._style_action_button(trade_button, col_name[0])
-                        self.instrument_info_table_widget.setCellWidget(index, col_idx, trade_button)
+                        item.setData(Qt.ItemDataRole.UserRole, token)
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                        item.setBackground(QColor(173, 216, 230))  # Light blue
+                        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                        self.instrument_info_table_widget.setItem(index, col_idx, item)
                         continue
 
-
+                    # Handle mode dropdown (now as styled QTableWidgetItem)
                     if field_type == "drop":
-                        from PyQt6.QtWidgets import QButtonGroup, QHBoxLayout, QWidget, QRadioButton
-
-                        radio_widget = QWidget()
-                        radio_layout = QHBoxLayout()
-                        radio_layout.setContentsMargins(0, 0, 0, 0)
-                        radio_widget.setLayout(radio_layout)
-
-                        button_group = QButtonGroup(radio_widget)
-                        options = ["BASE", "JOIN", "DIME"]
-                        for opt in options:
-                            radio_btn = QRadioButton(opt)
-                            button_group.addButton(radio_btn)
-                            radio_layout.addWidget(radio_btn)
-                        # Optionally set default checked
-                        checkedButton = call_info.mQuotingType if source == "call" else put_info.mQuotingType
-                        # print(f"Checked button: {checkedButton}")
-                        button_group.buttons()[checkedButton-1].setChecked(True)
-                        button_group.buttonClicked.connect(lambda _btn, token=call_info.mToken if source == "call" else put_info.mToken, button_group=button_group: self.handle_radio_button_clicked(token, button_group))
-
-                        self.instrument_info_table_widget.setCellWidget(index, col_idx, radio_widget)
+                        token = call_info.mToken if source == "call" else put_info.mToken
+                        quoting_type = call_info.mQuotingType if source == "call" else put_info.mQuotingType
+                        mode_text = ["BASE", "JOIN", "DIME"][quoting_type - 1] if 1 <= quoting_type <= 3 else "BASE"
+                        
+                        item = QTableWidgetItem(mode_text)
+                        item.setData(Qt.ItemDataRole.UserRole, token)
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                        item.setBackground(QColor(240, 240, 240))  # Light gray
+                        # Make it selectable but not directly editable (we handle via keyPressEvent)
+                        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                        self.instrument_info_table_widget.setItem(index, col_idx, item)
                         continue
 
+                    # Handle dime quantity input (now as styled QTableWidgetItem)
                     if field_type == "fill":
-                        # MinDimeQty: don't update if user is editing
                         token = call_info.mToken if source == "call" else put_info.mToken
-                        new_val = str(call_info.mMinDimeQuantity if source == "call" else put_info.mMinDimeQuantity)
-                        if token not in self.min_dime_quantity_map:
-                            line_edit = QLineEdit(new_val)
-                            line_edit.setValidator(create_numeric_validator(min_value=0.0, decimals=4))
-                            line_edit.returnPressed.connect(lambda t=token: self.on_min_dime_qty_changed(t, self.min_dime_quantity_map[t].text()))
-                            
-                            self.min_dime_quantity_map[token] = line_edit
-                            self.instrument_info_table_widget.setCellWidget(index, col_idx, line_edit)
-
-                        else:
-                            widget = self.min_dime_quantity_map[token]
-                            
-                            # Check: Not focused AND hasn't been modified by user typing
-                            if not widget.hasFocus():
-                                # Only update if the text actually changed to prevent cursor jumping
-                                # print(f"widget.text(): {widget.text()}, new_val: {new_val}")
-                                # if widget.text() != new_val:
-                                widget.setText(new_val)
-                                    # self.instrument_info_table_widget.setCellWidget(index, col_idx, widget)
+                        value = call_info.mMinDimeQuantity if source == "call" else put_info.mMinDimeQuantity
+                        
+                        item = QTableWidgetItem(f"{value:.1f}")
+                        item.setData(Qt.ItemDataRole.UserRole, token)
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignRight)
+                        item.setBackground(QColor(255, 255, 224))  # Light yellow
+                        # Make it selectable and editable for direct input
+                        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsEditable)
+                        self.instrument_info_table_widget.setItem(index, col_idx, item)
                         continue
                     # Get cell value
                     value = self._get_cell_value(
@@ -545,8 +563,10 @@ class InstrumentsInfoWindow(BaseTableWindow):
                     # Determine cell color
                     cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
                     
-                    # Create and set the cell item
+                    # Create and set the cell item (make non-editable for display-only columns)
                     item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
+                    # Make all regular data columns non-editable (only interactive columns are editable)
+                    item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
                     self.instrument_info_table_widget.setItem(index, col_idx, item)
                 
                 index += 1

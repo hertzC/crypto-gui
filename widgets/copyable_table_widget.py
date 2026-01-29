@@ -3,8 +3,8 @@ CopyableTableWidget: QTableWidget subclass with copy/paste functionality and for
 """
 
 from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QPushButton, QApplication, QHeaderView, QDialog
-from PyQt6.QtGui import QKeySequence, QShortcut, QFont
-from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QKeySequence, QShortcut, QFont, QKeyEvent
+from PyQt6.QtCore import Qt, pyqtSignal
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
 from widgets.column_visiblity_dialog import ColumnVisibilityDialog
@@ -15,6 +15,11 @@ class CopyableTableWidget(QTableWidget):
     QTableWidget with built-in copy/paste functionality using Ctrl+C and Ctrl+V.
     Supports automatic column width, tooltip configuration, and cell value formatting.
     """
+    
+    # Signals for user interactions
+    mode_toggled = pyqtSignal(str, int)  # token, new_mode (1=BASE, 2=JOIN, 3=DIME)
+    dime_quantity_changed = pyqtSignal(str, float)  # token, new_quantity
+    trade_toggled = pyqtSignal(str, bool)  # token, is_tradeable
     
     def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, header_font_size: int = 8,
                  background_color: str = "white", field_types: dict|None = None, usd_price_decimals: int|None = None):
@@ -279,3 +284,91 @@ class CopyableTableWidget(QTableWidget):
             # Apply selected states
             for col_idx, is_visible in dialog.get_selected_states().items():
                 self.setColumnHidden(col_idx, not is_visible)
+
+    def keyPressEvent(self, event: QKeyEvent):
+        """Handle keyboard interactions for editable cells."""
+        current_row = self.currentRow()
+        current_col = self.currentColumn()
+        
+        if current_row < 0 or current_col < 0:
+            super().keyPressEvent(event)
+            return
+            
+        # Get the column header to determine column type
+        header_item = self.horizontalHeaderItem(current_col)
+        if not header_item:
+            super().keyPressEvent(event)
+            return
+            
+        col_name = header_item.text()
+        item = self.item(current_row, current_col)
+        
+        # Handle Mode column (cycling through BASE, JOIN, DIME)
+        if "Mode" in col_name and item:
+            if event.key() == Qt.Key.Key_Return or event.key() == Qt.Key.Key_Enter:
+                # Cycle through modes: BASE(1) -> JOIN(2) -> DIME(3) -> BASE(1)
+                current_mode_text = item.text()
+                mode_map = {"BASE": 1, "JOIN": 2, "DIME": 3}
+                reverse_map = {1: "BASE", 2: "JOIN", 3: "DIME"}
+                
+                current_mode = mode_map.get(current_mode_text, 1)
+                new_mode = (current_mode % 3) + 1
+                new_text = reverse_map[new_mode]
+                
+                item.setText(new_text)
+                
+                # Extract token from row data (assuming it's stored in a hidden column or via data)
+                token = item.data(Qt.ItemDataRole.UserRole)
+                if token:
+                    self.mode_toggled.emit(token, new_mode)
+                return
+
+        # Handle DimeQ column (increment/decrement)
+        elif "DimeQ" in col_name and item:
+            if event.key() == Qt.Key.Key_Plus or event.text() == '+':
+                try:
+                    current_val = float(item.text() or "0")
+                    new_val = current_val + 0.1  # Increment by 0.1
+                    item.setText(f"{new_val:.1f}")
+                    
+                    token = item.data(Qt.ItemDataRole.UserRole)
+                    if token:
+                        self.dime_quantity_changed.emit(token, new_val)
+                except ValueError:
+                    pass
+                return
+            elif event.key() == Qt.Key.Key_Minus or event.text() == '-':
+                try:
+                    current_val = float(item.text() or "0")
+                    new_val = max(0.0, current_val - 0.1)  # Decrement by 0.1, min 0
+                    item.setText(f"{new_val:.1f}")
+                    
+                    token = item.data(Qt.ItemDataRole.UserRole)
+                    if token:
+                        self.dime_quantity_changed.emit(token, new_val)
+                except ValueError:
+                    pass
+                return
+            elif event.key() == Qt.Key.Key_Return or event.key() == Qt.Key.Key_Enter:
+                # Allow direct editing by making the cell temporarily editable
+                if not (item.flags() & Qt.ItemFlag.ItemIsEditable):
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+                    self.editItem(item)
+                return
+
+        # Handle Trade columns (toggle T/X)
+        elif col_name.startswith(("T", "Tc", "Tp")) and item:
+            if event.key() == Qt.Key.Key_Return or event.key() == Qt.Key.Key_Enter:
+                current_text = item.text()
+                new_text = "T" if current_text == "X" else "X"
+                is_tradeable = new_text == "T"
+                item.setText(new_text)
+                
+                # Don't set colors directly - let the parent handle proper conditional coloring
+                token = item.data(Qt.ItemDataRole.UserRole)
+                if token:
+                    self.trade_toggled.emit(token, is_tradeable)
+                return
+        
+        # Default behavior for other keys/columns
+        super().keyPressEvent(event)
