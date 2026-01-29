@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QThread, pyqtSignal
 from windows.base_price_window import BasePriceWindow
-from windows.instruments_info_window import InstrumentsInfoWindow
+from windows.option_window import InstrumentsInfoWindow
 from windows.vol_params_window import FairVolParamsWindow, FittedVolParamsWindow
 from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
