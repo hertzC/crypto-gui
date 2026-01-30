@@ -33,6 +33,8 @@ FIELD_TYPES = {
     "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
     # Used for editable dime quantity inputs
     "fill":         (42, 0, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    # Used for mode dropdown (B/D/J for BASE/DIME/JOIN)
+    "drop":         (22, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
 }
 
 # Column configuration: (name, field_type, source, field_name, apply_multiplier, color, tooltip)
@@ -46,7 +48,7 @@ FIELD_TYPES = {
 COLUMN_CONFIG = [
     (f"B{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Buy call option"),
     (f"S{CALL_SUBSCRIPT_UNICODE}",        "button",     "call",   None,                      None,  None, "Sell call option"),
-    (f"Mode{CALL_SUBSCRIPT_UNICODE}",     "drop",       "call",   None,                      None,  None, "Quote mode Call"),
+    (f"Mode{CALL_SUBSCRIPT_UNICODE}",     "drop",       "call",   None,                      None,  None, "Quote mode Call (B: Base, J: Join, D: Dime)"),
     (f"DimeQ{CALL_SUBSCRIPT_UNICODE}",    "fill",      "call",   None,                      None,  None, "Dime quantity Call"),
     (f"Expiry{CALL_SUBSCRIPT_UNICODE}",   "expiry",     "call",   "mExpiryDate",             False, None, "option expiry date"),
     (f"Strike{CALL_SUBSCRIPT_UNICODE}",   "strike",     "call",   "mStrikePrice",            False, None, "Strike price"),
@@ -98,7 +100,7 @@ COLUMN_CONFIG = [
     
     (f"Credit{PUT_SUBSCRIPT_UNICODE}",    "price",      "put",    None,                      False, None, "Offset added on top to the TVBid/ TVAsk"),
     (f"DimeQ{PUT_SUBSCRIPT_UNICODE}",     "fill",      "put",    None,                      None,  None, "Dime quantity Put"), 
-    (f"Mode{PUT_SUBSCRIPT_UNICODE}",      "drop",      "put",    None,                      None,  None, "Quote mode Put"),
+    (f"Mode{PUT_SUBSCRIPT_UNICODE}",      "drop",      "put",    None,                      None,  None, "Quote mode Put (B: Base, J: Join, D: Dime)"),
     (f"B{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Buy put option"),
     (f"S{PUT_SUBSCRIPT_UNICODE}",         "button",     "put",    None,                      None,  None, "Sell put option"),
 ]
@@ -191,16 +193,18 @@ CALCULATED_FIELDS = {
 COLUMN_PRESETS = {
     # F1: Trading view - bid/ask prices, quantities, fair values, delta, position
     "F1": {
-        f"Buy{CALL_SUBSCRIPT_UNICODE}", f"Sell{CALL_SUBSCRIPT_UNICODE}",
+        f"Mode{CALL_SUBSCRIPT_UNICODE}", f"DimeQ{CALL_SUBSCRIPT_UNICODE}", f"Credit{CALL_SUBSCRIPT_UNICODE}",
         f"BidQ{CALL_SUBSCRIPT_UNICODE}", f"BidP{CALL_SUBSCRIPT_UNICODE}", f"TvFair{CALL_SUBSCRIPT_UNICODE}", f"TvFit{CALL_SUBSCRIPT_UNICODE}", f"Adj{CALL_SUBSCRIPT_UNICODE}", 
         f"AskP{CALL_SUBSCRIPT_UNICODE}", f"AskQ{CALL_SUBSCRIPT_UNICODE}", 
         f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
-        f"Trade{CALL_SUBSCRIPT_UNICODE}", "Divider", f"Trade{PUT_SUBSCRIPT_UNICODE}",
+        f"Q{CALL_SUBSCRIPT_UNICODE}", 
+        "Divider", 
+        f"Q{PUT_SUBSCRIPT_UNICODE}", 
         f"Pos{PUT_SUBSCRIPT_UNICODE}", "StrikePos", f"Delta{PUT_SUBSCRIPT_UNICODE}",
         f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}", "VolRetreat",
         f"BidQ{PUT_SUBSCRIPT_UNICODE}", f"BidP{PUT_SUBSCRIPT_UNICODE}", f"TvFair{PUT_SUBSCRIPT_UNICODE}", f"TvFit{PUT_SUBSCRIPT_UNICODE}", f"Adj{PUT_SUBSCRIPT_UNICODE}", 
-        f"AskP{PUT_SUBSCRIPT_UNICODE}", f"AskQ{PUT_SUBSCRIPT_UNICODE}",
-        f"Buy{PUT_SUBSCRIPT_UNICODE}", f"Sell{PUT_SUBSCRIPT_UNICODE}"
+        f"AskP{PUT_SUBSCRIPT_UNICODE}", f"AskQ{PUT_SUBSCRIPT_UNICODE}", f"Credit{PUT_SUBSCRIPT_UNICODE}",
+        f"DimeQ{PUT_SUBSCRIPT_UNICODE}", f"Mode{PUT_SUBSCRIPT_UNICODE}"
     },
     # F2: Greeks view - delta, gamma, vega, theta
     "F2": {
