@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QThread, pyqtSignal
 from windows.base_price_window import BasePriceWindow
-from windows.option_window import InstrumentsInfoWindow
+from windows.option_window import OptionTradingWindow
 from windows.vol_params_window import FairVolParamsWindow, FittedVolParamsWindow
 from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
@@ -39,7 +39,7 @@ class MultiWindowGUI(QMainWindow):
 
         # Instantiate all sub-windows
         self.base_price_window = BasePriceWindow()
-        self.instruments_info_window = InstrumentsInfoWindow()
+        self.instruments_info_window = OptionTradingWindow()
         self.vol_fitting_window = VolPlottingWindow()
         self.parameter_window = ParameterWindow()
         self.risk_window = RiskWindow()

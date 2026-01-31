@@ -66,7 +66,11 @@ class CopyableTableWidget(QTableWidget):
 
         self.setFont(QFont(font_type, font_size))
         self.setStyleSheet(f"background-color: {background_color};")
-        
+
+        # Enable multi-cell selection (keyboard Shift+Arrow for range)
+        self.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
+        self.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectItems)
+
         # Configure column widths and tooltips if configuration is provided
         if column_config:
             self._configure_columns(column_config)

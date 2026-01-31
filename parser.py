@@ -46,7 +46,7 @@ class Parser(QObject):
     @pyqtSlot(int)
     def client_id_disconnected(self, client_id: int):
         print(f"Client {client_id} disconnected")
-        self.client_id_to_expiry.pop(client_id)
+        self.client_id_to_expiry.pop(client_id, None)  # Use default to avoid KeyError if not in dict
 
     @pyqtSlot(bytes)
     def parse(self, data):
