@@ -4,6 +4,7 @@ from cpp_structs import VolFittingUI
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtCore import pyqtSignal, Qt
 from widgets.dropdown_selector import MultiSelectComboBox
+from config.window_layout_config import get_window_position
 
 pg.setConfigOption('background', 'w')
 
@@ -15,7 +16,8 @@ class VolPlottingWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Vol Fitting")
-        self.setGeometry(100, 100, 900, 600)
+        x_pos, y_pos, width, height = get_window_position("vol_plotting")
+        self.setGeometry(x_pos, y_pos, width, height)
 
         self.vol_fitting_layout = QVBoxLayout(self)
         self.expiry_layout = QHBoxLayout()

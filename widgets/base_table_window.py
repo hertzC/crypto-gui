@@ -100,26 +100,45 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         """
         pass
     
-    @abstractmethod
-    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+    def create_cell_item(self, value, col_config, color: QColor | None, **context) -> QTableWidgetItem:
         """
         Create a QTableWidgetItem with proper formatting and styling.
-        
-        This method should:
-            - Use table_widget.create_styled_item() for proper formatting
-            - Apply background color if provided
-            - Handle special cases (empty values, bold text, etc.)
-        
+
+        Default implementation:
+            - Uses table_widget.create_styled_item() for proper formatting
+            - Applies background color if provided
+
+        Override this method if you need:
+            - Special handling (empty values, bold text, etc.)
+            - Custom item flags or alignment
+            - Context-specific styling
+
         Args:
             value: The cell value
-            col_config: Column configuration tuple
+            col_config: Column configuration (ColumnConfig dataclass or tuple for backwards compatibility)
             color: Background color or None
-            **context: Additional context (e.g., is_atm_strike)
-        
+            **context: Additional context (e.g., is_bold, is_atm_strike)
+
         Returns:
             Configured QTableWidgetItem
         """
-        pass
+        # Support both ColumnConfig dataclass and legacy tuple format
+        if hasattr(col_config, 'field_type'):
+            # ColumnConfig dataclass
+            field_type = col_config.field_type
+        else:
+            # Legacy tuple format (index 1 is field_type)
+            field_type = col_config[1]
+
+        # Create styled item using the table widget's formatter
+        table = self.get_table_widget()
+        item = table.create_styled_item(value, field_type)
+
+        # Apply background color if provided
+        if color is not None:
+            item.setBackground(color)
+
+        return item
     
     def get_table_widget(self) -> CopyableTableWidget:
         """

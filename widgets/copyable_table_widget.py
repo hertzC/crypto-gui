@@ -31,7 +31,8 @@ class CopyableTableWidget(QTableWidget):
             usd_price_decimals: Optional decimal places for prices in USD mode.
         """
         super().__init__(parent)
-        columns = [col[0] for col in column_config]
+        # Support both ColumnConfig dataclass and legacy tuple format
+        columns = [col.name if hasattr(col, 'name') else col[0] for col in column_config]
         
         # Price display mode: True = USD, False = BTC (uses field_type decimals)
         self.is_usd_mode = True
@@ -171,9 +172,16 @@ class CopyableTableWidget(QTableWidget):
     def _configure_columns(self, column_config):
         """Set column widths and tooltips based on configuration."""
         for i, col_config in enumerate(column_config):
-            field_type = col_config[1]
-            # Get tooltip from the last element if it exists
-            tooltip = col_config[-1] if len(col_config) > 2 and isinstance(col_config[-1], str) else ""
+            # Support both ColumnConfig dataclass and legacy tuple format
+            if hasattr(col_config, 'field_type'):
+                # ColumnConfig dataclass
+                field_type = col_config.field_type
+                tooltip = col_config.tooltip if hasattr(col_config, 'tooltip') else ""
+            else:
+                # Legacy tuple format
+                field_type = col_config[1]
+                # Get tooltip from the last element if it exists
+                tooltip = col_config[-1] if len(col_config) > 2 and isinstance(col_config[-1], str) else ""
             
             # Get width from field type
             width, *_ = self.get_field_type_info(field_type)

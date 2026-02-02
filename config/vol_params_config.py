@@ -6,6 +6,7 @@ Defines column layout, field types, and formatting rules for fitted and fair vol
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from widgets.field_types import TextColor, ValueType, FontStyle
+from config.column_config import ColumnConfig, display_column, spinbox_column
 
 # Field type definitions for vol params
 # Format: field_type: (width, decimal_places, value_type, style, text_color)
@@ -22,48 +23,108 @@ FIELD_TYPES = {
     "last_updated":     (110, 0, ValueType.STRING,   FontStyle.NONE,         TextColor.GRAY),
 }
 
-# Column configuration for vol params table
-# Format: (name, field_type, field_name, editable, is_spinbox, color, tooltip)
-# name: Display name for the column header
-# field_type: One of the keys from FIELD_TYPES
-# field_name: Attribute name from VolParamsUI struct (None for special columns like Expiry)
-# editable: Whether the column is editable
-# is_spinbox: Whether to use a spinbox widget for editing
-# color: Background color for the column (None for default)
-# tooltip: Description shown on hover
-
+# Column configuration for vol params table using ColumnConfig dataclass
 COLUMN_CONFIG = [
-    ("Expiry",          "expiry",           None,               False, False, Qt.GlobalColor.yellow,      "Expiry date"),
-    ("Manual",          "manual_fitting",   None,               False, False, None,                       "Enable/disable manual fitting for this expiry"),
-    ("Vol Ref",         "vol_ref",          "mVolRef",          True,  True,  None,                       "Reference volatility level"),
-    ("Slope",           "slope",            "mSlope",           True,  True,  None,                       "Volatility smile slope"),
-    ("PC",              "curve",            "mPutCurve",        True,  True,  None,                       "Put side curvature"),
-    ("CC",              "curve",            "mCallCurve",       True,  True,  None,                       "Call side curvature"),
-    ("DCO",             "cutoff",           "mDownCutoff",      True,  True,  None,                       "Lower cutoff point"),
-    ("UCO",             "cutoff",           "mUpCutoff",        True,  True,  None,                       "Upper cutoff point"),
-    ("DSm",             "smoothing",        "mDownSmoothing",   True,  True,  None,                       "Lower smoothing factor"),
-    ("USm",             "smoothing",        "mUpSmoothing",     True,  True,  None,                       "Upper smoothing factor"),
-    ("VCR",             "swimming",         None,               True,  True,  QColor(230, 240, 255),      "Vol Change Rate"),
-    ("SCR",             "swimming",         None,               True,  True,  QColor(230, 240, 255),      "Slope Change Rate"),
-    ("SSR",             "swimming",         None,               True,  True,  QColor(230, 240, 255),      "Smile Shape Rate"),
-    ("Ref Price",       "ref_price",        None,               False, False, QColor(240, 240, 240),      "Reference price for this expiry"),
-    ("Last Updated",    "last_updated",     None,               False, False, QColor(240, 240, 240),      "Last update timestamp"),
+    display_column(
+        name="Expiry",
+        field_type="expiry",
+        field_name=None,
+        color=QColor(Qt.GlobalColor.yellow),
+        tooltip="Expiry date"
+    ),
+    display_column(
+        name="Manual",
+        field_type="manual_fitting",
+        field_name=None,
+        tooltip="Enable/disable manual fitting for this expiry"
+    ),
+    spinbox_column(
+        name="Vol Ref",
+        field_type="vol_ref",
+        field_name="mVolRef",
+        tooltip="Reference volatility level"
+    ),
+    spinbox_column(
+        name="Slope",
+        field_type="slope",
+        field_name="mSlope",
+        tooltip="Volatility smile slope"
+    ),
+    spinbox_column(
+        name="PC",
+        field_type="curve",
+        field_name="mPutCurve",
+        tooltip="Put side curvature"
+    ),
+    spinbox_column(
+        name="CC",
+        field_type="curve",
+        field_name="mCallCurve",
+        tooltip="Call side curvature"
+    ),
+    spinbox_column(
+        name="DCO",
+        field_type="cutoff",
+        field_name="mDownCutoff",
+        tooltip="Lower cutoff point"
+    ),
+    spinbox_column(
+        name="UCO",
+        field_type="cutoff",
+        field_name="mUpCutoff",
+        tooltip="Upper cutoff point"
+    ),
+    spinbox_column(
+        name="DSm",
+        field_type="smoothing",
+        field_name="mDownSmoothing",
+        tooltip="Lower smoothing factor"
+    ),
+    spinbox_column(
+        name="USm",
+        field_type="smoothing",
+        field_name="mUpSmoothing",
+        tooltip="Upper smoothing factor"
+    ),
+    spinbox_column(
+        name="VCR",
+        field_type="swimming",
+        field_name=None,
+        color=QColor(230, 240, 255),
+        tooltip="Vol Change Rate"
+    ),
+    spinbox_column(
+        name="SCR",
+        field_type="swimming",
+        field_name=None,
+        color=QColor(230, 240, 255),
+        tooltip="Slope Change Rate"
+    ),
+    spinbox_column(
+        name="SSR",
+        field_type="swimming",
+        field_name=None,
+        color=QColor(230, 240, 255),
+        tooltip="Smile Shape Rate"
+    ),
+    display_column(
+        name="Ref Price",
+        field_type="ref_price",
+        field_name=None,
+        color=QColor(240, 240, 240),
+        tooltip="Reference price for this expiry"
+    ),
+    display_column(
+        name="Last Updated",
+        field_type="last_updated",
+        field_name=None,
+        color=QColor(240, 240, 240),
+        tooltip="Last update timestamp"
+    ),
 ]
 
-# Default increments for each spinbox column
-DEFAULT_INCREMENTS = {
-    "Vol Ref": 0.0005,
-    "Slope": 0.001,
-    "PC": 0.005,
-    "CC": 0.005,
-    "DCO": 0.01,
-    "UCO": 0.01,
-    "DSm": 0.05,
-    "USm": 0.05,
-    "VCR": 0.1,
-    "SCR": 0.1,
-    "SSR": 0.1,
-}
+# Note: Default increment values are now stored in vol_config_{param_type}.json
+# This eliminates duplication and makes JSON the single source of truth
 
 # Default ranges for each spinbox column (min, max)
 COLUMN_RANGES = {
@@ -98,9 +159,9 @@ COLUMN_TO_FIELD = {
 # Get list of spinbox column names
 def get_spinbox_columns():
     """Return list of column names that use spinbox widgets."""
-    return [col[0] for col in COLUMN_CONFIG if col[4]]  # col[4] is is_spinbox
+    return [col.name for col in COLUMN_CONFIG if col.is_spinbox]
 
 # Get list of all column names
 def get_column_names():
     """Return list of all column names."""
-    return [col[0] for col in COLUMN_CONFIG]
+    return [col.name for col in COLUMN_CONFIG]
