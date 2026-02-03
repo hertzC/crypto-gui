@@ -6,17 +6,20 @@ from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
 from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
+from config.window_layout_config import get_window_position
 
 
 class BasePriceWindow(BaseTableWindow):
-    data = {}
-
     def __init__(self):
-        super().__init__(window_title_name="Base Price", x_pos=5, y_pos=100, width=730, height=650)
+        x_pos, y_pos, width, height = get_window_position("base_price")
+        super().__init__(window_title_name="Base Price", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+
+        # Initialize instance-level data storage (avoid mutable class-level defaults)
+        self.data = {}
 
         self.base_price_layout = QVBoxLayout(self)
-        self.base_price_table_widget = self.create_table_widget()
-        self.base_price_layout.addWidget(self.base_price_table_widget)
+        self.table_widget = self.create_table_widget()
+        self.base_price_layout.addWidget(self.table_widget)
 
         self.rate_plot = self.create_rate_plot()
         
@@ -71,46 +74,40 @@ class BasePriceWindow(BaseTableWindow):
         )
 
     # === BaseTableWindow abstract method implementations ===
-    
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+
+    def get_cell_value(self, col_config, data_obj, **context) -> any:
         """Get the value for a cell based on column configuration."""
-        col_name, field_type, field_name, *_ = col_config
-        
-        if field_name == "calculated":
-            # Handle calculated fields
-            if col_name == "Basis":
+        # ColumnConfig now has named attributes instead of tuple indices
+        if col_config.field_name == "calculated":
+            # Use calculator function if provided, otherwise fall back to manual calculation
+            if hasattr(col_config, 'calculator') and col_config.calculator:
+                return col_config.calculator(data_obj)
+            # Fallback for backwards compatibility (shouldn't be needed with new config)
+            if col_config.name == "Basis":
                 return data_obj.mForwardPrice - data_obj.mSpotPrice
-            elif col_name == "Actual Rate":
+            elif col_config.name == "Actual Rate":
                 return (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
             return 0
-        
+
         # Regular field extraction
-        return getattr(data_obj, field_name)
-    
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+        return getattr(data_obj, col_config.field_name)
+
+    def get_cell_color(self, col_config, value, data_obj, **context) -> QColor | None:
         """Get cell background color from column config."""
-        # Color is at index 3 in base_price COLUMN_CONFIG
-        if len(col_config) > 3:
-            return col_config[3]
-        return None
-    
-    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
-        """Create a styled table item with formatting and color."""
-        field_type = col_config[1]
-        item = self.base_price_table_widget.create_styled_item(value, field_type)
-        if color is not None:
-            item.setBackground(color)
-        return item
-    
+        # ColumnConfig has color as a named attribute
+        return col_config.color
+
+    # Note: Using default create_cell_item() from BaseTableWindow
+
     def get_table_widget(self) -> CopyableTableWidget:
         """Return the base price table widget."""
-        return self.base_price_table_widget
+        return self.table_widget
 
     def update_base_price(self, base_price: BasePriceUI):
         for expiry in range(base_price.mCount):
             self.data[base_price.mBasePriceExpiry[expiry].mExpiryDate] = base_price.mBasePriceExpiry[expiry]
-        if self.base_price_table_widget.rowCount() < len(self.data):
-            self.base_price_table_widget.setRowCount(len(self.data))
+        if self.table_widget.rowCount() < len(self.data):
+            self.table_widget.setRowCount(len(self.data))
         sorted_data = sorted(self.data.keys())
         index = 0
         x_timestamps = []
@@ -118,26 +115,20 @@ class BasePriceWindow(BaseTableWindow):
         actual_rate_list = []
         for expiry_date in sorted_data:
             data_obj = self.data[expiry_date]
-            
+
             # Iterate through all columns using COLUMN_CONFIG
-            for col_idx, (col_name, field_type, field_name, cell_color, *_) in enumerate(COLUMN_CONFIG):
-                if field_name == "calculated":
-                    # Handle calculated fields (e.g., Basis)
-                    if col_name == "Basis":
-                        value = data_obj.mForwardPrice - data_obj.mSpotPrice
-                    elif col_name == "Actual Rate":
-                        value = (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
-                    else:
-                        value = 0  # Default for unknown calculated fields
-                else:
-                    # Get value from data object
-                    value = getattr(data_obj, field_name)
-                
+            for col_idx, col_config in enumerate(COLUMN_CONFIG):
+                # Get value using the abstraction method
+                value = self.get_cell_value(col_config, data_obj)
+
+                # Get color using the abstraction method
+                cell_color = self.get_cell_color(col_config, value, data_obj)
+
                 # Create styled item with proper formatting and font styles
-                item = self.base_price_table_widget.create_styled_item(value, field_type)
+                item = self.table_widget.create_styled_item(value, col_config.field_type)
                 if cell_color is not None:
                     item.setBackground(cell_color)
-                self.base_price_table_widget.setItem(index, col_idx, item)
+                self.table_widget.setItem(index, col_idx, item)
 
             # Collect data for plotting term structure: x as expiry datetime
             try:
@@ -150,7 +141,7 @@ class BasePriceWindow(BaseTableWindow):
             actual_rate = (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
             actual_rate_list.append(actual_rate)
             index += 1
-        self.base_price_table_widget.update()
+        self.table_widget.update()
 
         # Update plot curves and scatter overlays
         self.annualized_curve.setData(x_timestamps, annualized_rate_list)

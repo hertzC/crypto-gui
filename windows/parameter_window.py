@@ -14,16 +14,24 @@ from config.parameter_window_config import (
     WIDTH_COLUMN_CONFIG,
     FIELD_TYPES
 )
+from config.window_layout_config import get_window_position
 
 EDIT_DEFAULT_TEXT = ""
 
 
 class ParameterWindow(BaseTableWindow):
-    params_layout = {}
+    # Class-level signal definition (must be at class level for PyQt6)
     parameter_changed_signal = pyqtSignal(str)
-    
+
     def __init__(self):
-        super().__init__(window_title_name="Parameters", x_pos=1190, y_pos=468, width=686, height=530)
+        x_pos, y_pos, width, height = get_window_position("parameter")
+        super().__init__(window_title_name="Parameters", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+
+        # Initialize instance-level data storage (avoid mutable class-level defaults)
+        self.params_layout = {}
+        self.width_data = {}  # {expiry: {col: value}}
+        self.expiry_list = []
+        self.vol_retreat_data = {}  # {expiry: {col: value}}
 
         self.parameter_layout = QVBoxLayout(self)
         
@@ -32,11 +40,11 @@ class ParameterWindow(BaseTableWindow):
         self.parameter_layout.addWidget(vol_retreat_label)
         
         # Create column headers from config
-        self.vol_retreat_table = self.create_table_widget()
+        self.table_widget = self.create_table_widget()
         # Hide vertical header since we have an Expiry column
-        self.vol_retreat_table.verticalHeader().setVisible(False)
-        self.vol_retreat_table.setMaximumHeight(300)
-        self.parameter_layout.addWidget(self.vol_retreat_table)
+        self.table_widget.verticalHeader().setVisible(False)
+        self.table_widget.setMaximumHeight(300)
+        self.parameter_layout.addWidget(self.table_widget)
         
         # Update button for vol retreat table
         self.vol_retreat_update_btn = QPushButton("Update Vol Retreats")
@@ -91,13 +99,6 @@ class ParameterWindow(BaseTableWindow):
         self.width_update_btn = QPushButton("Update Width Params")
         self.width_update_btn.clicked.connect(self.handle_width_update)
         self.parameter_layout.addWidget(self.width_update_btn)
-        
-        # Store width param values {expiry: {col: value}}
-        self.width_data = {}
-        
-        # Store expiry list for vol retreat table
-        self.expiry_list = []
-        self.vol_retreat_data = {}  # {expiry: {col: value}}
 
     # === BaseTableWindow abstract method implementations ===
     
@@ -123,7 +124,7 @@ class ParameterWindow(BaseTableWindow):
         
         if value is not None and value != "":
             try:
-                item = self.vol_retreat_table.create_styled_item(float(value) if field_type != 'expiry' else value, field_type)
+                item = self.table_widget.create_styled_item(float(value) if field_type != 'expiry' else value, field_type)
             except (ValueError, TypeError):
                 item = QTableWidgetItem(str(value))
         else:
@@ -139,7 +140,7 @@ class ParameterWindow(BaseTableWindow):
     
     def get_table_widget(self) -> CopyableTableWidget:
         """Return the vol retreat table widget."""
-        return self.vol_retreat_table
+        return self.table_widget
     
     def parse_vol_retreat_param(self, param_name):
         """Parse vol retreat param name to extract expiry and column type
@@ -177,46 +178,50 @@ class ParameterWindow(BaseTableWindow):
                 return param
         return None
 
-    def update_vol_retreat_table(self):
+    def update_table_widget(self):
         """Update the vol retreat multiplier table"""
         expiries = sorted(self.vol_retreat_data.keys())
-        self.vol_retreat_table.setRowCount(len(expiries))
-        
-        # Get expiry column config
-        expiry_col_name, expiry_field_type, expiry_is_edit, expiry_color, expiry_tooltip = VOL_RETREAT_COLUMN_CONFIG[0]
-        
+        self.table_widget.setRowCount(len(expiries))
+
+        # Get expiry column config using named access
+        expiry_col_config = VOL_RETREAT_COLUMN_CONFIG[0]
+        expiry_field_type = expiry_col_config.field_type
+        expiry_color = expiry_col_config.color
+
         for row, expiry in enumerate(expiries):
             # Expiry column (first column, index 0)
-            expiry_item = self.vol_retreat_table.create_styled_item(str(expiry), expiry_field_type)
+            expiry_item = self.table_widget.create_styled_item(str(expiry), expiry_field_type)
             expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             if expiry_color is not None:
-                expiry_item.setBackground(QColor(expiry_color))
-            self.vol_retreat_table.setItem(row, 0, expiry_item)
-            
+                expiry_item.setBackground(expiry_color)
+            self.table_widget.setItem(row, 0, expiry_item)
+
             for col_idx, col in enumerate(VOL_RETREAT_COLUMNS):
                 value = self.vol_retreat_data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
-                
-                # Get the field_type and color from column config using tuple unpacking
+
+                # Get the field_type and color from column config using named access
                 # Value columns are at positions: 1, 3, 5, 7... (1 + col_idx * 2)
                 value_col_index = 1 + col_idx * 2
-                col_name, field_type, is_edit, color, tooltip = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
-                
+                col_config = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
+                field_type = col_config.field_type
+                color = col_config.color
+
                 # Value cell (read-only) - offset by 1 for expiry column
                 if value != EDIT_DEFAULT_TEXT:
                     try:
-                        value_item = self.vol_retreat_table.create_styled_item(float(value), field_type)
+                        value_item = self.table_widget.create_styled_item(float(value), field_type)
                     except (ValueError, TypeError):
                         value_item = QTableWidgetItem(str(value))
                 else:
                     value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
                 value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 if color is not None:
-                    value_item.setBackground(QColor(color))
-                self.vol_retreat_table.setItem(row, value_col_index, value_item)
-                
+                    value_item.setBackground(color)
+                self.table_widget.setItem(row, value_col_index, value_item)
+
                 # Edit cell (editable) - offset by 1 for expiry column
                 edit_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
-                self.vol_retreat_table.setItem(row, value_col_index + 1, edit_item)
+                self.table_widget.setItem(row, value_col_index + 1, edit_item)
     
     def update_vol_retreat_cell(self, expiry, col, value):
         """Update only a specific value cell in the vol retreat table"""
@@ -227,28 +232,29 @@ class ParameterWindow(BaseTableWindow):
         if col not in VOL_RETREAT_COLUMNS:
             return
         col_idx = VOL_RETREAT_COLUMNS.index(col)
-        
-        # Get the field_type and color from column config using tuple unpacking
+
+        # Get the field_type from column config using named access
         value_col_index = 1 + col_idx * 2
-        col_name, field_type, is_edit, color, tooltip = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
-        
+        col_config = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
+        field_type = col_config.field_type
+
         # Update only the value cell, not the edit cell
-        value_item = self.vol_retreat_table.item(row, value_col_index)
+        value_item = self.table_widget.item(row, value_col_index)
         if value_item:
             # Format the value using format_cell_value
             try:
-                formatted = self.vol_retreat_table.format_cell_value(float(value), field_type)
+                formatted = self.table_widget.format_cell_value(float(value), field_type)
             except (ValueError, TypeError):
                 formatted = str(value)
             value_item.setText(formatted)
         else:
             # Create new styled item if it doesn't exist
             try:
-                value_item = self.vol_retreat_table.create_styled_item(float(value), field_type)
+                value_item = self.table_widget.create_styled_item(float(value), field_type)
             except (ValueError, TypeError):
                 value_item = QTableWidgetItem(str(value))
             value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            self.vol_retreat_table.setItem(row, value_col_index, value_item)
+            self.table_widget.setItem(row, value_col_index, value_item)
     
     def handle_vol_retreat_update(self):
         """Handle update button click for vol retreat table"""
@@ -257,7 +263,7 @@ class ParameterWindow(BaseTableWindow):
             for col_idx, col in enumerate(VOL_RETREAT_COLUMNS):
                 # Edit column is at value_col_index + 1
                 value_col_index = 1 + col_idx * 2
-                edit_item = self.vol_retreat_table.item(row, value_col_index + 1)
+                edit_item = self.table_widget.item(row, value_col_index + 1)
                 if edit_item and edit_item.text() != EDIT_DEFAULT_TEXT and edit_item.text().strip():
                     new_value = edit_item.text()
                     # Construct param name using the pattern mapping
@@ -307,25 +313,29 @@ class ParameterWindow(BaseTableWindow):
         """Update the width parameters table (per expiry)"""
         expiries = sorted(self.width_data.keys())
         self.width_table.setRowCount(len(expiries))
-        
-        # Get expiry column config
-        expiry_col_name, expiry_field_type, expiry_is_edit, expiry_color, expiry_tooltip = WIDTH_COLUMN_CONFIG[0]
-        
+
+        # Get expiry column config using named access
+        expiry_col_config = WIDTH_COLUMN_CONFIG[0]
+        expiry_field_type = expiry_col_config.field_type
+        expiry_color = expiry_col_config.color
+
         for row, expiry in enumerate(expiries):
             # Expiry column (first column, index 0)
             expiry_item = self.width_table.create_styled_item(str(expiry), expiry_field_type)
             expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             if expiry_color is not None:
-                expiry_item.setBackground(QColor(expiry_color))
+                expiry_item.setBackground(expiry_color)
             self.width_table.setItem(row, 0, expiry_item)
-            
+
             for col_idx, col in enumerate(WIDTH_COLUMNS):
                 value = self.width_data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
-                
+
                 # Value columns are at positions: 1, 3, 5, 7... (1 + col_idx * 2)
                 value_col_index = 1 + col_idx * 2
-                col_name, field_type, is_edit, color, tooltip = WIDTH_COLUMN_CONFIG[value_col_index]
-                
+                col_config = WIDTH_COLUMN_CONFIG[value_col_index]
+                field_type = col_config.field_type
+                color = col_config.color
+
                 # Value cell (read-only)
                 if value != EDIT_DEFAULT_TEXT:
                     try:
@@ -336,9 +346,9 @@ class ParameterWindow(BaseTableWindow):
                     value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
                 value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 if color is not None:
-                    value_item.setBackground(QColor(color))
+                    value_item.setBackground(color)
                 self.width_table.setItem(row, value_col_index, value_item)
-                
+
                 # Edit cell (editable)
                 edit_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
                 self.width_table.setItem(row, value_col_index + 1, edit_item)
@@ -352,11 +362,12 @@ class ParameterWindow(BaseTableWindow):
         if col not in WIDTH_COLUMNS:
             return
         col_idx = WIDTH_COLUMNS.index(col)
-        
-        # Get the field_type from column config
+
+        # Get the field_type from column config using named access
         value_col_index = 1 + col_idx * 2
-        col_name, field_type, is_edit, color, tooltip = WIDTH_COLUMN_CONFIG[value_col_index]
-        
+        col_config = WIDTH_COLUMN_CONFIG[value_col_index]
+        field_type = col_config.field_type
+
         # Update only the value cell, not the edit cell
         value_item = self.width_table.item(row, value_col_index)
         if value_item:
@@ -452,6 +463,6 @@ class ParameterWindow(BaseTableWindow):
             print(f"Unknown parameter: {param_name}")
             
         # Update tables after processing all params
-        self.update_vol_retreat_table()
+        self.update_table_widget()
         self.update_width_table()
             

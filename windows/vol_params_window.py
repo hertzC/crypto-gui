@@ -21,8 +21,9 @@ from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.dual_spinbox_widget import DualSpinBoxWidget
 from widgets.bulk_increment_dialog import BulkIncrementDialog
 from config.vol_params_config import (
-    FIELD_TYPES, COLUMN_CONFIG, DEFAULT_INCREMENTS, COLUMN_RANGES, 
+    FIELD_TYPES, COLUMN_CONFIG, COLUMN_RANGES,
     COLUMN_TO_FIELD, get_spinbox_columns)
+from config.window_layout_config import get_window_position
 
 
 # Config directory path for saving increment settings
@@ -44,16 +45,18 @@ class BaseVolParamsWindow(QWidget):
         - _setup_ui(): To add status bars, shortcuts, etc.
     """
     
-    def __init__(self, title="Vol Parameters", parent=None, x_pos=0, y_pos=500, width=900, height=600):
+    def __init__(self, title="Vol Parameters", parent=None, window_name="fair_vol_params"):
         """
         Initialize the vol params window.
-        
+
         Args:
             title: Window title
             parent: Parent widget
+            window_name: Key for window layout config (default: "fair_vol_params")
         """
         super().__init__(parent)
         self.setWindowTitle(title)
+        x_pos, y_pos, width, height = get_window_position(window_name)
         self.setGeometry(x_pos, y_pos, width, height)
         self.setWindowFlags(Qt.WindowType.Window)
         self.resize(900, 200)
@@ -104,14 +107,17 @@ class BaseVolParamsWindow(QWidget):
             row: Row index in the table
             expiry: Expiry date (integer)
         """
-        # Setup each column as read-only text
-        for col_idx, (col_name, field_type, field_name, editable, is_spinbox, color, tooltip) in enumerate(COLUMN_CONFIG):
+        # Setup each column as read-only text using named access
+        for col_idx, col_config in enumerate(COLUMN_CONFIG):
+            col_name = col_config.name
+            color = col_config.color
+
             # Special handling for Expiry column
             if col_name == "Expiry":
                 item = QTableWidgetItem(str(expiry))
             else:
                 item = QTableWidgetItem("")
-            
+
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if color:
@@ -178,11 +184,15 @@ class BaseVolParamsWindow(QWidget):
             row_idx: Row index in the table
             vol_params: VolParamsUI object
         """
-        for col_idx, (col_name, field_type, field_name, editable, is_spinbox, color, tooltip) in enumerate(COLUMN_CONFIG):
+        for col_idx, col_config in enumerate(COLUMN_CONFIG):
+            col_name = col_config.name
+            field_type = col_config.field_type
+            field_name = col_config.field_name
+
             # Skip Expiry column - it's set during row setup
             if col_name == "Expiry":
                 continue
-                
+
             if field_name:
                 try:
                     value = getattr(vol_params, field_name)
@@ -202,13 +212,13 @@ class BaseVolParamsWindow(QWidget):
 
 class FairVolParamsWindow(BaseVolParamsWindow):
     """Read-only window displaying fair volatility parameters.
-    
+
     Shows the final vol parameters after vol retreat.
     No editing capabilities - just displays values.
     """
-    
+
     def __init__(self, title="Fair Vol Parameters"):
-        super().__init__(title=title)
+        super().__init__(title=title, window_name="fair_vol_params")
 
 
 # Backwards compatibility alias
@@ -265,21 +275,21 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
         
         # Store manual fitting checkboxes: {expiry: QCheckBox}
         self.manual_fitting_checkboxes = {}
-        
-        # Store column increments
-        self.column_increments = dict(DEFAULT_INCREMENTS)
-        
-        # Store bulk increment values
-        self.bulk_increment_values = dict(DEFAULT_INCREMENTS)
-        
+
+        # Store column increments (loaded from JSON config file)
+        self.column_increments = {}
+
+        # Store bulk increment values (loaded from JSON config file)
+        self.bulk_increment_values = {}
+
         # Get spinbox column names from config
         self.spinbox_columns = get_spinbox_columns()
-        
-        # Load saved increments
+
+        # Load saved increments from JSON (source of truth for increment values)
         self.load_increments()
-        
+
         # Call parent init (which calls _setup_ui)
-        super().__init__(title=title, x_pos=0, y_pos=1000, width=900, height=600)
+        super().__init__(title=title, window_name="fitted_vol_params")
     
     def _setup_ui(self):
         """Setup the main UI layout with status bar and shortcuts."""
@@ -398,8 +408,12 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
         """Setup row 0 as the bulk increment row."""
         row = 0
         
-        # Setup each column
-        for col_idx, (col_name, field_type, field_name, editable, is_spinbox, color, tooltip) in enumerate(COLUMN_CONFIG):
+        # Setup each column using named access
+        for col_idx, col_config in enumerate(COLUMN_CONFIG):
+            col_name = col_config.name
+            field_type = col_config.field_type
+            is_spinbox = col_config.is_spinbox
+
             if col_name == "Expiry":
                 # Expiry column gets an empty read-only cell with bulk row styling
                 item = QTableWidgetItem("")
@@ -428,12 +442,12 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                         border: 2px solid #F57C00;
                     }
                 """)
-                
+
                 spinbox.setProperty("last_value", step_value)
                 spinbox.valueChanged.connect(
                     lambda value, cn=col_name, sb=spinbox: self._on_bulk_spinbox_changed(cn, value, sb)
                 )
-                
+
                 self.table_widget.setCellWidget(row, col_idx, spinbox)
                 self.bulk_spinboxes[col_name] = spinbox
             else:
@@ -486,8 +500,13 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
         """Setup a row for a specific expiry with editable spinboxes."""
         self.dual_widgets[expiry] = {}
                 
-        # Setup each column
-        for col_idx, (col_name, field_type, field_name, editable, is_spinbox, color, tooltip) in enumerate(COLUMN_CONFIG):
+        # Setup each column using named access
+        for col_idx, col_config in enumerate(COLUMN_CONFIG):
+            col_name = col_config.name
+            field_type = col_config.field_type
+            is_spinbox = col_config.is_spinbox
+            color = col_config.color
+
             if col_name == "Expiry":
                 # Expiry column gets the expiry value as read-only text
                 item = QTableWidgetItem(str(expiry))
@@ -496,37 +515,37 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 if color:
                     item.setBackground(color)
                 self.table_widget.setItem(row, col_idx, item)
-                
+
             elif col_name == "Manual":
                 # Checkbox for manual fitting
                 checkbox_widget = QWidget()
                 checkbox_layout = QHBoxLayout(checkbox_widget)
                 checkbox_layout.setContentsMargins(0, 0, 0, 0)
                 checkbox_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                
+
                 checkbox = QCheckBox()
                 checkbox.setChecked(False)
                 checkbox.stateChanged.connect(lambda state, e=expiry: self._toggle_manual_fitting(e, state))
                 checkbox_layout.addWidget(checkbox)
-                
+
                 self.table_widget.setCellWidget(row, col_idx, checkbox_widget)
                 self.manual_fitting_checkboxes[expiry] = checkbox
-                
+
             elif is_spinbox:
                 # Create dual spinbox widget with config-based decimals
                 decimals = FIELD_TYPES.get(field_type, (60, 4))[1]
                 dual_widget = DualSpinBoxWidget(decimals=decimals)
-                
+
                 # Configure value spinbox
                 min_val, max_val = COLUMN_RANGES.get(col_name, (-100, 100))
                 dual_widget.value_spinbox.setRange(min_val, max_val)
-                
+
                 # Set increment
                 dual_widget.set_increment(self.column_increments.get(col_name, 0.01))
-                
+
                 # Initially disabled (manual fitting is off)
                 dual_widget.value_spinbox.setEnabled(False)
-                
+
                 # Connect signals
                 dual_widget.value_spinbox.valueChanged.connect(
                     lambda value, e=expiry, cn=col_name: self._on_value_changed(e, cn, value)
@@ -534,10 +553,10 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 dual_widget.increment_spinbox.valueChanged.connect(
                     lambda value, cn=col_name: self._on_increment_changed(cn, value)
                 )
-                
+
                 self.table_widget.setCellWidget(row, col_idx, dual_widget)
                 self.dual_widgets[expiry][col_name] = dual_widget
-                
+
             else:
                 # Non-editable display columns (Ref Price, Last Updated)
                 item = QTableWidgetItem("")
@@ -648,20 +667,56 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
             print(f"Error saving config: {e}")
     
     def load_increments(self):
-        """Load increment values from JSON config file."""
+        """Load increment values from JSON config file with validation.
+
+        JSON is the single source of truth for increment values.
+        If file doesn't exist, provides sensible fallback defaults.
+        """
+        # Import validator
+        from config.config_validator import validate_vol_config, ConfigValidationError
+        from pathlib import Path
+
+        # Fallback defaults if JSON file doesn't exist
+        fallback_defaults = {
+            "Vol Ref": 0.0005,
+            "Slope": 0.0005,
+            "PC": 0.0005,
+            "CC": 0.0005,
+            "DCO": 0.005,
+            "UCO": 0.005,
+            "DSm": 0.1,
+            "USm": 0.1,
+            "VCR": 0.2,
+            "SCR": 0.2,
+            "SSR": 0.2,
+        }
+
         if not os.path.exists(self.config_file):
-            print(f"No config file found at {self.config_file}, using defaults")
+            print(f"No config file found at {self.config_file}, using fallback defaults")
+            self.column_increments = dict(fallback_defaults)
+            self.bulk_increment_values = dict(fallback_defaults)
+            # Save defaults to create the file
+            self.save_increments()
             return
+
         try:
-            with open(self.config_file, 'r') as f:
-                config = json.load(f)
-            
-            individual = config.get('individual_increments', {})
-            bulk = config.get('bulk_increments', {})
-            
-            self.column_increments.update(individual)
-            self.bulk_increment_values.update(bulk)
-            
-            print(f"Loaded increments from {self.config_file}")
+            # Validate and load config (validate_vol_config returns the loaded data)
+            config = validate_vol_config(Path(self.config_file))
+
+            individual = config.get('individual_increments', fallback_defaults)
+            bulk = config.get('bulk_increments', fallback_defaults)
+
+            self.column_increments = dict(individual)
+            self.bulk_increment_values = dict(bulk)
+
+            print(f"✅ Loaded and validated increments from {self.config_file}")
+        except ConfigValidationError as e:
+            print(f"❌ Config validation failed: {e}")
+            print(f"   Using fallback defaults")
+            self.column_increments = dict(fallback_defaults)
+            self.bulk_increment_values = dict(fallback_defaults)
         except Exception as e:
-            print(f"Error loading config: {e}")
+            print(f"❌ Error loading config: {e}")
+            print(f"   Using fallback defaults")
+            self.column_increments = dict(fallback_defaults)
+            self.bulk_increment_values = dict(fallback_defaults)

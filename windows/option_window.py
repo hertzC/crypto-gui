@@ -7,6 +7,7 @@ from widgets.range_slider import RangeSlider
 from widgets.option_table_widget import OptionTableWidget
 from widgets.base_table_window import BaseTableWindow
 from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
+from config.window_layout_config import get_window_position
 from cpp_structs import InstrumentInfoExpiryUI
 
 # Light brown color for ATM strike rows (highest precedence)
@@ -20,23 +21,8 @@ PENDING_TIMEOUT_MS = 5000  # 5 seconds
 
 
 class OptionTradingWindow(BaseTableWindow):
-    data = {}  # Raw data from server
-    filtered_data = {}  # Cached filtered data (by delta range)
-    atm_strikes = {}  # Cached ATM strikes per expiry
-    selected_expiry_dates = set()
-    last_render_updated = 0  # Track last render time separately
+    # Class-level signal definition (must be at class level for PyQt6)
     tab_change_signal = pyqtSignal(str)
-    is_simulation = False
-    # Delta filter range (min, max)
-    delta_min, delta_max = DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX
-    
-    usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
-    coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity (some in USD terms, some has contract multiplier)
-
-    # Pending changes tracking: {token: {'field': 'mQuotingType'|'mIsTradeable', 'original': value, 'pending': value, 'timer': QTimer}}
-    pending_changes = {}
-    # Track recently timed-out changes to see when they finally arrive: {(token, field): {'timestamp': time, 'pending_value': value}}
-    recently_timed_out = {}
 
     def _create_pending_timer(self, token, field):
         """Create a timer that will revert the pending change on timeout."""
@@ -171,7 +157,7 @@ class OptionTradingWindow(BaseTableWindow):
 
         # Get column header to determine if this is a DimeQ column
         col = item.column()
-        header_item = self.instrument_info_table_widget.horizontalHeaderItem(col)
+        header_item = self.table_widget.horizontalHeaderItem(col)
         if not header_item:
             return
 
@@ -275,7 +261,24 @@ class OptionTradingWindow(BaseTableWindow):
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
 
     def __init__(self):
-        super().__init__(window_title_name="Option Windows", x_pos=100, y_pos=100, width=1500, height=600)
+        x_pos, y_pos, width, height = get_window_position("option_trading")
+        super().__init__(window_title_name="Option Windows", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+
+        # Initialize instance-level data storage (avoid mutable class-level defaults)
+        self.data = {}  # Raw data from server
+        self.filtered_data = {}  # Cached filtered data (by delta range)
+        self.atm_strikes = {}  # Cached ATM strikes per expiry
+        self.selected_expiry_dates = set()
+        self.last_render_updated = 0  # Track last render time separately
+        self.is_simulation = False
+        # Delta filter range (min, max)
+        self.delta_min, self.delta_max = DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX
+        self.usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
+        self.coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity
+        # Pending changes tracking
+        self.pending_changes = {}
+        # Track recently timed-out changes
+        self.recently_timed_out = {}
 
         self.instrument_info_layout = QVBoxLayout(self)
 
@@ -315,15 +318,15 @@ class OptionTradingWindow(BaseTableWindow):
 
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
-        self.instrument_info_table_widget = self.create_table_widget()
+        self.table_widget = self.create_table_widget()
         # Connect table signals for user interactions
-        self.instrument_info_table_widget.mode_toggled.connect(self.handle_mode_toggled)
-        self.instrument_info_table_widget.dime_quantity_changed.connect(self.handle_dime_quantity_changed)
-        self.instrument_info_table_widget.trade_toggled.connect(self.handle_trade_toggled)
-        self.instrument_info_table_widget.trade_action.connect(self.handle_trade_action)
+        self.table_widget.mode_toggled.connect(self.handle_mode_toggled)
+        self.table_widget.dime_quantity_changed.connect(self.handle_dime_quantity_changed)
+        self.table_widget.trade_toggled.connect(self.handle_trade_toggled)
+        self.table_widget.trade_action.connect(self.handle_trade_action)
         # Connect itemChanged for direct edits to DimeQ columns
-        self.instrument_info_table_widget.itemChanged.connect(self.handle_item_changed)
-        self.instrument_info_layout.addWidget(self.instrument_info_table_widget)
+        self.table_widget.itemChanged.connect(self.handle_item_changed)
+        self.instrument_info_layout.addWidget(self.table_widget)
 
         save_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         save_shortcut.activated.connect(self.on_multiplier_changed)
@@ -418,7 +421,7 @@ class OptionTradingWindow(BaseTableWindow):
     def on_multiplier_changed(self):
         self.usd_price_mode = not self.usd_price_mode
         self.price_mode_button.setText("USD" if self.usd_price_mode else "BTC")
-        self.instrument_info_table_widget.set_price_mode(self.usd_price_mode)
+        self.table_widget.set_price_mode(self.usd_price_mode)
         self._render(force=True)
 
     def on_quantity_mode_changed(self):
@@ -545,7 +548,7 @@ class OptionTradingWindow(BaseTableWindow):
                 item.setFont(font)
         else:
             # Use create_styled_item for proper formatting and font styles
-            item = self.instrument_info_table_widget.create_styled_item(value, field_type)
+            item = self.table_widget.create_styled_item(value, field_type)
         
         # Apply background color (all logic handled by _get_cell_color)
         if color is not None:
@@ -556,47 +559,47 @@ class OptionTradingWindow(BaseTableWindow):
     def _create_separator_row(self, row_idx):
         """Create a thin dark grey separator row between expiries."""
         # Set a very small row height for the separator
-        self.instrument_info_table_widget.setRowHeight(row_idx, 3)
+        self.table_widget.setRowHeight(row_idx, 3)
         
         # Fill all columns with dark grey color
-        for col_idx in range(self.instrument_info_table_widget.columnCount()):
+        for col_idx in range(self.table_widget.columnCount()):
             item = QTableWidgetItem("")
             item.setBackground(QColor(60, 60, 60))  # Dark grey
             item.setFlags(Qt.ItemFlag.NoItemFlags)  # Make it non-selectable
-            self.instrument_info_table_widget.setItem(row_idx, col_idx, item)
+            self.table_widget.setItem(row_idx, col_idx, item)
 
     # === BaseTableWindow abstract method implementations ===
     
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> any:
         """Implementation of BaseTableWindow.get_cell_value for instruments info."""
-        col_name, field_type, source, field_name, apply_multiplier, *_ = col_config
+        # ColumnConfig has named attributes
         call_info = context.get('call_info')
         put_info = context.get('put_info')
         strike_price = context.get('strike_price')
         multiplier = context.get('multiplier', 1)
-        
-        return self._get_cell_value(col_name, field_name, source, apply_multiplier,
+
+        return self._get_cell_value(col_config.name, col_config.field_name, col_config.source, col_config.apply_multiplier,
             call_info, put_info, strike_price, multiplier)
     
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+    def get_cell_color(self, col_config, value, data_obj, **context) -> QColor | None:
         """Implementation of BaseTableWindow.get_cell_color for instruments info."""
-        col_name, field_type, source, field_name, apply_multiplier, color, *_ = col_config
+        # ColumnConfig has named attributes
         call_info = context.get('call_info')
         put_info = context.get('put_info')
         is_atm_strike = context.get('is_atm_strike', False)
-        
-        return self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
+
+        return self._get_cell_color(col_config.name, col_config.source, col_config.color, call_info, put_info, value, is_atm_strike)
     
-    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+    def create_cell_item(self, value, col_config, color: QColor | None, **context) -> QTableWidgetItem:
         """Implementation of BaseTableWindow.create_cell_item for instruments info."""
-        col_name, field_type, source, field_name, *_ = col_config
+        # ColumnConfig has named attributes
         is_atm_strike = context.get('is_atm_strike', False)
-        
-        return self._create_cell_item(value, field_type, field_name, color, is_atm_strike, col_name)
+
+        return self._create_cell_item(value, col_config.field_type, col_config.field_name, color, is_atm_strike, col_config.name)
     
     def get_table_widget(self) -> OptionTableWidget:
         """Return the option trading table widget."""
-        return self.instrument_info_table_widget
+        return self.table_widget
 
     def _update_filtered_expiry(self, expiry_date):
         """Update filtered data and ATM strike for a single expiry."""
@@ -649,12 +652,12 @@ class OptionTradingWindow(BaseTableWindow):
         self.last_render_updated = time.time()
 
         # Block itemChanged signals during rendering to prevent spurious dime quantity updates
-        self.instrument_info_table_widget.blockSignals(True)
+        self.table_widget.blockSignals(True)
 
         if len(self.selected_expiry_dates) == 0 or len(self.filtered_data) == 0:
-            self.instrument_info_table_widget.setRowCount(0)
-            self.instrument_info_table_widget.update()
-            self.instrument_info_table_widget.blockSignals(False)
+            self.table_widget.setRowCount(0)
+            self.table_widget.update()
+            self.table_widget.blockSignals(False)
             return
 
         index = 0        
@@ -664,8 +667,8 @@ class OptionTradingWindow(BaseTableWindow):
         num_separator_rows = max(0, num_expiries - 1)  # Separators between expiries (not after last)
         total_rows = sum(len(expiry_data) for expiry_data in self.filtered_data.values()) + num_separator_rows
         
-        if self.instrument_info_table_widget.rowCount() != total_rows:
-            self.instrument_info_table_widget.setRowCount(total_rows)
+        if self.table_widget.rowCount() != total_rows:
+            self.table_widget.setRowCount(total_rows)
         
         expiry_list = sorted(self.filtered_data.keys())  # Sort expiries for consistent ordering
         for expiry_idx, expiry_date in enumerate(expiry_list):
@@ -681,7 +684,14 @@ class OptionTradingWindow(BaseTableWindow):
                 is_atm_strike = strike_price == self.atm_strikes.get(expiry_date)
                 
                 # Iterate through all columns using COLUMN_CONFIG
-                for col_idx, (col_name, field_type, source, field_name, apply_multiplier, color, *_) in enumerate(COLUMN_CONFIG):
+                for col_idx, col_config in enumerate(COLUMN_CONFIG):
+                    # Extract attributes from ColumnConfig for readability
+                    col_name = col_config.name
+                    field_type = col_config.field_type
+                    source = col_config.source
+                    field_name = col_config.field_name
+                    apply_multiplier = col_config.apply_multiplier
+                    color = col_config.color
                     # Handle button columns (now as styled QTableWidgetItem)
                     if field_type == "button":
                         if source == "callTrade":
@@ -704,7 +714,7 @@ class OptionTradingWindow(BaseTableWindow):
                                     item.setBackground(QColor(255, 182, 193))  # Light pink
                             
                             item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                            self.instrument_info_table_widget.setItem(index, col_idx, item)
+                            self.table_widget.setItem(index, col_idx, item)
                             continue
                         if source == "putTrade":
                             button_text = "T" if put_info.mIsTradeable else "X"
@@ -726,7 +736,7 @@ class OptionTradingWindow(BaseTableWindow):
                                     item.setBackground(QColor(255, 182, 193))  # Light pink
                             
                             item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                            self.instrument_info_table_widget.setItem(index, col_idx, item)
+                            self.table_widget.setItem(index, col_idx, item)
                             continue
                         # Skip simulation trade buttons if not in simulation mode
                         if not self.is_simulation:
@@ -738,7 +748,7 @@ class OptionTradingWindow(BaseTableWindow):
                         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                         item.setBackground(QColor(173, 216, 230))  # Light blue
                         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                        self.instrument_info_table_widget.setItem(index, col_idx, item)
+                        self.table_widget.setItem(index, col_idx, item)
                         continue
 
                     # Handle mode dropdown (now as styled QTableWidgetItem)
@@ -766,7 +776,7 @@ class OptionTradingWindow(BaseTableWindow):
 
                         # Make it selectable but not directly editable (we handle via keyPressEvent)
                         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                        self.instrument_info_table_widget.setItem(index, col_idx, item)
+                        self.table_widget.setItem(index, col_idx, item)
                         continue
 
                     # Handle dime quantity input (now as styled QTableWidgetItem)
@@ -780,7 +790,7 @@ class OptionTradingWindow(BaseTableWindow):
                         item.setBackground(QColor(255, 255, 224))  # Light yellow
                         # Make it selectable and editable for direct input
                         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsEditable)
-                        self.instrument_info_table_widget.setItem(index, col_idx, item)
+                        self.table_widget.setItem(index, col_idx, item)
                         continue
                     # Get cell value
                     value = self._get_cell_value(
@@ -798,7 +808,7 @@ class OptionTradingWindow(BaseTableWindow):
                     item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name)
                     # Make all regular data columns non-editable (only interactive columns are editable)
                     item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                    self.instrument_info_table_widget.setItem(index, col_idx, item)
+                    self.table_widget.setItem(index, col_idx, item)
                 
                 index += 1
             
@@ -807,10 +817,10 @@ class OptionTradingWindow(BaseTableWindow):
                 self._create_separator_row(index)
                 index += 1
 
-        self.instrument_info_table_widget.update()
+        self.table_widget.update()
 
         # Unblock signals after rendering is complete
-        self.instrument_info_table_widget.blockSignals(False)
+        self.table_widget.blockSignals(False)
 
     def apply_column_preset(self, preset_key: str):
         """
@@ -820,6 +830,6 @@ class OptionTradingWindow(BaseTableWindow):
         """
         preset = COLUMN_PRESETS.get(preset_key)
         
-        for col_idx in range(self.instrument_info_table_widget.columnCount()):
-            col_name = self.instrument_info_table_widget.horizontalHeaderItem(col_idx).text()            
-            self.instrument_info_table_widget.setColumnHidden(col_idx, False if preset is None else col_name not in preset)
+        for col_idx in range(self.table_widget.columnCount()):
+            col_name = self.table_widget.horizontalHeaderItem(col_idx).text()            
+            self.table_widget.setColumnHidden(col_idx, False if preset is None else col_name not in preset)
