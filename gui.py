@@ -17,6 +17,8 @@ from cpp_structs import VolFittingUI
 import traceback
 
 
+import os
+import psutil
 
 
 class MultiWindowGUI(QMainWindow):
@@ -26,6 +28,7 @@ class MultiWindowGUI(QMainWindow):
         with open('network_config.json', 'r') as f:
             config = json.load(f)
         self.setWindowTitle("GUI")
+        self.set_cpu_affinity(config['CPU_NUM'])
         TCP_SERVER_IP = config['TCP_SERVER_IP']
         TCP_SERVER_PORT = config['TCP_SERVER_PORT']
         self.tcp_client = TCPClient(TCP_SERVER_IP, TCP_SERVER_PORT)
@@ -66,6 +69,17 @@ class MultiWindowGUI(QMainWindow):
 
     def send_message_to_router(self, message):
         self.send_tcp_data_signal.emit(message)
+
+    def set_cpu_affinity(self, cpu_num):
+        cpus_to_use = [cpu_num]
+        pid = os.getpid()
+        p = psutil.Process(pid)
+        try:
+            p.cpu_affinity(cpus_to_use)
+            print(f"Process {pid} affinity set to CPUs: {p.cpu_affinity()}")
+        except Exception as e:
+            print(f"Could not set CPU affinity: {e}")
+            sys.exit(1)
 
     def on_tcp_data_received(self, data):
         # print(f"Received TCP data: {len(data)}")
