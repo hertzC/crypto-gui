@@ -17,6 +17,7 @@ UI_MSG_TYPE_VOL_FITTING_UPDATE = 4
 UI_MSG_TYPE_PARAM_UPDATE = 5
 UI_MSG_TYPE_RISK_UPDATE = 6
 UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE = 7
+UI_MSG_TYPE_TRADE_UPDATE = 8
 
 QUOTING_TYPE_BASE = 1
 QUOTING_TYPE_JOIN = 1
@@ -195,3 +196,14 @@ class InstrumentSymbolMapUI(cstruct.MemCStruct):
             } mInstrumentSymbolMap[2000];
         }
     """
+
+class TradeUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+        char mSymbol[24];
+        uint64_t mTradeTime;
+        double mPrice;
+        double mQuantity;
+        uint8_t mIsBuySide;     // 1 for buy, 0 for sell
+        double mCurrentPosition;
+    }"""
