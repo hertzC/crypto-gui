@@ -1,18 +1,18 @@
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QLabel
 from PyQt6.QtCore import Qt
-from cpp_structs import TradeUI
+from cpp_structs import Trade
 import datetime
 class TradeWindow(QWidget):
     """A window to display trades, newest at the top, scrollable."""
 
-    def __init__(self, parent=None):
+    def __init__(self, header_name, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Trade Window")
+        self.setWindowTitle(f"{header_name} Window")
         self.resize(800, 400)
         self.layout = QVBoxLayout(self)
         self.setLayout(self.layout)
 
-        self.label = QLabel("<b>Trades (newest at the top):</b>")
+        self.label = QLabel(f"<b>Trades (newest at the top):</b>")
         self.layout.addWidget(self.label)
 
         self.columns = ["Time", "Instrument", "Side", "Qty", "Price", "Current Position"]
@@ -38,7 +38,7 @@ class TradeWindow(QWidget):
         # Trade storage (optional)
         self.trade_data = []
 
-    def add_trade(self, trade:TradeUI):
+    def add_trade(self, trade:Trade):
         """
         Insert a new trade at the top.
         trade: TradeUI object, values aligned with self.columns.

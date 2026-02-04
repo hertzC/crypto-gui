@@ -207,3 +207,23 @@ class TradeUI(cstruct.MemCStruct):
         uint8_t mIsBuySide;     // 1 for buy, 0 for sell
         double mCurrentPosition;
     }"""
+
+class Trade(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            char mSymbol[24];
+            uint64_t mTradeTime;
+            double mPrice;
+            double mQuantity;
+            uint8_t mIsBuySide;     // 1 for buy, 0 for sell
+            double mCurrentPosition;
+            uint8_t mIsOurOrder;      // 1 for our order, 0 for market order
+        }"""
+
+class TradeListUI(cstruct.MemCStruct):
+    __def__ = """
+        struct {
+            uint32_t mCount;
+            struct Trade mTrades[100];
+        }
+    """

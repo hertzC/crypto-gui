@@ -14,7 +14,7 @@ from windows.trade_window import TradeWindow
 from network.tcp_client import TCPClient
 import json
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
-from cpp_structs import VolFittingUI, TradeUI, UI_MSG_TYPE_TRADE_UPDATE
+from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
 import traceback
 
 
@@ -47,7 +47,8 @@ class MultiWindowGUI(QMainWindow):
         self.vol_fitting_window = VolPlottingWindow()
         self.parameter_window = ParameterWindow()
         self.risk_window = RiskWindow()
-        self.trade_window = TradeWindow()
+        self.trade_window = TradeWindow(header_name="Own Trades")
+        self.market_trade_window = TradeWindow(header_name="Market Trades")
         # Create two separate vol params windows (Fitted and Fair)
         self.fitted_vol_window = FittedVolParamsWindow(title="Fitted Vol Parameters", param_type="fitted")
         self.fitted_vol_window.vol_param_changed_signal.connect(self.send_message_to_router)
@@ -67,7 +68,7 @@ class MultiWindowGUI(QMainWindow):
         self.fitted_vol_window.show()
         self.fair_vol_window.show()
         self.trade_window.show()
-
+        self.market_trade_window.show()
     def send_message_to_router(self, message):
         self.send_tcp_data_signal.emit(message)
 
@@ -112,9 +113,14 @@ class MultiWindowGUI(QMainWindow):
                 instrument_info.unpack(data[UIHeader.size:])
                 self.instruments_info_window.update_instruments_info(instrument_info)
             elif ui_header.message_code == UI_MSG_TYPE_TRADE_UPDATE:
-                trade = TradeUI()
-                trade.unpack(data[UIHeader.size:])
-                self.trade_window.add_trade(trade)
+                trade_list = TradeListUI()
+                trade_list.unpack(data[UIHeader.size:])
+                for index in range(int(trade_list.mCount)):
+                    trade = trade_list.mTrades[index]
+                    if trade.mIsOurOrder == 1:
+                        self.trade_window.add_trade(trade)
+                    else:
+                        self.market_trade_window.add_trade(trade)
             elif ui_header.message_code == UI_MSG_TYPE_VOL_FITTING_UPDATE:
                 vol_fitting = VolFittingUI()
                 vol_fitting.unpack(data[UIHeader.size:])
