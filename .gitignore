@@ -7,3 +7,8 @@ __pycache__/
 test/
 
 docs/
+
+# Claude Code
+.claude/
+CLAUDE.md
+HANDOVER.md

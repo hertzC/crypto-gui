@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QCheckBox
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QCheckBox, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt, QTimer
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 

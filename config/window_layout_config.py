@@ -34,9 +34,9 @@ WINDOW_LAYOUTS = {
         "description": "Risk metrics by expiry with totals"
     },
     "parameter": {
-        "x": 1190,
-        "y": 468,
-        "width": 686,
+        "x": 1375,
+        "y": 500,
+        "width": 500,
         "height": 500,
         "description": "Vol retreat and width parameters configuration"
     },

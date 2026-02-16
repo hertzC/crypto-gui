@@ -4,18 +4,21 @@ Supports multi-cell selection and batch value updates similar to OptionTableWidg
 """
 
 from PyQt6.QtWidgets import QTableWidgetItem
-from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtGui import QKeyEvent, QColor
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from widgets.copyable_table_widget import CopyableTableWidget
+
+# Visual feedback color while typing
+TYPING_COLOR = QColor(255, 255, 150)  # Light yellow
 
 
 class ParameterTableWidget(CopyableTableWidget):
     """
     Table widget for the Parameter Window with specific keyboard interactions:
-    - Value columns: Type digits to input value, Enter to apply to all selected cells
+    - Value columns: Select cells, type value, press Enter to apply to all selected cells
     - Supports multi-cell selection via Shift+Arrow keys or Ctrl+Click
-    - Escape clears input buffer
+    - Escape clears input buffer and restores original value
     """
 
     # Signal emitted when a parameter value is changed
@@ -28,10 +31,25 @@ class ParameterTableWidget(CopyableTableWidget):
         self.input_buffer = ""
         # Column indices that are editable (value columns, not expiry)
         self.editable_columns = set()
+        # Original cell text before typing started (for restore on Escape)
+        self._original_text = ""
+        # Original cell background before typing started
+        self._original_bg = None
 
     def set_editable_columns(self, columns: set):
         """Set which column indices are editable for batch updates."""
         self.editable_columns = columns
+
+    def _save_original(self, item):
+        """Save original cell state before typing starts."""
+        self._original_text = item.text()
+        self._original_bg = item.background()
+
+    def _restore_original(self, item):
+        """Restore cell to original state (on Escape)."""
+        item.setText(self._original_text)
+        if self._original_bg is not None:
+            item.setBackground(self._original_bg)
 
     def keyPressEvent(self, event: QKeyEvent):
         """Handle keyboard interactions for parameter value editing."""
@@ -57,10 +75,10 @@ class ParameterTableWidget(CopyableTableWidget):
         editable_cells = [(idx.row(), idx.column()) for idx in selected_indexes
                          if idx.column() in self.editable_columns]
 
-        # Handle Escape - Clear input buffer
+        # Handle Escape - Clear input buffer and restore original value
         if event.key() == Qt.Key.Key_Escape:
             if self.input_buffer:
-                print(f"Parameter input cancelled: {self.input_buffer}")
+                self._restore_original(item)
                 self.input_buffer = ""
                 return
             super().keyPressEvent(event)
@@ -70,7 +88,11 @@ class ParameterTableWidget(CopyableTableWidget):
         if event.key() == Qt.Key.Key_Backspace:
             if self.input_buffer:
                 self.input_buffer = self.input_buffer[:-1]
-                print(f"Parameter input buffer: {self.input_buffer}")
+                if self.input_buffer:
+                    item.setText(self.input_buffer)
+                else:
+                    # Buffer empty, restore original
+                    self._restore_original(item)
                 return
             super().keyPressEvent(event)
             return
@@ -89,37 +111,33 @@ class ParameterTableWidget(CopyableTableWidget):
                     for row, col in target_cells:
                         cell_item = self.item(row, col)
                         if cell_item:
-                            # Emit signal for each cell update
+                            cell_item.setText(new_val)
+                            # Restore background color
+                            if self._original_bg is not None:
+                                cell_item.setBackground(self._original_bg)
                             self.value_changed.emit(row, col, new_val)
 
                     # Clear buffer
                     self.input_buffer = ""
                 except ValueError:
                     print(f"Invalid parameter input: {self.input_buffer}")
+                    self._restore_original(item)
                     self.input_buffer = ""
                 return
-
-            # No buffer - single cell direct editing
-            if len(editable_cells) <= 1:
-                if not (item.flags() & Qt.ItemFlag.ItemIsEditable):
-                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
-                    self.editItem(item)
             return
 
-        # Handle digit, decimal point, and minus sign input - accumulate for batch update
+        # Handle digit, decimal point, and minus sign input
         key_text = event.text()
         if key_text and (key_text.isdigit() or key_text == '.' or (key_text == '-' and not self.input_buffer)):
-            # Accumulate if multiple cells selected OR buffer already started
-            if len(editable_cells) > 1 or self.input_buffer:
-                self.input_buffer += key_text
-                print(f"Parameter input buffer: {self.input_buffer}")
-                return
-            # Single cell - let default editing handle it
-            else:
-                if not (item.flags() & Qt.ItemFlag.ItemIsEditable):
-                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
-                super().keyPressEvent(event)
-                return
+            # Save original on first keystroke
+            if not self.input_buffer:
+                self._save_original(item)
 
-        # Default behavior for other keys
+            self.input_buffer += key_text
+            # Show typed value in the current cell with yellow background
+            item.setText(self.input_buffer)
+            item.setBackground(TYPING_COLOR)
+            return
+
+        # Default behavior for other keys (arrows, shift+arrow for selection, etc.)
         super().keyPressEvent(event)

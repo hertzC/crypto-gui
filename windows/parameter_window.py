@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QVBoxLayout, QLabel, QLineEdit, QHBoxLayout, QTableWidgetItem, QHeaderView, QScrollArea, QWidget
+from PyQt6.QtWidgets import QVBoxLayout, QLabel, QHBoxLayout, QTableWidgetItem, QHeaderView, QScrollArea, QWidget
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QColor
 
@@ -8,6 +8,7 @@ from config.parameter_window_config import (
     VOL_RETREAT_COLUMNS,
     VOL_RETREAT_PARAM_PATTERNS,
     OTHER_RETREAT_PARAMS,
+    OTHER_RETREAT_COLUMN_CONFIG,
     VOL_RETREAT_COLUMN_CONFIG,
     WIDTH_COLUMNS,
     WIDTH_PARAM_PATTERNS,
@@ -37,6 +38,7 @@ class ParameterWindow(BaseTableWindow):
 
         # Vol Retreat Multiplier Table (per expiry)
         vol_retreat_label = QLabel("Risk Reference Size for each parameter (per Expiry).  Larger size => smaller risk adjustment")
+        vol_retreat_label.setWordWrap(True)
         self.parameter_layout.addWidget(vol_retreat_label)
         vol_retreat_hint = QLabel("Select cells with Shift+Click, type value, press Enter to apply")
         vol_retreat_hint.setStyleSheet("color: gray; font-size: 10px;")
@@ -53,29 +55,30 @@ class ParameterWindow(BaseTableWindow):
         self.table_widget.value_changed.connect(self.handle_vol_retreat_value_changed)
         self.parameter_layout.addWidget(self.table_widget)
 
-        # Other Retreat Multipliers (roll, delta)
+        # Other Retreat Multipliers (roll, delta) - same table format
         other_retreat_label = QLabel("Other Retreat Multipliers:")
         self.parameter_layout.addWidget(other_retreat_label)
 
-        self.other_retreat_layout = QHBoxLayout()
-        self.other_retreat_widgets = {}
-        for param in OTHER_RETREAT_PARAMS:
-            label = QLabel(f"{param}:")
-            value = QLineEdit("")
-            value.setFixedWidth(80)
-            value.setReadOnly(True)
-            edit = QLineEdit(EDIT_DEFAULT_TEXT)
-            edit.setFixedWidth(80)
-            edit.returnPressed.connect(lambda p=param: self.handle_other_risk_update(p))
-
-            self.other_retreat_layout.addWidget(label)
-            self.other_retreat_layout.addWidget(value)
-            self.other_retreat_layout.addWidget(edit)
-
-            self.other_retreat_widgets[param] = {'value': value, 'edit': edit}
-
-        self.other_retreat_layout.addStretch()
-        self.parameter_layout.addLayout(self.other_retreat_layout)
+        self.other_retreat_table = ParameterTableWidget(
+            column_config=OTHER_RETREAT_COLUMN_CONFIG,
+            font_size=10,
+            field_types=FIELD_TYPES
+        )
+        self.other_retreat_table.verticalHeader().setVisible(False)
+        self.other_retreat_table.setMaximumHeight(100)
+        # Column 1 (Value) is editable
+        self.other_retreat_table.set_editable_columns({1})
+        self.other_retreat_table.value_changed.connect(self.handle_other_retreat_value_changed)
+        # Populate rows for each param
+        self.other_retreat_table.setRowCount(len(OTHER_RETREAT_PARAMS))
+        for row, param in enumerate(OTHER_RETREAT_PARAMS):
+            name_item = QTableWidgetItem(param)
+            name_item.setFlags(name_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.other_retreat_table.setItem(row, 0, name_item)
+            value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
+            value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.other_retreat_table.setItem(row, 1, value_item)
+        self.parameter_layout.addWidget(self.other_retreat_table)
 
         # Separator
         separator = QLabel("─" * 50)
@@ -83,6 +86,7 @@ class ParameterWindow(BaseTableWindow):
 
         # Width Parameters table (per expiry, like vol retreat)
         width_params_label = QLabel("Width Parameters (per Expiry):")
+        width_params_label.setWordWrap(True)
         self.parameter_layout.addWidget(width_params_label)
         width_hint = QLabel("Select cells with Shift+Click, type value, press Enter to apply")
         width_hint.setStyleSheet("color: gray; font-size: 10px;")
@@ -275,18 +279,15 @@ class ParameterWindow(BaseTableWindow):
         print(f"Vol retreat update: {message}")
         self.parameter_changed_signal.emit(message)
 
-    def handle_other_risk_update(self, param_type):
-        """Handle Enter key press for roll/delta retreat edit fields"""
-        widgets = self.other_retreat_widgets.get(param_type)
-        if widgets:
-            edit_text = widgets['edit'].text()
-            if edit_text != EDIT_DEFAULT_TEXT and edit_text.strip():
-                # Construct param name: {param_type}_risk_per_{param_type}_point
-                param_name = f"{param_type}_risk_per_{param_type}_point"
-                message = f"param$set${param_name}${edit_text}"
-                print(f"Other retreat update: {message}")
-                self.parameter_changed_signal.emit(message)
-                widgets['edit'].setText(EDIT_DEFAULT_TEXT)
+    def handle_other_retreat_value_changed(self, row: int, col: int, new_value: str):
+        """Handle value change from the other retreat table (roll/delta)"""
+        if row >= len(OTHER_RETREAT_PARAMS):
+            return
+        param_type = OTHER_RETREAT_PARAMS[row]
+        param_name = f"{param_type}_risk_per_{param_type}_point"
+        message = f"param$set${param_name}${new_value}"
+        print(f"Other retreat update: {message}")
+        self.parameter_changed_signal.emit(message)
 
     def parse_width_param(self, param_name):
         """Parse width param name to extract expiry and column type
@@ -447,10 +448,13 @@ class ParameterWindow(BaseTableWindow):
             
             # Check if it's other retreat param (roll/delta)
             retreat_type = self.parse_other_retreat_param(param_name)
-            if retreat_type and retreat_type in self.other_retreat_widgets:
+            if retreat_type and retreat_type in OTHER_RETREAT_PARAMS:
                 print(f"Updating other retreat param: {retreat_type} = {param_value}")
-                text = f"{float(param_value):,.2f}"
-                self.other_retreat_widgets[retreat_type]['value'].setText(text)
+                row = OTHER_RETREAT_PARAMS.index(retreat_type)
+                value_item = self.other_retreat_table.item(row, 1)
+                if value_item:
+                    text = f"{float(param_value):,.2f}"
+                    value_item.setText(text)
                 continue
 
             # Check if it's a width param (per expiry)
