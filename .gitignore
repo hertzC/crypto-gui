@@ -5,3 +5,10 @@ __pycache__/
 
 # Test files
 test/
+
+docs/
+
+# Claude Code
+.claude/
+CLAUDE.md
+HANDOVER.md

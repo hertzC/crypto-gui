@@ -1,5 +1,5 @@
 {
-    "CPU_NUM":12,
+    "CPU_NUM":5,
     "UDP_IP": "127.0.0.1",
     "UDP_PORT": 25006,
     "UDP_SEND_IP": "127.0.0.1",
