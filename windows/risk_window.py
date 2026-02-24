@@ -26,8 +26,6 @@ class RiskWindow(BaseTableWindow):
         self.risk_layout = QVBoxLayout(self)
         
         # Risk table (expiry vs risk fields matrix, with Total as last row)
-        table_widget_label = QLabel("Risk by Expiry:")
-        self.risk_layout.addWidget(table_widget_label)
         
         self.table_widget = self.create_table_widget()
         self.risk_layout.addWidget(self.table_widget)

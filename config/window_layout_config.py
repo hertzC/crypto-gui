@@ -22,9 +22,23 @@ WINDOW_LAYOUTS = {
     "option_trading": {
         "x": 100,
         "y": 100,
-        "width": 1500,
-        "height": 600,
+        "width": 1320,
+        "height": 650,
         "description": "Option trading interface with strike prices and Greeks"
+    },
+    "execution": {
+        "x": 1478,
+        "y": 288,
+        "width": 397,
+        "height": 92,
+        "description": "Execution control panel for quoter safety"
+    },
+    "log": {
+        "x": 910,
+        "y": 745,
+        "width": 460,
+        "height": 250,
+        "description": "Execution activity log"
     },
     "risk": {
         "x": 1375,

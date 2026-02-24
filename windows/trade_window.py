@@ -1,65 +1,103 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QLabel
+from PyQt6.QtWidgets import QVBoxLayout, QLabel, QAbstractItemView, QHeaderView
 from PyQt6.QtCore import Qt
 from cpp_structs import Trade
 import datetime
-class TradeWindow(QWidget):
+
+from config.column_config import ColumnConfig
+from widgets.base_table_window import BaseTableWindow
+from widgets.copyable_table_widget import CopyableTableWidget
+from widgets.field_types import ValueType, FontStyle
+
+TRADE_FIELD_TYPES = {
+    "time": (120, 0, ValueType.STRING, FontStyle.NONE, None),
+    "instrument": (200, 0, ValueType.STRING, FontStyle.NONE, None),
+    "side": (60, 0, ValueType.STRING, FontStyle.NONE, None),
+    "qty": (80, 0, ValueType.FLOAT, FontStyle.NONE, None),
+    "price": (80, 4, ValueType.FLOAT, FontStyle.NONE, None),
+    "position": (100, 0, ValueType.FLOAT, FontStyle.NONE, None)
+}
+
+TRADE_COLUMN_CONFIG = [
+    ColumnConfig(name="Time", field_type="time"),
+    ColumnConfig(name="Instrument", field_type="instrument"),
+    ColumnConfig(name="Side", field_type="side"),
+    ColumnConfig(name="Qty", field_type="qty"),
+    ColumnConfig(name="Price", field_type="price"),
+    ColumnConfig(name="Current Position", field_type="position")
+]
+
+class TradeWindow(BaseTableWindow):
     """A window to display trades, newest at the top, scrollable."""
 
     def __init__(self, header_name, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"{header_name} Window")
-        self.resize(800, 400)
+        super().__init__(window_title_name=f"{header_name} Window", x_pos=100, y_pos=100, width=800, height=400)
+        self._header_name = header_name
         self.layout = QVBoxLayout(self)
         self.setLayout(self.layout)
 
         self.label = QLabel(f"<b>Trades (newest at the top):</b>")
         self.layout.addWidget(self.label)
 
-        self.columns = ["Time", "Instrument", "Side", "Qty", "Price", "Current Position"]
+        self.table_widget = self.create_table_widget()
+        self.table_widget.verticalHeader().setVisible(False)
+        self.table_widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table_widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table_widget.setAlternatingRowColors(True)
+        self.table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.table_widget.setSortingEnabled(False)
 
-        self.table = QTableWidget(0, len(self.columns))
-        self.table.setHorizontalHeaderLabels(self.columns)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.setAlternatingRowColors(True)
-        # Allow user resizing of columns instead of fixed stretching
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-
-        # Set initial width of columns (reasonable values for content types)
-        initial_widths = [120, 200, 40, 80, 80, 80]  # Corresponding to columns: Time, Instrument, Side, Qty, Price, Current Position
-        for col, width in enumerate(initial_widths):
-            self.table.setColumnWidth(col, width)
-
-        self.table.setSortingEnabled(False)  # we insert at the top
-        self.layout.addWidget(self.table)
+        self.layout.addWidget(self.table_widget)
 
         # Trade storage (optional)
         self.trade_data = []
 
-    def add_trade(self, trade:Trade):
+    def create_table_widget(self) -> CopyableTableWidget:
+        return CopyableTableWidget(
+            column_config=TRADE_COLUMN_CONFIG,
+            font_size=8,
+            header_font_size=8,
+            field_types=TRADE_FIELD_TYPES
+        )
+
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+        return None
+
+    def get_cell_color(self, col_config: tuple, value, data_obj, **context):
+        return None
+
+    def add_trade(self, trade: Trade):
         """
         Insert a new trade at the top.
         trade: TradeUI object, values aligned with self.columns.
         Format the trade time from epoch to readable string.
         """
-        
-        self.table.insertRow(0)
+        self.table_widget.insertRow(0)
         # Convert mTradeTime from epoch (handles seconds, milliseconds, microseconds, nanoseconds)
         try:
             timestamp = float(trade.mTradeTime)
             dt_object = datetime.datetime.fromtimestamp(timestamp / 1e9, tz=datetime.timezone.utc)
-            dt_str = dt_object.strftime('%H:%M:%S.%f')[:-3]  # Up to milliseconds (remove last 3 digits of microseconds)
+            dt_str = dt_object.strftime('%H:%M:%S.%f')[:-3]
         except (ValueError, OSError, OverflowError) as e:
-            # Log the error for debugging
             print(f"Error converting timestamp {trade.mTradeTime}: {e}")
             dt_str = str(trade.mTradeTime)
-        self.table.setItem(0, 0, QTableWidgetItem(dt_str))
-        # If the symbol is bytes, decode to string before display
-        symbol_str = trade.mSymbol.decode('utf-8').rstrip('\x00') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
-        self.table.setItem(0, 1, QTableWidgetItem(symbol_str))
-        self.table.setItem(0, 2, QTableWidgetItem("Buy" if trade.mIsBuySide else "Sell"))
-        self.table.setItem(0, 3, QTableWidgetItem(str(trade.mQuantity)))
-        self.table.setItem(0, 4, QTableWidgetItem(str(trade.mPrice)))
-        self.table.setItem(0, 5, QTableWidgetItem(str(trade.mCurrentPosition)))
+
+        symbol_str = trade.mSymbol.decode('utf-8').rstrip('') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
+        side_text = "Buy" if trade.mIsBuySide else "Sell"
+
+        time_item = self.table_widget.create_styled_item(dt_str, "time")
+        instrument_item = self.table_widget.create_styled_item(symbol_str, "instrument")
+        side_item = self.table_widget.create_styled_item(side_text, "side")
+        qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty")
+        price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price")
+        position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position")
+
+        for item in (time_item, instrument_item, side_item, qty_item, price_item, position_item):
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+
+        self.table_widget.setItem(0, 0, time_item)
+        self.table_widget.setItem(0, 1, instrument_item)
+        self.table_widget.setItem(0, 2, side_item)
+        self.table_widget.setItem(0, 3, qty_item)
+        self.table_widget.setItem(0, 4, price_item)
+        self.table_widget.setItem(0, 5, position_item)
