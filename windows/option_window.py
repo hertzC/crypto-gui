@@ -1,10 +1,7 @@
-from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QCheckBox, QPushButton
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt, QTimer
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor
 
-# Quoter checkbox colors
-QUOTER_ON_COLOR = "#90EE90"   # Light green (matches Q-Flag "T")
-QUOTER_OFF_COLOR = "#FFB6C1"  # Light pink (matches Q-Flag "X")
 import time
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
@@ -27,6 +24,7 @@ PENDING_TIMEOUT_MS = 5000  # 5 seconds
 class OptionTradingWindow(BaseTableWindow):
     # Class-level signal definition (must be at class level for PyQt6)
     tab_change_signal = pyqtSignal(str)
+    quoter_state_updated = pyqtSignal(bool)
 
     def _create_pending_timer(self, token, field):
         """Create a timer that will revert the pending change on timeout."""
@@ -316,17 +314,6 @@ class OptionTradingWindow(BaseTableWindow):
         self.delta_range_slider.range_changed.connect(self.on_delta_range_changed)
         self.expiry_layout.addWidget(self.delta_range_slider)
 
-        # Quoter checkbox with colored indicator
-        self.quoter_layout = QHBoxLayout()
-        self.quoter_label = QLabel("Quoter")
-        self.quoter_checkbox = QCheckBox()
-        self.quoter_checkbox.setChecked(False)
-        self._update_quoter_color(False)
-        self.quoter_checkbox.stateChanged.connect(self.on_quoter_checkbox_changed)
-        self.quoter_layout.addWidget(self.quoter_label)
-        self.quoter_layout.addWidget(self.quoter_checkbox)
-        self.expiry_layout.addLayout(self.quoter_layout)
-
         self.instrument_info_layout.addLayout(self.expiry_layout)
 
         self.table_widget = self.create_table_widget()
@@ -360,14 +347,8 @@ class OptionTradingWindow(BaseTableWindow):
         """Parse server data and update filtered data in a single pass."""
         expiry = instruments_info.mExpiryDate
 
-        # Update quoter checkbox state based on server data
         is_trading_on = instruments_info.mGlobalTradingOn == 1
-        if self.quoter_checkbox.isChecked() != is_trading_on:
-            # Block signals to avoid triggering on_quoter_checkbox_changed
-            self.quoter_checkbox.blockSignals(True)
-            self.quoter_checkbox.setChecked(is_trading_on)
-            self._update_quoter_color(is_trading_on)
-            self.quoter_checkbox.blockSignals(False)
+        self.quoter_state_updated.emit(is_trading_on)
 
         # Only process if this expiry is selected
         is_selected = expiry in self.selected_expiry_dates
@@ -489,18 +470,6 @@ class OptionTradingWindow(BaseTableWindow):
         self.delta_max = max_val
         # Re-filter and render (delta range changed)
         self._refilter_and_render()
-
-    def _update_quoter_color(self, is_on: bool):
-        """Update quoter checkbox color based on state."""
-        color = QUOTER_ON_COLOR if is_on else QUOTER_OFF_COLOR
-        self.quoter_checkbox.setStyleSheet(f"QCheckBox {{ background-color: {color}; padding: 2px; }}")
-
-    def on_quoter_checkbox_changed(self, state):
-        """Handle quoter checkbox state change."""
-        is_on = state == Qt.CheckState.Checked.value
-        print(f"Quoter checkbox changed: {'ON' if is_on else 'OFF'}")
-        self._update_quoter_color(is_on)
-        self.tab_change_signal.emit(f"global-trade${'true' if is_on else 'false'}")
 
     def _get_cell_value(self, col_name, field_type, field_name, source, apply_multiplier, call_info, put_info, strike_price, price_multiplier, qty_multiplier):
         """Get the value for a cell, handling calculated fields and regular fields."""

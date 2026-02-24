@@ -1,9 +1,18 @@
 import sys
+import json
+import traceback
+import os
+import psutil
 from PyQt6.QtWidgets import (
     QApplication,
-    QMainWindow
+    QMainWindow,
+    QLabel,
+    QMessageBox,
+    QWidget,
+    QVBoxLayout
 )
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import QThread, pyqtSignal, QEvent
+from PyQt6.QtGui import QAction
 from windows.base_price_window import BasePriceWindow
 from windows.option_window import OptionTradingWindow
 from windows.vol_params_window import FairVolParamsWindow, FittedVolParamsWindow
@@ -11,16 +20,11 @@ from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
 from windows.risk_window import RiskWindow
 from windows.trade_window import TradeWindow
+from windows.log_window import LogWindow
+from windows.execution_window import ExecutionWindow, ActivityEventFilter
 from network.tcp_client import TCPClient
-import json
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
-import traceback
-
-
-import os
-import psutil
-
 
 class MultiWindowGUI(QMainWindow):
     send_tcp_data_signal = pyqtSignal(str)
@@ -49,28 +53,223 @@ class MultiWindowGUI(QMainWindow):
         self.risk_window = RiskWindow()
         self.trade_window = TradeWindow(header_name="Own Trades")
         self.market_trade_window = TradeWindow(header_name="Market Trades")
+        self.log_window = LogWindow()
+        self.execution_window = ExecutionWindow(
+            log_window=self.log_window
+        )
+
+        self.activity_event_filter = ActivityEventFilter()
+        QApplication.instance().installEventFilter(self.activity_event_filter)
+        self.activity_event_filter.activity_detected.connect(self.execution_window.register_activity)
+        self.execution_window.quoter_toggled.connect(self._on_quoter_toggled)
+        self.execution_window.timeout_triggered.connect(self._on_dms_timeout)
+        self.execution_window.cancel_quotes_requested.connect(self._cancel_pending_quotes)
+        self.instruments_info_window.quoter_state_updated.connect(self.execution_window.update_quoter_state)
+        self.instruments_info_window.tab_change_signal.connect(
+            lambda _: self.execution_window.register_activity("option-action")
+        )
         # Create two separate vol params windows (Fitted and Fair)
         self.fitted_vol_window = FittedVolParamsWindow(title="Fitted Vol Parameters", param_type="fitted")
         self.fitted_vol_window.vol_param_changed_signal.connect(self.send_message_to_router)
+        self.fitted_vol_window.vol_param_changed_signal.connect(
+            lambda _: self.execution_window.register_activity("vol-fit-change")
+        )
         
         self.fair_vol_window = FairVolParamsWindow(title="Fair Vol Parameters")
 
         self.instruments_info_window.tab_change_signal.connect(self.send_message_to_router)
         self.parameter_window.parameter_changed_signal.connect(self.send_message_to_router)
+        self.parameter_window.parameter_changed_signal.connect(
+            lambda _: self.execution_window.register_activity("parameter-change")
+        )
 
+        self._setup_main_window()
+        self._register_windows()
+        self._setup_view_menu()
+        self._install_window_event_filters()
+        self._show_initial_windows()
 
-        # Show all windows
-        self.base_price_window.show()
-        self.instruments_info_window.show()
-        self.vol_fitting_window.show()
-        self.parameter_window.show()
-        self.risk_window.show()
-        self.fitted_vol_window.show()
-        self.fair_vol_window.show()
-        self.trade_window.show()
-        self.market_trade_window.show()
+    def _setup_main_window(self):
+        self.setWindowTitle("GUI Control")
+        central_widget = QWidget()
+        layout = QVBoxLayout(central_widget)
+        layout.addWidget(QLabel("Window Manager"))
+        layout.addWidget(QLabel("Use View menu to open/close windows."))
+        layout.addStretch()
+        self.setCentralWidget(central_widget)
+        self.resize(320, 120)
+        self.show()
+
+    def _register_windows(self):
+        self._window_registry = {
+            "Execution Log": {
+                "window": self.log_window,
+                "menu_label": "Execution Log",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Execution Control": {
+                "window": self.execution_window,
+                "menu_label": "Execution Control (Safety)",
+                "safety_critical": True,
+                "show_on_start": True
+            },
+            "Base Price": {
+                "window": self.base_price_window,
+                "menu_label": "Base Price",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Option Trading": {
+                "window": self.instruments_info_window,
+                "menu_label": "Option Trading",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Vol Plotting": {
+                "window": self.vol_fitting_window,
+                "menu_label": "Vol Plotting",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Parameters": {
+                "window": self.parameter_window,
+                "menu_label": "Parameters",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Risk": {
+                "window": self.risk_window,
+                "menu_label": "Risk",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Fitted Vol Params": {
+                "window": self.fitted_vol_window,
+                "menu_label": "Fitted Vol Params",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Fair Vol Params": {
+                "window": self.fair_vol_window,
+                "menu_label": "Fair Vol Params",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Own Trades": {
+                "window": self.trade_window,
+                "menu_label": "Own Trades",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Market Trades": {
+                "window": self.market_trade_window,
+                "menu_label": "Market Trades",
+                "safety_critical": False,
+                "show_on_start": True
+            }
+        }
+        self._window_by_obj = {
+            entry["window"]: name for name, entry in self._window_registry.items()
+        }
+
+    def _setup_view_menu(self):
+        view_menu = self.menuBar().addMenu("View")
+        for name, entry in self._window_registry.items():
+            action = QAction(entry["menu_label"], self)
+            action.setCheckable(True)
+            action.setChecked(entry["show_on_start"])
+            action.toggled.connect(lambda checked, window_name=name: self._on_window_action_toggled(window_name, checked))
+            view_menu.addAction(action)
+            entry["action"] = action
+
+    def _install_window_event_filters(self):
+        for entry in self._window_registry.values():
+            entry["window"].installEventFilter(self)
+
+    def _show_initial_windows(self):
+        for name, entry in self._window_registry.items():
+            if entry["show_on_start"]:
+                self._show_window(name)
+
+    def _on_window_action_toggled(self, window_name: str, is_checked: bool):
+        if is_checked:
+            self._show_window(window_name)
+        else:
+            self._handle_window_close_request(window_name, source="menu")
+
+    def _show_window(self, window_name: str):
+        entry = self._window_registry.get(window_name)
+        if not entry:
+            return
+        window = entry["window"]
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        self._log_window_event(f"Window opened: {window_name}")
+
+    def _handle_window_close_request(self, window_name: str, source: str):
+        entry = self._window_registry.get(window_name)
+        if not entry:
+            return
+        window = entry["window"]
+        if entry["safety_critical"]:
+            self._disable_quoter_for_safety()
+            self._log_window_event(
+                f"Window closed: {window_name} — Quoter disabled for safety"
+            )
+            if source != "app":
+                QMessageBox.warning(
+                    self,
+                    "Safety Action",
+                    "Execution Control closed. Quoter disabled for safety."
+                )
+        else:
+            self._log_window_event(f"Window closed: {window_name}")
+
+        window.hide()
+        action = entry.get("action")
+        if action:
+            action.blockSignals(True)
+            action.setChecked(False)
+            action.blockSignals(False)
+
+    def _disable_quoter_for_safety(self):
+        if self.execution_window.quoter_checkbox.isChecked():
+            self.execution_window.update_quoter_state(False)
+            self._on_quoter_toggled(False)
+
+    def _log_window_event(self, message: str):
+        if self.log_window is not None:
+            self.log_window.append_log(message)
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Close and obj in self._window_by_obj:
+            window_name = self._window_by_obj[obj]
+            self._handle_window_close_request(window_name, source="user")
+            event.ignore()
+            return True
+        return super().eventFilter(obj, event)
+
+    def closeEvent(self, event):
+        self._disable_quoter_for_safety()
+        self._log_window_event("Application closing — Quoter disabled")
+        for entry in self._window_registry.values():
+            entry["window"].hide()
+        event.accept()
+
     def send_message_to_router(self, message):
         self.send_tcp_data_signal.emit(message)
+
+    def _on_quoter_toggled(self, is_on: bool):
+        self.send_message_to_router(f"global-trade${'true' if is_on else 'false'}")
+
+    def _on_dms_timeout(self):
+        print("Dead man's switch timeout triggered.")
+
+    def _cancel_pending_quotes(self):
+        print("Cancel pending quotes/orders (stub).")
+        # TODO: Integrate with trading API to cancel orders/quotes safely.
 
     def set_cpu_affinity(self, cpu_num):
         cpus_to_use = [cpu_num]
@@ -147,7 +346,6 @@ class MultiWindowGUI(QMainWindow):
             self.risk_window.add_expiry(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.update()
             self.risk_window.update()
-
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
