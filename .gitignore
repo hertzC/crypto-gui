@@ -3,11 +3,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Test files
-test/
-
-docs/
-
 # Claude Code
 .claude/
 CLAUDE.md

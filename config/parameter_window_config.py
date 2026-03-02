@@ -65,12 +65,12 @@ VOL_RETREAT_COLUMN_CONFIG = [
 #   max_width              -> max_width_{expiry}
 WIDTH_COLUMNS = ['base_inst_width', 'cost', 'delta_width', 'vol_width', 'max_width']
 
-# Mapping from column name to param prefix pattern (same as column name for width params)
+# Mapping from display column name to server param prefix pattern
 WIDTH_PARAM_PATTERNS = {
-    'base_inst_width': 'base_inst_width',
-    'cost': 'cost',
-    'delta_width': 'delta_width',
-    'vol_width': 'vol_width',
+    'base_inst_width': 'base_inst_width_mult',
+    'cost': 'cost_width',
+    'delta_width': 'delta_width_multiplier',
+    'vol_width': 'vol_width_multiplier',
     'max_width': 'max_width',
 }
 
