@@ -156,4 +156,31 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             if hasattr(self, attr):
                 return getattr(self, attr)
         raise NotImplementedError("Override get_table_widget() or use a standard attribute name")
-    
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def save_state(self) -> dict:
+        """Return serializable state dict. Override _save_settings for window-specific state."""
+        geo = self.geometry()
+        return {
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
+            "visible": self.isVisible(),
+            "settings": self._save_settings(),
+        }
+
+    def restore_state(self, state: dict):
+        """Restore from state dict. Override _restore_settings for window-specific state."""
+        if "geometry" in state:
+            g = state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "settings" in state:
+            self._restore_settings(state["settings"])
+
+    def _save_settings(self) -> dict:
+        """Override in subclasses to persist window-specific settings."""
+        return {}
+
+    def _restore_settings(self, settings: dict):
+        """Override in subclasses to restore window-specific settings."""
+        pass
+

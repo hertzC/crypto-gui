@@ -181,12 +181,6 @@ class BaseVolParamsWindow(QWidget):
         if expiry not in self.expiry_dates:
             self.update_expiries(list(self.vol_params_data.keys()))
 
-        # Throttle rendering to 1 second
-        now = time.time()
-        if now - self._last_render_time < 1.0:
-            return
-        self._last_render_time = now
-
         # Get row index for this expiry
         row_idx = self.expiry_to_row.get(expiry)
         if row_idx is None:
@@ -226,6 +220,29 @@ class BaseVolParamsWindow(QWidget):
                 except (AttributeError, KeyError):
                     # Field not supported yet in VolParamsUI struct, leave empty
                     pass
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def save_state(self) -> dict:
+        geo = self.geometry()
+        return {
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
+            "visible": self.isVisible(),
+            "settings": self._save_settings(),
+        }
+
+    def restore_state(self, state: dict):
+        if "geometry" in state:
+            g = state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "settings" in state:
+            self._restore_settings(state["settings"])
+
+    def _save_settings(self) -> dict:
+        return {}
+
+    def _restore_settings(self, settings: dict):
+        pass
 
 
 # =============================================================================

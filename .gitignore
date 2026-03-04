@@ -13,3 +13,5 @@ HANDOVER.md
 *.md
 
 test/
+
+config/gui_state.json

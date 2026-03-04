@@ -92,6 +92,22 @@ WINDOW_LAYOUTS = {
 }
 
 
+# Maps layout config keys to gui.py _window_registry names
+LAYOUT_KEY_TO_REGISTRY_NAME = {
+    "base_price": "Base Price",
+    "option_trading": "Option Trading",
+    "execution": "Execution Control",
+    "log": "Execution Log",
+    "risk": "Risk",
+    "parameter": "Parameters",
+    "vol_plotting": "Vol Plotting",
+    "fitted_vol_params": "Fitted Vol Params",
+    "fair_vol_params": "Fair Vol Params",
+    "market_trade": "Market Trades",
+    "own_trade": "Own Trades",
+}
+
+
 def get_window_geometry(window_name: str) -> dict:
     """
     Get the geometry configuration for a window by name.

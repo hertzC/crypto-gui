@@ -1,5 +1,6 @@
 import sys
 import json
+import time
 import traceback
 import os
 import psutil
@@ -8,6 +9,7 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QLabel,
     QMessageBox,
+    QPushButton,
     QWidget,
     QVBoxLayout
 )
@@ -22,6 +24,7 @@ from windows.risk_window import RiskWindow
 from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
 from windows.execution_window import ExecutionWindow, ActivityEventFilter
+from config.gui_state_manager import GUIStateManager
 from network.tcp_client import TCPClient
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
@@ -83,8 +86,14 @@ class MultiWindowGUI(QMainWindow):
             lambda _: self.execution_window.register_activity("parameter-change")
         )
 
+        # Per-message-type throttle timestamps
+        self._msg_throttle = {}
+
+        self.state_manager = GUIStateManager()
+
         self._setup_main_window()
         self._register_windows()
+        self._restore_all_window_states()
         self._setup_view_menu()
         self._install_window_event_filters()
         self._show_initial_windows()
@@ -95,6 +104,9 @@ class MultiWindowGUI(QMainWindow):
         layout = QVBoxLayout(central_widget)
         layout.addWidget(QLabel("Window Manager"))
         layout.addWidget(QLabel("Use View menu to open/close windows."))
+        save_layout_btn = QPushButton("Save Layout")
+        save_layout_btn.clicked.connect(self._on_save_layout)
+        layout.addWidget(save_layout_btn)
         layout.addStretch()
         self.setCentralWidget(central_widget)
         self.resize(320, 120)
@@ -258,6 +270,32 @@ class MultiWindowGUI(QMainWindow):
             entry["window"].hide()
         event.accept()
 
+    def _on_save_layout(self):
+        self._save_all_window_states()
+        self.state_manager.save()
+        self._log_window_event("Layout saved")
+
+    def _restore_all_window_states(self):
+        """Restore saved geometry for all registered windows and the main window."""
+        for name, entry in self._window_registry.items():
+            state = self.state_manager.get_window_state(name)
+            if state and hasattr(entry["window"], "restore_state"):
+                entry["window"].restore_state(state)
+        main_state = self.state_manager.get_main_window_state()
+        if main_state and "geometry" in main_state:
+            g = main_state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+
+    def _save_all_window_states(self):
+        """Save geometry for all registered windows and the main window."""
+        for name, entry in self._window_registry.items():
+            if hasattr(entry["window"], "save_state"):
+                self.state_manager.set_window_state(name, entry["window"].save_state())
+        geo = self.geometry()
+        self.state_manager.set_main_window_state({
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()}
+        })
+
     def send_message_to_router(self, message):
         self.send_tcp_data_signal.emit(message)
 
@@ -282,36 +320,54 @@ class MultiWindowGUI(QMainWindow):
             print(f"Could not set CPU affinity: {e}")
             sys.exit(1)
 
+    def _should_process(self, msg_type, interval=1.0):
+        """Throttle processing per message type. Returns True if enough time has passed."""
+        now = time.time()
+        last = self._msg_throttle.get(msg_type, 0)
+        if now - last < interval:
+            return False
+        self._msg_throttle[msg_type] = now
+        return True
+
     def on_tcp_data_received(self, data):
-        # print(f"Received TCP data: {len(data)}")
         try:
             header_bytes = data[:UIHeader.size]
             ui_header = UIHeader()
             ui_header.unpack(header_bytes)
-            # print(f"Parsing header: {ui_header.message_code} {len(data)} {UI_MSG_TYPE_METADATA_UPDATE}")
 
+            # Always process metadata (rare, important)
             if ui_header.message_code == UI_MSG_TYPE_METADATA_UPDATE:
                 metadata = MetadataUI()
                 metadata.unpack(data[UIHeader.size:])
                 self.update_metadata(metadata)
             elif ui_header.message_code == UI_MSG_TYPE_BASE_PRICE_UPDATE:
-                # self.send_tcp_data_signal.emit("ui$start")
+                if not self._should_process(UI_MSG_TYPE_BASE_PRICE_UPDATE):
+                    return
                 base_price = BasePriceUI()
                 base_price.unpack(data[UIHeader.size:])
                 self.base_price_window.update_base_price(base_price)
             elif ui_header.message_code == UI_MSG_TYPE_RISK_UPDATE:
+                if not self._should_process(UI_MSG_TYPE_RISK_UPDATE):
+                    return
                 risk_update = RiskUpdateUI()
                 risk_update.unpack(data[UIHeader.size:])
                 self.risk_window.update_risk(risk_update)
             elif ui_header.message_code == UI_MSG_TYPE_PARAM_UPDATE:
+                if not self._should_process(UI_MSG_TYPE_PARAM_UPDATE):
+                    return
                 param_update = ParamUpdateUI()
                 param_update.unpack(data[UIHeader.size:])
                 self.parameter_window.update_param_update(param_update)
             elif ui_header.message_code == UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE:
                 instrument_info = InstrumentInfoExpiryUI()
                 instrument_info.unpack(data[UIHeader.size:])
+                # Throttle per-expiry so all expiries get updated
+                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, instrument_info.mExpiryDate)
+                if not self._should_process(expiry_key):
+                    return
                 self.instruments_info_window.update_instruments_info(instrument_info)
             elif ui_header.message_code == UI_MSG_TYPE_TRADE_UPDATE:
+                # Always process trades (important, not high frequency)
                 trade_list = TradeListUI()
                 trade_list.unpack(data[UIHeader.size:])
                 for index in range(int(trade_list.mCount)):
@@ -321,10 +377,12 @@ class MultiWindowGUI(QMainWindow):
                     else:
                         self.market_trade_window.add_trade(trade)
             elif ui_header.message_code == UI_MSG_TYPE_VOL_FITTING_UPDATE:
+                if not self._should_process(UI_MSG_TYPE_VOL_FITTING_UPDATE):
+                    return
                 vol_fitting = VolFittingUI()
                 vol_fitting.unpack(data[UIHeader.size:])
                 self.vol_fitting_window.update_vol_fitting(vol_fitting)
-                
+
                 # Update vol params windows for all expiries
                 for index in range(int(vol_fitting.mCount)):
                     vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]

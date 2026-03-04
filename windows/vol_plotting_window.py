@@ -282,3 +282,26 @@ class VolPlottingWindow(QWidget):
             self.tooltip_text.setVisible(True)
         else:
             self.tooltip_text.setVisible(False)
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def save_state(self) -> dict:
+        geo = self.geometry()
+        return {
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
+            "visible": self.isVisible(),
+            "settings": self._save_settings(),
+        }
+
+    def restore_state(self, state: dict):
+        if "geometry" in state:
+            g = state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "settings" in state:
+            self._restore_settings(state["settings"])
+
+    def _save_settings(self) -> dict:
+        return {}
+
+    def _restore_settings(self, settings: dict):
+        pass
