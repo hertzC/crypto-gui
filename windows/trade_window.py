@@ -1,13 +1,18 @@
+import datetime
+import logging
+from typing import Any
+
 from PyQt6.QtWidgets import QVBoxLayout, QLabel, QAbstractItemView, QHeaderView
 from PyQt6.QtCore import Qt
 from cpp_structs import Trade
-import datetime
 
 from config.column_config import ColumnConfig
 from config.window_layout_config import get_window_position
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.field_types import ValueType, FontStyle
+
+_logger = logging.getLogger(__name__)
 
 TRADE_FIELD_TYPES = {
     "time": (120, 0, ValueType.STRING, FontStyle.NONE, None),
@@ -64,7 +69,7 @@ class TradeWindow(BaseTableWindow):
             field_types=TRADE_FIELD_TYPES
         )
 
-    def get_cell_value(self, col_config, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> Any:
         return None
 
     def get_cell_color(self, col_config, value, data_obj, **context):
@@ -83,7 +88,7 @@ class TradeWindow(BaseTableWindow):
             dt_object = datetime.datetime.fromtimestamp(timestamp / 1e9, tz=datetime.timezone.utc)
             dt_str = dt_object.strftime('%H:%M:%S.%f')[:-3]
         except (ValueError, OSError, OverflowError) as e:
-            print(f"Error converting timestamp {trade.mTradeTime}: {e}")
+            _logger.warning("Error converting timestamp %s: %s", trade.mTradeTime, e)
             dt_str = str(trade.mTradeTime)
 
         symbol_str = trade.mSymbol.decode('utf-8').rstrip('\x00') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)

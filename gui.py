@@ -17,7 +17,8 @@ from PyQt6.QtCore import QThread, pyqtSignal, QEvent
 from PyQt6.QtGui import QAction
 from windows.base_price_window import BasePriceWindow
 from windows.option_window import OptionTradingWindow
-from windows.vol_params_window import FairVolParamsWindow, FittedVolParamsWindow
+from windows.vol_params_window import FairVolParamsWindow
+from windows.fitted_vol_params_window import FittedVolParamsWindow
 from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
 from windows.risk_window import RiskWindow

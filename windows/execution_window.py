@@ -1,4 +1,6 @@
 import logging
+from typing import Any
+
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QObject, QEvent
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWidgets import (
@@ -83,7 +85,7 @@ class ExecutionWindow(BaseTableWindow):
             field_types=CONTROL_FIELD_TYPES
         )
 
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> Any:
         return None
 
     def get_cell_color(self, col_config: tuple, value, data_obj, **context):

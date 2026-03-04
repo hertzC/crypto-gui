@@ -1,14 +1,19 @@
-import sys
+import json
+import logging
 import signal
+import sys
+
+from PyQt6.QtCore import QThread, QCoreApplication
+
 from network.udp_worker import UDPWorker
 from network.udp_sender import UDPSender
 from parser import Parser
 from network.tcp_server import TCPServer
-from PyQt6.QtCore import QThread, QCoreApplication
-import json
-import threading
 
-class Router():
+_logger = logging.getLogger(__name__)
+
+
+class Router:
     def __init__(self):
         with open('network_config.json', 'r') as f:
             config = json.load(f)
@@ -18,16 +23,14 @@ class Router():
         UDP_SEND_PORT = config['UDP_SEND_PORT']
         TCP_SERVER_IP = config['TCP_SERVER_IP']
         TCP_SERVER_PORT = config['TCP_SERVER_PORT']
-        
+
         self.tcp_server = TCPServer(TCP_SERVER_IP, TCP_SERVER_PORT)
         self.udp_worker = UDPWorker(UDP_IP, UDP_PORT)
         self.udp_sender = UDPSender(UDP_SEND_IP, UDP_SEND_PORT)
         self.parser = Parser(self.udp_sender)
         self.parser.send_tcp_data_signal.connect(self.tcp_server.send)
 
-        
-        # Start the UDP worker thread using standard Python threading
-        print(f"Starting listener on {UDP_IP}:{UDP_PORT}")
+        _logger.info("Starting listener on %s:%s", UDP_IP, UDP_PORT)
         self.thread = QThread()
         self.udp_worker.moveToThread(self.thread)
         self.thread.started.connect(self.udp_worker.run)
@@ -42,9 +45,7 @@ class Router():
         self.tcp_server.client_id_disconnected_signal.connect(self.parser.client_id_disconnected)
 
     def handle_sigint(self, signum, frame):
-        print("Received SIGINT (Ctrl+C), shutting down cleanly...")
-        # self.udp_worker.stop()
-        # self.tcp_server.stop()
+        _logger.info("Received SIGINT (Ctrl+C), shutting down cleanly...")
         self.thread.quit()
         self.thread_tcp.quit()
         sys.exit(0)
@@ -53,9 +54,6 @@ class Router():
         self.thread.start()
         self.thread_tcp.start()
         self.udp_sender.start()
-        # self.udp_sender.send("ui$start")
-
-
         signal.signal(signal.SIGINT, self.handle_sigint)
 
 if __name__ == "__main__":

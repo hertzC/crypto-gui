@@ -1,4 +1,6 @@
-import time
+import logging
+from typing import Any
+
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem
 from PyQt6.QtCore import Qt
 from cpp_structs import RiskUpdateUI
@@ -6,12 +8,15 @@ from PyQt6.QtGui import QFont, QColor, QBrush
 
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
+from widgets.render_throttler import RenderThrottler
 from config.risk_window_config import (
     CALCULATED_FIELDS,
     RISK_COLUMN_CONFIG,
     FIELD_TYPES
 )
 from config.window_layout_config import get_window_position
+
+_logger = logging.getLogger(__name__)
 
 class RiskWindow(BaseTableWindow):
     def __init__(self):
@@ -24,7 +29,7 @@ class RiskWindow(BaseTableWindow):
         self.risk_data = {}  # {expiry: {field_name: value}}
         self.total_risk_data = {}  # {field_name: value}
         self._last_data_hash = None
-        self._last_render_time = 0
+        self._render_throttler = RenderThrottler(interval=1.0)
 
         self.risk_layout = QVBoxLayout(self)
         
@@ -45,13 +50,13 @@ class RiskWindow(BaseTableWindow):
             field_types=FIELD_TYPES
         )
     
-    def get_cell_value(self, col_config, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> Any:
         """Get the value for a risk field."""
         field_name = context.get('field_name')
         data_dict = context.get('data_dict', {})
         return data_dict.get(field_name)
     
-    def get_cell_color(self, col_config, value, data_obj, **context) -> QColor | None:
+    def get_cell_color(self, col_config, value, data_obj, **context) -> 'QColor | None':
         """Risk cells use default colors from field_type styling."""
         return None
     
@@ -77,7 +82,7 @@ class RiskWindow(BaseTableWindow):
         return self.table_widget
 
     def add_expiry(self, expiry):
-        print(f"Adding expiry: {expiry}")
+        _logger.info("Adding expiry: %s", expiry)
         if expiry not in self.expiries_added:
             self.expiries_added.append(expiry)
             self.risk_data[int(expiry)] = {}
@@ -85,8 +90,7 @@ class RiskWindow(BaseTableWindow):
 
     def _refresh_table(self):
         """Refresh the risk table display with current data (no data update, just redraw)."""
-        self.table_widget.setUpdatesEnabled(False)
-        try:
+        with self.batch_table_updates():
             expiries = sorted(self.risk_data.keys())
             self.table_widget.setRowCount(len(expiries) + 1)  # +1 for Total row
 
@@ -96,8 +100,6 @@ class RiskWindow(BaseTableWindow):
                 self._populate_row(row, str(expiry), self.risk_data.get(expiry, {}), expiry_color, is_bold=False)
 
             self._populate_row(len(expiries), "Total", self.total_risk_data, expiry_color, is_bold=True)
-        finally:
-            self.table_widget.setUpdatesEnabled(True)
 
     def _populate_row(self, row: int, expiry_label: str, data: dict, expiry_color, is_bold: bool):
         """Populate a single row in the risk table."""
@@ -155,10 +157,8 @@ class RiskWindow(BaseTableWindow):
 
     def update_risk(self, risk_update: RiskUpdateUI):
         """Update risk data from incoming update and refresh table."""
-        now = time.time()
-        if now - self._last_render_time < 1.0:
+        if not self._render_throttler.should_render():
             return
-        self._last_render_time = now
 
         data_hash = hash(risk_update.pack())
         if data_hash == self._last_data_hash:

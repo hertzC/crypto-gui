@@ -1,27 +1,24 @@
+import logging
+import time
+
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt, QTimer
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor, QBrush
 
-import time
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.option_table_widget import OptionTableWidget
 from widgets.base_table_window import BaseTableWindow
 from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
+from config.colors import (
+    ATM_ROW_COLOR, PENDING_COLOR, TRADE_ON_COLOR, TRADE_OFF_COLOR,
+    DIME_MODE_COLOR, JOIN_MODE_COLOR, BASE_MODE_COLOR, DIME_QTY_COLOR,
+    SEPARATOR_COLOR, SIM_BUTTON_COLOR,
+)
 from config.window_layout_config import get_window_position
 from cpp_structs import InstrumentInfoExpiryUI
 
-# Color constants
-ATM_ROW_COLOR = QColor(210, 180, 140)      # Tan/light brown — ATM strike rows
-PENDING_COLOR = QColor(255, 255, 150)      # Light yellow — pending server changes
-TRADE_ON_COLOR = QColor(144, 238, 144)     # Light green — tradeable
-TRADE_OFF_COLOR = QColor(255, 182, 193)    # Light pink — not tradeable
-DIME_MODE_COLOR = QColor(255, 200, 150)    # Light orange — Dime quoting
-JOIN_MODE_COLOR = QColor(200, 220, 255)    # Light blue — Join quoting
-BASE_MODE_COLOR = QColor(240, 240, 240)    # Light gray — Base quoting
-DIME_QTY_COLOR = QColor(255, 255, 224)     # Light yellow — dime quantity input
-SEPARATOR_COLOR = QColor(60, 60, 60)       # Dark grey — expiry separator rows
-SIM_BUTTON_COLOR = QColor(173, 216, 230)   # Light blue — simulation trade buttons
+_logger = logging.getLogger(__name__)
 
 # Timeout for pending changes (in milliseconds)
 PENDING_TIMEOUT_MS = 5000
@@ -46,7 +43,7 @@ class OptionTradingWindow(BaseTableWindow):
             pending_info = self.pending_changes[key]
             original_value = pending_info['original']
             pending_value = pending_info['pending']
-            print(f"Pending change timeout for token {token} field {field}, reverting to {original_value}")
+            _logger.warning("Pending change timeout for token %s field %s, reverting to %s", token, field, original_value)
 
             # Track this timed-out change to see if it arrives later
             self.recently_timed_out[key] = {
@@ -92,12 +89,12 @@ class OptionTradingWindow(BaseTableWindow):
             if pending_info['pending'] == confirmed_value:
                 # Server value matches our pending value - confirm the change
                 pending_info['timer'].stop()
-                print(f"Server confirmed change for token {token} field {field}: {confirmed_value}")
+                _logger.debug("Server confirmed change for token %s field %s: %s", token, field, confirmed_value)
                 del self.pending_changes[key]
                 return True
             else:
                 # Server hasn't processed the change yet - keep pending
-                print(f"Server returned stale value for token {token} field {field}: expected {pending_info['pending']}, got {confirmed_value}, keeping pending")
+                _logger.debug("Server returned stale value for token %s field %s: expected %s, got %s, keeping pending", token, field, pending_info['pending'], confirmed_value)
                 return False
         return True  # No pending change, so accept server value
 
@@ -109,7 +106,7 @@ class OptionTradingWindow(BaseTableWindow):
         """Handle mode toggle from table interaction."""
         # Convert token to int to ensure consistency with server data
         token = int(token) if isinstance(token, str) else token
-        print(f"Mode toggled for token {token} to mode {new_mode}")
+        _logger.info("Mode toggled for token %s to mode %s", token, new_mode)
 
         # Get original value before updating
         original_mode = self._get_quoting_type_for_token(token)
@@ -129,7 +126,7 @@ class OptionTradingWindow(BaseTableWindow):
     
     def handle_dime_quantity_changed(self, token, new_quantity):
         """Handle dime quantity change from table interaction."""
-        print(f"Dime quantity changed for token {token} to {new_quantity}")
+        _logger.info("Dime quantity changed for token %s to %s", token, new_quantity)
         signal_message = f"param$set-inst$min_dime_quantity${token}${new_quantity}"
         self.tab_change_signal.emit(signal_message)
         
@@ -137,7 +134,7 @@ class OptionTradingWindow(BaseTableWindow):
         """Handle trade status toggle from table interaction."""
         # Convert token to int to ensure consistency with server data
         token = int(token) if isinstance(token, str) else token
-        print(f"Trade status toggled for token {token} to {is_tradeable}")
+        _logger.info("Trade status toggled for token %s to %s", token, is_tradeable)
 
         # Get original value before updating
         original_tradeable = self._get_tradeable_for_token(token)
@@ -180,29 +177,25 @@ class OptionTradingWindow(BaseTableWindow):
                     # Reset to 0 if invalid input
                     item.setText("0.0")
     
-    def _get_quoting_type_for_token(self, token):
-        """Get the current quoting type for a token."""
+    def _find_option_by_token(self, token, field: str, default=None):
+        """Find an option by token and return the specified field value."""
         token_int = int(token) if isinstance(token, str) else token
         for expiry_data in self.data.values():
             for strike_data in expiry_data.values():
                 call_info, put_info = strike_data[0], strike_data[1]
                 if call_info and call_info.mToken == token_int:
-                    return call_info.mQuotingType
+                    return getattr(call_info, field)
                 if put_info and put_info.mToken == token_int:
-                    return put_info.mQuotingType
-        return 1  # Default to BASE (1)
+                    return getattr(put_info, field)
+        return default
+
+    def _get_quoting_type_for_token(self, token):
+        """Get the current quoting type for a token."""
+        return self._find_option_by_token(token, 'mQuotingType', default=1)
 
     def _get_tradeable_for_token(self, token):
         """Get the current tradeable status for a token."""
-        token_int = int(token) if isinstance(token, str) else token
-        for expiry_data in self.data.values():
-            for strike_data in expiry_data.values():
-                call_info, put_info = strike_data[0], strike_data[1]
-                if call_info and call_info.mToken == token_int:
-                    return call_info.mIsTradeable
-                if put_info and put_info.mToken == token_int:
-                    return put_info.mIsTradeable
-        return False  # Default to not tradeable
+        return self._find_option_by_token(token, 'mIsTradeable', default=False)
 
     def _update_tradeable_status_in_data(self, token, is_tradeable, is_pending=False):
         """Update the tradeable status in the underlying data structures."""
@@ -216,11 +209,11 @@ class OptionTradingWindow(BaseTableWindow):
                 if call_info and call_info.mToken == token_int:
                     call_info.mIsTradeable = is_tradeable
                     found = True
-                    print(f"Updated call mIsTradeable for {token_int} to {is_tradeable}")
+                    _logger.debug("Updated call mIsTradeable for %s to %s", token_int, is_tradeable)
                 if put_info and put_info.mToken == token_int:
                     put_info.mIsTradeable = is_tradeable
                     found = True
-                    print(f"Updated put mIsTradeable for {token_int} to {is_tradeable}")
+                    _logger.debug("Updated put mIsTradeable for %s to %s", token_int, is_tradeable)
         
         for expiry_data in self.filtered_data.values():
             for strike_data in expiry_data.values():
@@ -231,7 +224,7 @@ class OptionTradingWindow(BaseTableWindow):
                     put_info.mIsTradeable = is_tradeable
         
         if not found:
-            print(f"WARNING: Token {token_int} not found in data!")
+            _logger.warning("Token %s not found in data!", token_int)
 
     def _update_quoting_type_in_data(self, token, new_mode, is_pending=False):
         """Update the quoting type in the underlying data structures."""
@@ -245,11 +238,11 @@ class OptionTradingWindow(BaseTableWindow):
                 if call_info and call_info.mToken == token_int:
                     call_info.mQuotingType = new_mode
                     found = True
-                    print(f"Updated call mQuotingType for {token_int} to {new_mode}")
+                    _logger.debug("Updated call mQuotingType for %s to %s", token_int, new_mode)
                 if put_info and put_info.mToken == token_int:
                     put_info.mQuotingType = new_mode
                     found = True
-                    print(f"Updated put mQuotingType for {token_int} to {new_mode}")
+                    _logger.debug("Updated put mQuotingType for %s to %s", token_int, new_mode)
         
         for expiry_data in self.filtered_data.values():
             for strike_data in expiry_data.values():
@@ -260,11 +253,11 @@ class OptionTradingWindow(BaseTableWindow):
                     put_info.mQuotingType = new_mode
         
         if not found:
-            print(f"WARNING: Token {token_int} not found in data for quoting type update!")
+            _logger.warning("Token %s not found in data for quoting type update!", token_int)
         
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
-        print(f"Trade button clicked in row {row} for token {token} and buy {buy}")
+        _logger.info("Trade button clicked in row %d for token %s and buy %s", row, token, buy)
         # Insert any logic you'd like to execute here
         self.tab_change_signal.emit(f"ui$trade${'buy' if buy else 'sell'}${token}")
 

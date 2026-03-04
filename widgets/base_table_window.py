@@ -4,6 +4,9 @@ Enforces a consistent pattern for cell value retrieval, coloring, and item creat
 """
 
 from abc import ABC, ABCMeta, abstractmethod
+from contextlib import contextmanager
+from typing import Any
+
 from PyQt6.QtWidgets import QWidget, QTableWidgetItem
 from PyQt6.QtGui import QColor
 
@@ -62,7 +65,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         pass
     
     @abstractmethod
-    def get_cell_value(self, col_config: ColumnConfig, data_obj, **context) -> any:
+    def get_cell_value(self, col_config: ColumnConfig, data_obj, **context) -> Any:
         """
         Get the value for a cell based on column configuration and data object.
         
@@ -156,6 +159,16 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             if hasattr(self, attr):
                 return getattr(self, attr)
         raise NotImplementedError("Override get_table_widget() or use a standard attribute name")
+
+    @contextmanager
+    def batch_table_updates(self):
+        """Context manager to batch table updates for performance."""
+        table = self.get_table_widget()
+        table.setUpdatesEnabled(False)
+        try:
+            yield
+        finally:
+            table.setUpdatesEnabled(True)
 
     # ─── State Persistence ────────────────────────────────────────────
 

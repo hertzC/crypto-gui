@@ -7,7 +7,7 @@ from PyQt6.QtGui import QKeySequence, QShortcut, QFont, QBrush
 from PyQt6.QtCore import Qt
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
-from widgets.column_visiblity_dialog import ColumnVisibilityDialog
+from widgets.column_visibility_dialog import ColumnVisibilityDialog
 
 
 class CopyableTableWidget(QTableWidget):

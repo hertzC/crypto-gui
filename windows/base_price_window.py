@@ -1,10 +1,13 @@
+from datetime import datetime
+from typing import Any
+
 from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
 from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
 from PyQt6.QtGui import QFont, QCursor, QColor, QBrush
-from datetime import datetime
-import time
+
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
+from widgets.render_throttler import RenderThrottler
 from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 from config.window_layout_config import get_window_position
@@ -17,7 +20,7 @@ class BasePriceWindow(BaseTableWindow):
 
         # Initialize instance-level data storage (avoid mutable class-level defaults)
         self.data = {}
-        self._last_render_time = 0
+        self._render_throttler = RenderThrottler(interval=1.0)
 
         self.base_price_layout = QVBoxLayout(self)
         self.table_widget = self.create_table_widget()
@@ -77,7 +80,7 @@ class BasePriceWindow(BaseTableWindow):
 
     # === BaseTableWindow abstract method implementations ===
 
-    def get_cell_value(self, col_config, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> Any:
         """Get the value for a cell based on column configuration."""
         # ColumnConfig now has named attributes instead of tuple indices
         if col_config.field_name == "calculated":
@@ -106,10 +109,8 @@ class BasePriceWindow(BaseTableWindow):
         return self.table_widget
 
     def update_base_price(self, base_price: BasePriceUI):
-        now = time.time()
-        if now - self._last_render_time < 1.0:
+        if not self._render_throttler.should_render():
             return
-        self._last_render_time = now
         self.table_widget.setUpdatesEnabled(False)
         try:
             for expiry in range(base_price.mCount):
