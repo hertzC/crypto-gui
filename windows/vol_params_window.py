@@ -705,6 +705,19 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
         except Exception as e:
             print(f"Error saving config: {e}")
     
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def _save_settings(self) -> dict:
+        return {"current_mode": self.current_mode}
+
+    def _restore_settings(self, settings: dict):
+        if "current_mode" in settings:
+            mode = settings["current_mode"]
+            if mode == self.MODE_INCREMENT:
+                self.current_mode = self.MODE_INCREMENT
+                self._switch_to_increment_view()
+                self._update_status_bar()
+
     def load_increments(self):
         """Load increment values from JSON config file with validation.
 

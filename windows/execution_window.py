@@ -177,8 +177,6 @@ class ExecutionWindow(BaseTableWindow):
             return
 
         self._remaining_seconds = self._timeout_seconds
-        # self._append_log(f"Timer reset ({reason})")
-        # _logger.info("Timer reset (%s)", reason)
         self._update_status_labels()
 
     def update_quoter_state(self, is_on: bool):
@@ -276,3 +274,12 @@ class ExecutionWindow(BaseTableWindow):
             self._append_log(f"Timer {status} (app inactive)")
             _logger.info("Timer %s due to app state change", status)
             self._update_status_labels()
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def _save_settings(self) -> dict:
+        return {"dms_enabled": self.dms_enabled_checkbox.isChecked()}
+
+    def _restore_settings(self, settings: dict):
+        if "dms_enabled" in settings:
+            self.dms_enabled_checkbox.setChecked(settings["dms_enabled"])

@@ -820,11 +820,39 @@ class OptionTradingWindow(BaseTableWindow):
     def apply_column_preset(self, preset_key: str):
         """
         Apply a column visibility preset from COLUMN_PRESETS.
-        
+
         :param preset_key: The hotkey name (e.g., 'F1', 'F2')
         """
         preset = COLUMN_PRESETS.get(preset_key)
-        
+
         for col_idx in range(self.table_widget.columnCount()):
-            col_name = self.table_widget.horizontalHeaderItem(col_idx).text()            
+            col_name = self.table_widget.horizontalHeaderItem(col_idx).text()
             self.table_widget.setColumnHidden(col_idx, False if preset is None else col_name not in preset)
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def _save_settings(self) -> dict:
+        return {
+            "delta_min": self.delta_min,
+            "delta_max": self.delta_max,
+            "usd_price_mode": self.usd_price_mode,
+            "coin_quantity_mode": self.coin_quantity_mode,
+            "hidden_columns": [i for i in range(self.table_widget.columnCount())
+                               if self.table_widget.isColumnHidden(i)],
+        }
+
+    def _restore_settings(self, settings: dict):
+        if "delta_min" in settings and "delta_max" in settings:
+            self.delta_min = settings["delta_min"]
+            self.delta_max = settings["delta_max"]
+            self.delta_range_slider.set_range(self.delta_min, self.delta_max)
+        if "usd_price_mode" in settings:
+            self.usd_price_mode = settings["usd_price_mode"]
+            self.price_mode_button.setText("USD" if self.usd_price_mode else "BTC")
+            self.table_widget.set_price_mode(self.usd_price_mode)
+        if "coin_quantity_mode" in settings:
+            self.coin_quantity_mode = settings["coin_quantity_mode"]
+            self.quantity_mode_button.setText("Coin" if self.coin_quantity_mode else "Raw")
+        if "hidden_columns" in settings:
+            for i in range(self.table_widget.columnCount()):
+                self.table_widget.setColumnHidden(i, i in settings["hidden_columns"])
