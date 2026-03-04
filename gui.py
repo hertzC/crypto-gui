@@ -51,8 +51,8 @@ class MultiWindowGUI(QMainWindow):
         self.vol_fitting_window = VolPlottingWindow()
         self.parameter_window = ParameterWindow()
         self.risk_window = RiskWindow()
-        self.trade_window = TradeWindow(header_name="Own Trades")
-        self.market_trade_window = TradeWindow(header_name="Market Trades")
+        self.trade_window = TradeWindow(header_name="Own Trades", window_name="own_trade")
+        self.market_trade_window = TradeWindow(header_name="Market Trades", window_name="market_trade")
         self.log_window = LogWindow()
         self.execution_window = ExecutionWindow(
             log_window=self.log_window

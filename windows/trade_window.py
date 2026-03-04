@@ -4,6 +4,7 @@ from cpp_structs import Trade
 import datetime
 
 from config.column_config import ColumnConfig
+from config.window_layout_config import get_window_position
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.field_types import ValueType, FontStyle
@@ -26,11 +27,14 @@ TRADE_COLUMN_CONFIG = [
     ColumnConfig(name="Current Position", field_type="position")
 ]
 
+MAX_TRADE_ROWS = 10000
+
 class TradeWindow(BaseTableWindow):
     """A window to display trades, newest at the top, scrollable."""
 
-    def __init__(self, header_name, parent=None):
-        super().__init__(window_title_name=f"{header_name} Window", x_pos=100, y_pos=100, width=800, height=400)
+    def __init__(self, header_name, window_name="market_trade", parent=None):
+        x_pos, y_pos, width, height = get_window_position(window_name)
+        super().__init__(window_title_name=f"{header_name} Window", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
         self._header_name = header_name
         self.layout = QVBoxLayout(self)
         self.setLayout(self.layout)
@@ -60,10 +64,10 @@ class TradeWindow(BaseTableWindow):
             field_types=TRADE_FIELD_TYPES
         )
 
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> any:
         return None
 
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context):
+    def get_cell_color(self, col_config, value, data_obj, **context):
         return None
 
     def add_trade(self, trade: Trade):
@@ -82,7 +86,7 @@ class TradeWindow(BaseTableWindow):
             print(f"Error converting timestamp {trade.mTradeTime}: {e}")
             dt_str = str(trade.mTradeTime)
 
-        symbol_str = trade.mSymbol.decode('utf-8').rstrip('') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
+        symbol_str = trade.mSymbol.decode('utf-8').rstrip('\x00') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
         side_text = "Buy" if trade.mIsBuySide else "Sell"
 
         time_item = self.table_widget.create_styled_item(dt_str, "time")
@@ -101,3 +105,6 @@ class TradeWindow(BaseTableWindow):
         self.table_widget.setItem(0, 3, qty_item)
         self.table_widget.setItem(0, 4, price_item)
         self.table_widget.setItem(0, 5, position_item)
+
+        while self.table_widget.rowCount() > MAX_TRADE_ROWS:
+            self.table_widget.removeRow(self.table_widget.rowCount() - 1)

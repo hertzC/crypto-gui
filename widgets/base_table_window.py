@@ -7,6 +7,7 @@ from abc import ABC, ABCMeta, abstractmethod
 from PyQt6.QtWidgets import QWidget, QTableWidgetItem
 from PyQt6.QtGui import QColor
 
+from config.column_config import ColumnConfig
 from widgets.copyable_table_widget import CopyableTableWidget
 
 
@@ -61,7 +62,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         pass
     
     @abstractmethod
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config: ColumnConfig, data_obj, **context) -> any:
         """
         Get the value for a cell based on column configuration and data object.
         
@@ -71,7 +72,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             - Special transformations (e.g., multipliers)
         
         Args:
-            col_config: Column configuration tuple from COLUMN_CONFIG
+            col_config: ColumnConfig from COLUMN_CONFIG
             data_obj: The data object containing field values
             **context: Additional context (e.g., multiplier, related objects)
         
@@ -81,7 +82,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         pass
     
     @abstractmethod
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+    def get_cell_color(self, col_config: ColumnConfig, value, data_obj, **context) -> QColor | None:
         """
         Determine the background color for a cell.
         
@@ -90,7 +91,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             - Conditional colors based on value or data state
         
         Args:
-            col_config: Column configuration tuple from COLUMN_CONFIG
+            col_config: ColumnConfig from COLUMN_CONFIG
             value: The cell value (already computed)
             data_obj: The data object for conditional logic
             **context: Additional context for color determination
@@ -156,30 +157,3 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
                 return getattr(self, attr)
         raise NotImplementedError("Override get_table_widget() or use a standard attribute name")
     
-    # def populate_row(self, row_idx: int, data_obj, column_config: list, **context):
-    #     """
-    #     Populate a table row using the standard pattern.
-        
-    #     This is a convenience method that uses get_cell_value, get_cell_color,
-    #     and create_cell_item in sequence.
-        
-    #     Args:
-    #         row_idx: Row index in the table
-    #         data_obj: Data object for this row
-    #         column_config: List of column configuration tuples
-    #         **context: Additional context passed to all methods
-    #     """
-    #     table = self.get_table_widget()
-        
-    #     for col_idx, col_config in enumerate(column_config):
-    #         # Get value
-    #         value = self.get_cell_value(col_config, data_obj, **context)
-    #         if value is None:
-    #             continue
-            
-    #         # Get color
-    #         color = self.get_cell_color(col_config, value, data_obj, **context)
-            
-    #         # Create and set item
-    #         item = self.create_cell_item(value, col_config, color, **context)
-    #         table.setItem(row_idx, col_idx, item)

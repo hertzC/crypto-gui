@@ -20,8 +20,8 @@ WINDOW_LAYOUTS = {
         "description": "Base price and forward price display with interest rate plots"
     },
     "option_trading": {
-        "x": 100,
-        "y": 100,
+        "x": 148,
+        "y": 56,
         "width": 1320,
         "height": 650,
         "description": "Option trading interface with strike prices and Greeks"
@@ -34,22 +34,22 @@ WINDOW_LAYOUTS = {
         "description": "Execution control panel for quoter safety"
     },
     "log": {
-        "x": 910,
-        "y": 745,
-        "width": 460,
-        "height": 250,
+        "x": 915,
+        "y": 995,
+        "width": 498,
+        "height": 200,
         "description": "Execution activity log"
     },
     "risk": {
-        "x": 1375,
-        "y": 50,
-        "width": 500,
-        "height": 200,
+        "x": 1468,
+        "y": 56,
+        "width": 407,
+        "height": 198,
         "description": "Risk metrics by expiry with totals"
     },
     "parameter": {
-        "x": 1375,
-        "y": 500,
+        "x": 1415,
+        "y": 695,
         "width": 500,
         "height": 500,
         "description": "Vol retreat and width parameters configuration"
@@ -63,17 +63,31 @@ WINDOW_LAYOUTS = {
     },
     "fitted_vol_params": {
         "x": 0,
-        "y": 1000,
-        "width": 900,
-        "height": 600,
+        "y": 1025,
+        "width": 850,
+        "height": 170,
         "description": "Fitted volatility parameters with manual editing"
     },
     "fair_vol_params": {
         "x": 0,
-        "y": 500,
-        "width": 900,
-        "height": 600,
+        "y": 840,
+        "width": 850,
+        "height": 150,
         "description": "Fair volatility parameters (read-only)"
+    },
+    "market_trade": {
+        "x": 1243,
+        "y": 408,
+        "width": 672,
+        "height": 199,
+        "description": "Market trades display (newest at the top)"
+    },
+    "own_trade": {
+        "x": 838,
+        "y": 787,
+        "width": 608,
+        "height": 173,
+        "description": "Own trades display (newest at the top)"
     }
 }
 
@@ -141,3 +155,5 @@ PARAMETER_GEOMETRY = get_window_geometry("parameter")
 VOL_PLOTTING_GEOMETRY = get_window_geometry("vol_plotting")
 FITTED_VOL_PARAMS_GEOMETRY = get_window_geometry("fitted_vol_params")
 FAIR_VOL_PARAMS_GEOMETRY = get_window_geometry("fair_vol_params")
+MARKET_TRADE_GEOMETRY = get_window_geometry("market_trade")
+OWN_TRADE_GEOMETRY = get_window_geometry("own_trade")

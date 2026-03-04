@@ -1,3 +1,4 @@
+import time
 from PyQt6.QtWidgets import QVBoxLayout, QLabel, QHBoxLayout, QTableWidgetItem, QHeaderView, QScrollArea, QWidget
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QColor
@@ -29,6 +30,7 @@ class ParameterWindow(BaseTableWindow):
         super().__init__(window_title_name="Parameters", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
 
         # Initialize instance-level data storage (avoid mutable class-level defaults)
+        self._last_render_time = 0
         self.params_layout = {}
         self.width_data = {}  # {expiry: {col: value}}
         self.expiry_list = []
@@ -434,6 +436,11 @@ class ParameterWindow(BaseTableWindow):
         self.parameter_changed_signal.emit(message)
 
     def repaint_all(self, params, full_rebuild=False):
+        now = time.time()
+        if not full_rebuild and now - self._last_render_time < 1.0:
+            return
+        self._last_render_time = now
+
         for param_name, param_value in params.items():
             # Check if it's a vol retreat param (per expiry)
             expiry, col = self.parse_vol_retreat_param(param_name)

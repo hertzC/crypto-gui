@@ -10,6 +10,7 @@ Classes:
 
 import json
 import os
+import time
 from PyQt6.QtWidgets import (
     QWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout,
     QDoubleSpinBox, QCheckBox, QLabel, QDialog
@@ -55,23 +56,38 @@ class BaseVolParamsWindow(QWidget):
             window_name: Key for window layout config (default: "fair_vol_params")
         """
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self.setWindowFlags(Qt.WindowType.Window)
+        self._base_title = title
         x_pos, y_pos, width, height = get_window_position(window_name)
         self.setGeometry(x_pos, y_pos, width, height)
-        self.setWindowFlags(Qt.WindowType.Window)
-        self.resize(900, 200)
         
         # Store expiry dates (will be populated dynamically)
         self.expiry_dates = []  # List of expiry dates as integers
         
         # Store vol params data per expiry
         self.vol_params_data = {}  # {expiry: VolParamsUI object}
+        self._last_render_time = 0
         
         # Row index mapping: {expiry: row_index}
         self.expiry_to_row = {}
         
         # Setup UI
         self._setup_ui()
+
+    def moveEvent(self, event):
+        """Update window title with position when window is moved."""
+        super().moveEvent(event)
+        self._update_title_with_geometry()
+
+    def resizeEvent(self, event):
+        """Update window title with size when window is resized."""
+        super().resizeEvent(event)
+        self._update_title_with_geometry()
+
+    def _update_title_with_geometry(self):
+        """Update window title to show current geometry."""
+        geo = self.geometry()
+        self.setWindowTitle(f"{self._base_title} [{geo.x()}, {geo.y()}, {geo.width()}x{geo.height()}]")
     
     def _setup_ui(self):
         """Setup the main UI layout. Override in subclasses to add extra elements."""
@@ -153,23 +169,29 @@ class BaseVolParamsWindow(QWidget):
     def update_params(self, expiry, vol_params):
         """
         Update the parameters for a specific expiry.
-        
+
         Args:
             expiry: Expiry date (integer)
             vol_params: VolParamsUI object with mVolRef, mSlope, etc.
         """
         # Store the params
         self.vol_params_data[expiry] = vol_params
-        
+
         # Add expiry if not present
         if expiry not in self.expiry_dates:
             self.update_expiries(list(self.vol_params_data.keys()))
-        
+
+        # Throttle rendering to 1 second
+        now = time.time()
+        if now - self._last_render_time < 1.0:
+            return
+        self._last_render_time = now
+
         # Get row index for this expiry
         row_idx = self.expiry_to_row.get(expiry)
         if row_idx is None:
             return
-        
+
         # Update the cell values for this expiry
         self._update_row_values(row_idx, vol_params)
     

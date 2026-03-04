@@ -3,7 +3,7 @@ CopyableTableWidget: QTableWidget subclass with copy/paste functionality and for
 """
 
 from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QPushButton, QApplication, QHeaderView, QDialog
-from PyQt6.QtGui import QKeySequence, QShortcut, QFont
+from PyQt6.QtGui import QKeySequence, QShortcut, QFont, QBrush
 from PyQt6.QtCore import Qt
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
@@ -130,44 +130,45 @@ class CopyableTableWidget(QTableWidget):
             else:
                 return f"{value:.{decimal_places}f}"
     
-    def create_styled_item(self, value, field_type):
-        """
-        Create a QTableWidgetItem with proper formatting and styling based on field type.
-        
+    def _apply_style(self, item: QTableWidgetItem, value, field_type, reset: bool = False):
+        """Apply font and foreground color styling to a table item.
+
         Args:
-            value: The value to format
+            item: The table item to style
+            value: The cell value (used for RED_NEGATIVE check)
             field_type: Key into field_types dict
-        
-        Returns:
-            QTableWidgetItem with formatted text and applied styles
+            reset: If True, reset styles that don't apply (needed for item reuse)
         """
-        width, decimal_places, value_type, style, text_color = self.get_field_type_info(field_type)
-        
-        # Format the text
-        text = self.format_cell_value(value, field_type)
-        item = QTableWidgetItem(text)
-        
-        # Apply font styles
+        _, _, _, style, text_color = self.get_field_type_info(field_type)
+
         font = item.font()
-        if style & FontStyle.BOLD:
-            font.setBold(True)
-        if style & FontStyle.ITALIC:
-            font.setItalic(True)
-        if font.bold() or font.italic():
-            item.setFont(font)
-        
-        # Apply text color (RED_NEGATIVE takes precedence if value is negative)
+        font.setBold(bool(style & FontStyle.BOLD))
+        font.setItalic(bool(style & FontStyle.ITALIC))
+        item.setFont(font)
+
         if (style & FontStyle.RED_NEGATIVE) and isinstance(value, (int, float)) and value < 0:
             item.setForeground(Qt.GlobalColor.red)
         elif text_color is not None:
-            # Handle TextColor enum, Qt.GlobalColor, or QColor
             if isinstance(text_color, TextColor):
                 if text_color.value is not None:
                     item.setForeground(text_color.value)
+                elif reset:
+                    item.setForeground(QBrush())
             else:
                 item.setForeground(text_color)
-        
+        elif reset:
+            item.setForeground(QBrush())
+
+    def create_styled_item(self, value, field_type):
+        """Create a QTableWidgetItem with proper formatting and styling based on field type."""
+        item = QTableWidgetItem(self.format_cell_value(value, field_type))
+        self._apply_style(item, value, field_type)
         return item
+
+    def update_styled_item(self, item: QTableWidgetItem, value, field_type):
+        """Update an existing QTableWidgetItem with formatted text and styles."""
+        item.setText(self.format_cell_value(value, field_type))
+        self._apply_style(item, value, field_type, reset=True)
     
     def _configure_columns(self, column_config):
         """Set column widths and tooltips based on configuration."""

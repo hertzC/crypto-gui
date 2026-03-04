@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QAbstractItemView
 from config.window_layout_config import get_window_position
@@ -16,6 +16,8 @@ LOG_COLUMN_CONFIG = [
     ColumnConfig(name="Timestamp", field_type="timestamp"),
     ColumnConfig(name="Content", field_type="log_message")
 ]
+
+MAX_LOG_ROWS = 5000
 
 class LogWindow(BaseTableWindow):
     def __init__(self):
@@ -41,14 +43,14 @@ class LogWindow(BaseTableWindow):
             field_types=LOG_FIELD_TYPES
         )
 
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> any:
         return None
 
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context):
+    def get_cell_color(self, col_config, value, data_obj, **context):
         return None
 
     def append_log(self, message: str):
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         row = self.table_widget.rowCount()
         self.table_widget.insertRow(row)
 
@@ -61,4 +63,8 @@ class LogWindow(BaseTableWindow):
 
         self.table_widget.setItem(row, 0, timestamp_item)
         self.table_widget.setItem(row, 1, message_item)
+
+        while self.table_widget.rowCount() > MAX_LOG_ROWS:
+            self.table_widget.removeRow(0)
+
         self.table_widget.scrollToBottom()

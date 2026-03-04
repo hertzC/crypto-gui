@@ -1,7 +1,8 @@
-from PyQt6.QtWidgets import QVBoxLayout, QLabel, QTableWidgetItem
+import time
+from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem
 from PyQt6.QtCore import Qt
 from cpp_structs import RiskUpdateUI
-from PyQt6.QtGui import QFont, QColor
+from PyQt6.QtGui import QFont, QColor, QBrush
 
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
@@ -22,6 +23,8 @@ class RiskWindow(BaseTableWindow):
         self.expiries_added = []
         self.risk_data = {}  # {expiry: {field_name: value}}
         self.total_risk_data = {}  # {field_name: value}
+        self._last_data_hash = None
+        self._last_render_time = 0
 
         self.risk_layout = QVBoxLayout(self)
         
@@ -42,17 +45,17 @@ class RiskWindow(BaseTableWindow):
             field_types=FIELD_TYPES
         )
     
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> any:
         """Get the value for a risk field."""
         field_name = context.get('field_name')
         data_dict = context.get('data_dict', {})
         return data_dict.get(field_name)
     
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+    def get_cell_color(self, col_config, value, data_obj, **context) -> QColor | None:
         """Risk cells use default colors from field_type styling."""
         return None
     
-    def create_cell_item(self, value, col_config: tuple, color: QColor | None, **context) -> QTableWidgetItem:
+    def create_cell_item(self, value, col_config, color: QColor | None, **context) -> QTableWidgetItem:
         """Create a styled table item for risk values."""
         field_type = context.get('field_type', 'float')
         is_bold = context.get('is_bold', False)
@@ -82,85 +85,90 @@ class RiskWindow(BaseTableWindow):
 
     def _refresh_table(self):
         """Refresh the risk table display with current data (no data update, just redraw)."""
-        expiries = sorted(self.risk_data.keys())
-        self.table_widget.setRowCount(len(expiries) + 1)  # +1 for Total row
+        self.table_widget.setUpdatesEnabled(False)
+        try:
+            expiries = sorted(self.risk_data.keys())
+            self.table_widget.setRowCount(len(expiries) + 1)  # +1 for Total row
 
-        expiry_color = RISK_COLUMN_CONFIG[0].color
+            expiry_color = RISK_COLUMN_CONFIG[0].color
 
-        for row, expiry in enumerate(expiries):
-            self._populate_row(row, str(expiry), self.risk_data.get(expiry, {}), expiry_color, is_bold=False)
+            for row, expiry in enumerate(expiries):
+                self._populate_row(row, str(expiry), self.risk_data.get(expiry, {}), expiry_color, is_bold=False)
 
-        self._populate_row(len(expiries), "Total", self.total_risk_data, expiry_color, is_bold=True)
+            self._populate_row(len(expiries), "Total", self.total_risk_data, expiry_color, is_bold=True)
+        finally:
+            self.table_widget.setUpdatesEnabled(True)
 
     def _populate_row(self, row: int, expiry_label: str, data: dict, expiry_color, is_bold: bool):
         """Populate a single row in the risk table."""
         for col_idx, col_config in enumerate(RISK_COLUMN_CONFIG):
-            display_name = col_config.name
             field_type = col_config.field_type
             field_name = col_config.field_name
             color = col_config.color
 
             value = expiry_label if field_name is None else data.get(field_name)
 
-            item = self.table_widget.create_styled_item(value, field_type) if value is not None else QTableWidgetItem("-")
+            item = self.table_widget.item(row, col_idx)
+            if value is None:
+                if item is None:
+                    item = QTableWidgetItem("-")
+                    self.table_widget.setItem(row, col_idx, item)
+                else:
+                    item.setText("-")
+                    item.setForeground(QBrush())
+            else:
+                if item is None:
+                    item = self.table_widget.create_styled_item(value, field_type)
+                    self.table_widget.setItem(row, col_idx, item)
+                else:
+                    self.table_widget.update_styled_item(item, value, field_type)
 
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
 
             if is_bold:
                 item.setFont(self.bold_font)
+            else:
+                font = item.font()
+                font.setBold(False)
+                item.setFont(font)
 
             cell_color = expiry_color if field_name is None else color
             if cell_color is not None:
                 item.setBackground(cell_color)
+            else:
+                item.setBackground(QBrush())
 
-            self.table_widget.setItem(row, col_idx, item)
+    def _extract_risk_fields(self, data_obj) -> dict:
+        """Extract field values from a risk data object using RISK_COLUMN_CONFIG."""
+        result = {}
+        for col_config in RISK_COLUMN_CONFIG:
+            field_name = col_config.field_name
+            if field_name is None:
+                continue
+            if col_config.calculator is not None:
+                result[field_name] = col_config.calculator(data_obj)
+            elif col_config.name in CALCULATED_FIELDS:
+                result[field_name] = CALCULATED_FIELDS[col_config.name](data_obj.mDelta, data_obj.mCashDelta, data_obj.mGamma)
+            else:
+                result[field_name] = getattr(data_obj, field_name)
+        return result
 
     def update_risk(self, risk_update: RiskUpdateUI):
         """Update risk data from incoming update and refresh table."""
-        num_expiries = risk_update.mCount
-        total = risk_update.mTotalRiskInfo
+        now = time.time()
+        if now - self._last_render_time < 1.0:
+            return
+        self._last_render_time = now
 
-        # Parse and cache expiry data
-        for row in range(num_expiries):
+        data_hash = hash(risk_update.pack())
+        if data_hash == self._last_data_hash:
+            return
+        self._last_data_hash = data_hash
+
+        for row in range(risk_update.mCount):
             expiry_risk = risk_update.mRiskInfo[row]
             expiry = int(expiry_risk.mExpiryDate)
+            self.risk_data[expiry] = self._extract_risk_fields(expiry_risk)
 
-            if expiry not in self.risk_data:
-                self.risk_data[expiry] = {}
-
-            # Cache all field values using named access
-            for col_config in RISK_COLUMN_CONFIG:
-                field_name = col_config.field_name
-                display_name = col_config.name
-
-                if field_name is None:
-                    continue
-                elif col_config.calculator is not None:
-                    # Use calculator function from ColumnConfig
-                    value = col_config.calculator(expiry_risk)
-                elif display_name in CALCULATED_FIELDS:
-                    # Backwards compatibility with CALCULATED_FIELDS dict
-                    value = CALCULATED_FIELDS[display_name](expiry_risk.mDelta, expiry_risk.mCashDelta, expiry_risk.mGamma)
-                else:
-                    value = getattr(expiry_risk, field_name)
-                self.risk_data[expiry][field_name] = value
-
-        # Cache total row data using named access
-        for col_config in RISK_COLUMN_CONFIG:
-            field_name = col_config.field_name
-            display_name = col_config.name
-
-            if field_name is None:
-                continue
-            elif col_config.calculator is not None:
-                # Use calculator function from ColumnConfig
-                value = col_config.calculator(total)
-            elif display_name in CALCULATED_FIELDS:
-                # Backwards compatibility with CALCULATED_FIELDS dict
-                value = CALCULATED_FIELDS[display_name](total.mDelta, total.mCashDelta, total.mGamma)
-            else:
-                value = getattr(total, field_name)
-            self.total_risk_data[field_name] = value
-
-        # Refresh display
+        self.total_risk_data = self._extract_risk_fields(risk_update.mTotalRiskInfo)
         self._refresh_table()
