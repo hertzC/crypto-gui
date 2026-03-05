@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import QWidget, QTableWidgetItem, QVBoxLayout
 from PyQt6.QtCore import Qt
 
 from widgets.copyable_table_widget import CopyableTableWidget
-from widgets.render_throttler import RenderThrottler
 from config.vol_params_config import FIELD_TYPES, COLUMN_CONFIG
 from config.window_layout_config import get_window_position
 
@@ -55,7 +54,10 @@ class BaseVolParamsWindow(QWidget):
         
         # Store vol params data per expiry
         self.vol_params_data = {}  # {expiry: VolParamsUI object}
-        self._render_throttler = RenderThrottler(interval=1.0)
+        # NOTE: No throttling here — update_params() is called in a tight loop
+        # for ALL expiries from a single VOL_FITTING_UPDATE message. Any per-call
+        # throttle would skip all but the first expiry. Throttling happens at the
+        # gui.py level via _should_process() instead.
         
         # Row index mapping: {expiry: row_index}
         self.expiry_to_row = {}
@@ -169,9 +171,6 @@ class BaseVolParamsWindow(QWidget):
         # Add expiry if not present
         if expiry not in self.expiry_dates:
             self.update_expiries(list(self.vol_params_data.keys()))
-
-        if not self._render_throttler.should_render():
-            return
 
         # Get row index for this expiry
         row_idx = self.expiry_to_row.get(expiry)

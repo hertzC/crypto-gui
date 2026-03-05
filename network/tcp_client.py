@@ -14,7 +14,7 @@ class TCPClient(QObject):
         super().__init__()
         self.host = host
         self.port = int(port)
-        self.pending_data = []
+        self.pending_data = bytearray()
 
     @pyqtSlot()
     def start_connection(self):
@@ -37,19 +37,17 @@ class TCPClient(QObject):
     def read_data(self):
         data = self.socket.readAll().data()
         self.pending_data.extend(data)
-        while True:
-            if len(self.pending_data) < UIHeader.size:
-                return
-            header_bytes = self.pending_data[:UIHeader.size]
+        while len(self.pending_data) >= UIHeader.size:
             ui_header = UIHeader()
-            ui_header.unpack(bytes(header_bytes))
+            ui_header.unpack(bytes(self.pending_data[:UIHeader.size]))
             _logger.debug("Parsing header: %d %d", ui_header.message_code, ui_header.message_length)
             packet_length = ui_header.message_length
-            if len(self.pending_data) < packet_length + UIHeader.size:
+            total = packet_length + UIHeader.size
+            if len(self.pending_data) < total:
                 return
-            packet = self.pending_data[:packet_length + UIHeader.size]
-            self.tcp_data_received.emit(bytes(packet))
-            self.pending_data = self.pending_data[packet_length + UIHeader.size:]
+            packet = bytes(self.pending_data[:total])
+            self.tcp_data_received.emit(packet)
+            del self.pending_data[:total]
 
     @pyqtSlot(QTcpSocket.SocketError)
     def on_error(self, socket_error):
@@ -62,4 +60,3 @@ class TCPClient(QObject):
         message = message + "/"
         self.socket.write(message.encode('utf-8'))
         _logger.debug("Sent message to router: %s", message)
-
