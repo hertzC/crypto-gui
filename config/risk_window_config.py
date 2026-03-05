@@ -4,20 +4,19 @@ Defines column layout, field types, and formatting rules for risk display
 """
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
 from widgets.field_types import ValueType, FontStyle
 from config.column_config import ColumnConfig, display_column, calculated_column
+from config.palette import COL_EXPIRY, COL_CASH_DELTA
 
-# Field type definitions for consistent formatting
-# Format: field_type: (width, decimal_places, value_type, style, text_color)
+# Field type definitions: (value_type, style, text_color)
 FIELD_TYPES = {
-    "expiry":   (68, 0, ValueType.STRING, FontStyle.BOLD,                             None),
-    "delta":    (45, 2, ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
-    "cash":     (60, 0, ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
-    "gamma":    (60, 0, ValueType.FLOAT,  FontStyle.THOUSANDS,                         None),
-    "theta":    (45, 0, ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
-    "vega":     (45, 0, ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
-    "risk":     (55, 2, ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
+    "expiry":   (ValueType.STRING, FontStyle.BOLD,                              None),
+    "delta":    (ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
+    "cash":     (ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
+    "gamma":    (ValueType.FLOAT,  FontStyle.THOUSANDS,                          None),
+    "theta":    (ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
+    "vega":     (ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
+    "risk":     (ValueType.FLOAT,  FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE, None),
 }
 
 # Helper function for calculated cash gamma
@@ -28,60 +27,41 @@ def calculate_cash_gamma(delta, cash_delta, gamma):
 # Column configuration for risk table using ColumnConfig dataclass
 RISK_COLUMN_CONFIG = [
     display_column(
-        name="Expiry",
-        field_type="expiry",
-        field_name=None,  # Special column populated separately
-        color=QColor(Qt.GlobalColor.yellow),
-        tooltip="Expiry date"
+        name="Expiry", field_type="expiry", field_name=None,
+        width=68, decimals=0, color=COL_EXPIRY, tooltip="Expiry date"
     ),
     display_column(
-        name="Delta",
-        field_type="delta",
-        field_name="mDelta",
-        tooltip="Delta exposure"
+        name="Delta", field_type="delta", field_name="mDelta",
+        width=45, decimals=2, tooltip="Delta exposure"
     ),
     display_column(
-        name="C. Delta",
-        field_type="cash",
-        field_name="mCashDelta",
-        color=QColor(Qt.GlobalColor.cyan),
-        tooltip="Cash delta exposure"
+        name="C. Delta", field_type="cash", field_name="mCashDelta",
+        width=60, decimals=0, color=COL_CASH_DELTA, tooltip="Cash delta exposure"
     ),
     calculated_column(
-        name="C. Gamma",
-        field_type="gamma",
+        name="C. Gamma", field_type="gamma",
         calculator=lambda obj: calculate_cash_gamma(obj.mDelta, obj.mCashDelta, obj.mGamma),
-        tooltip="Gamma exposure"
+        width=60, decimals=0, tooltip="Gamma exposure"
     ),
     display_column(
-        name="Theta",
-        field_type="theta",
-        field_name="mTheta",
-        tooltip="Theta (time decay)"
+        name="Theta", field_type="theta", field_name="mTheta",
+        width=45, decimals=0, tooltip="Theta (time decay)"
     ),
     display_column(
-        name="Vega",
-        field_type="vega",
-        field_name="mVega",
-        tooltip="Vega (volatility sensitivity)"
+        name="Vega", field_type="vega", field_name="mVega",
+        width=45, decimals=0, tooltip="Vega (volatility sensitivity)"
     ),
     display_column(
-        name="Slope Risk",
-        field_type="risk",
-        field_name="mSlopeRisk",
-        tooltip="Volatility slope risk"
+        name="Slope Risk", field_type="risk", field_name="mSlopeRisk",
+        width=55, decimals=2, tooltip="Volatility slope risk"
     ),
     display_column(
-        name="CC Risk",
-        field_type="risk",
-        field_name="mCallCurvatureRisk",
-        tooltip="Call curvature risk"
+        name="CC Risk", field_type="risk", field_name="mCallCurvatureRisk",
+        width=55, decimals=2, tooltip="Call curvature risk"
     ),
     display_column(
-        name="PC Risk",
-        field_type="risk",
-        field_name="mPutCurvatureRisk",
-        tooltip="Put curvature risk"
+        name="PC Risk", field_type="risk", field_name="mPutCurvatureRisk",
+        width=55, decimals=2, tooltip="Put curvature risk"
     ),
 ]
 

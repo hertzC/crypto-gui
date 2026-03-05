@@ -7,6 +7,8 @@ Provides a stacked layout that can switch between:
 """
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QDoubleSpinBox, QStackedWidget
+from config.palette import SPINBOX_INCREMENT_BORDER, SPINBOX_INCREMENT_FOCUS
+from config.fonts import FONT_SIZE_SPINBOX
 
 
 class DualSpinBoxWidget(QWidget):
@@ -28,7 +30,7 @@ class DualSpinBoxWidget(QWidget):
         # Value spinbox (index 0)
         self.value_spinbox = QDoubleSpinBox()
         self.value_spinbox.setDecimals(decimals)
-        self.value_spinbox.setStyleSheet("font-size: 8pt;")
+        self.value_spinbox.setStyleSheet(f"font-size: {FONT_SIZE_SPINBOX}pt;")
         self.stack.addWidget(self.value_spinbox)
         
         # Increment spinbox (index 1)
@@ -36,16 +38,16 @@ class DualSpinBoxWidget(QWidget):
         self.increment_spinbox.setDecimals(6)
         self.increment_spinbox.setRange(0.000001, 10)
         self.increment_spinbox.setSingleStep(0.001)
-        self.increment_spinbox.setStyleSheet("""
-            QDoubleSpinBox {
-                border: 2px solid #FF9800;
+        self.increment_spinbox.setStyleSheet(f"""
+            QDoubleSpinBox {{
+                border: 2px solid {SPINBOX_INCREMENT_BORDER};
                 border-radius: 3px;
                 padding: 1px;
-                font-size: 8pt;
-            }
-            QDoubleSpinBox:focus {
-                border: 2px solid #F57C00;
-            }
+                font-size: {FONT_SIZE_SPINBOX}pt;
+            }}
+            QDoubleSpinBox:focus {{
+                border: 2px solid {SPINBOX_INCREMENT_FOCUS};
+            }}
         """)
         self.stack.addWidget(self.increment_spinbox)
         

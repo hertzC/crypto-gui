@@ -3,6 +3,7 @@ import json
 import time
 import traceback
 import os
+from datetime import datetime, timezone
 import psutil
 from PyQt6.QtWidgets import (
     QApplication,
@@ -11,7 +12,8 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QWidget,
-    QVBoxLayout
+    QVBoxLayout,
+    QHBoxLayout
 )
 from PyQt6.QtCore import QThread, pyqtSignal, QEvent
 from PyQt6.QtGui import QAction
@@ -89,6 +91,7 @@ class MultiWindowGUI(QMainWindow):
 
         # Per-message-type throttle timestamps
         self._msg_throttle = {}
+        self._last_server_ts = 0
 
         self.state_manager = GUIStateManager()
 
@@ -103,15 +106,40 @@ class MultiWindowGUI(QMainWindow):
         self.setWindowTitle("GUI Control")
         central_widget = QWidget()
         layout = QVBoxLayout(central_widget)
-        layout.addWidget(QLabel("Window Manager"))
-        layout.addWidget(QLabel("Use View menu to open/close windows."))
-        save_layout_btn = QPushButton("Save Layout")
-        save_layout_btn.clicked.connect(self._on_save_layout)
-        layout.addWidget(save_layout_btn)
+        layout.setContentsMargins(6, 4, 6, 4)
+        layout.setSpacing(2)
+        from config.fonts import FONT_SIZE_STATUS_TIME, FONT_SIZE_STATUS_LABEL
+        self._server_time_label = QLabel("\U0001f552 --:--:--")
+        self._server_time_label.setStyleSheet(f"font-weight: bold; font-size: {FONT_SIZE_STATUS_TIME}pt;")
+        layout.addWidget(self._server_time_label)
+
+        # Status row: TCP | Quoter | DMS
+        status_layout = QHBoxLayout()
+        status_layout.setSpacing(8)
+        self._tcp_status_label = QLabel("\u25cf Connecting")
+        self._tcp_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        status_layout.addWidget(self._tcp_status_label)
+
+        self._quoter_status_label = QLabel("Q: OFF")
+        self._quoter_status_label.setStyleSheet(f"color: #b04040; font-size: {FONT_SIZE_STATUS_LABEL}pt; font-weight: bold;")
+        status_layout.addWidget(self._quoter_status_label)
+
+        self._dms_status_label = QLabel("DMS: --")
+        self._dms_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        status_layout.addWidget(self._dms_status_label)
+        status_layout.addStretch()
+
+        layout.addLayout(status_layout)
         layout.addStretch()
         self.setCentralWidget(central_widget)
-        self.resize(320, 120)
+        self.move(0, 0)
+        self.resize(220, 100)
         self.show()
+
+        # Wire status signals
+        self.tcp_client.connection_status_changed.connect(self._on_tcp_status_changed)
+        self.execution_window.quoter_toggled.connect(self._on_quoter_status_changed)
+        self.execution_window.countdown_updated.connect(self._on_dms_updated)
 
     def _register_windows(self):
         self._window_registry = {
@@ -187,6 +215,8 @@ class MultiWindowGUI(QMainWindow):
         }
 
     def _setup_view_menu(self):
+        save_action = self.menuBar().addAction("Save Layout")
+        save_action.triggered.connect(self._on_save_layout)
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
@@ -300,6 +330,27 @@ class MultiWindowGUI(QMainWindow):
     def send_message_to_router(self, message):
         self.send_tcp_data_signal.emit(message)
 
+    def _on_tcp_status_changed(self, connected: bool):
+        from config.fonts import FONT_SIZE_STATUS_LABEL
+        if connected:
+            self._tcp_status_label.setText("\u25cf Connected")
+            self._tcp_status_label.setStyleSheet(f"color: #40b040; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        else:
+            self._tcp_status_label.setText("\u25cf Disconnected")
+            self._tcp_status_label.setStyleSheet(f"color: #b04040; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+
+    def _on_quoter_status_changed(self, is_on: bool):
+        from config.fonts import FONT_SIZE_STATUS_LABEL
+        if is_on:
+            self._quoter_status_label.setText("Q: ON")
+            self._quoter_status_label.setStyleSheet(f"color: #40b040; font-size: {FONT_SIZE_STATUS_LABEL}pt; font-weight: bold;")
+        else:
+            self._quoter_status_label.setText("Q: OFF")
+            self._quoter_status_label.setStyleSheet(f"color: #b04040; font-size: {FONT_SIZE_STATUS_LABEL}pt; font-weight: bold;")
+
+    def _on_dms_updated(self, countdown_text: str):
+        self._dms_status_label.setText(f"DMS: {countdown_text}")
+
     def _on_quoter_toggled(self, is_on: bool):
         self.send_message_to_router(f"global-trade${'true' if is_on else 'false'}")
 
@@ -335,6 +386,12 @@ class MultiWindowGUI(QMainWindow):
             header_bytes = data[:UIHeader.size]
             ui_header = UIHeader()
             ui_header.unpack(header_bytes)
+
+            # Update server time display (throttled to 1/sec)
+            if ui_header.timestamp and ui_header.timestamp != self._last_server_ts:
+                self._last_server_ts = ui_header.timestamp
+                dt = datetime.fromtimestamp(ui_header.timestamp, tz=timezone.utc)
+                self._server_time_label.setText(f"\U0001f552 {dt.strftime('%H:%M:%S')} UTC")
 
             # Always process metadata (rare, important)
             if ui_header.message_code == UI_MSG_TYPE_METADATA_UPDATE:
@@ -407,6 +464,13 @@ class MultiWindowGUI(QMainWindow):
             self.risk_window.update()
 
 if __name__ == "__main__":
+    from PyQt6.QtGui import QFont
+    from config.theme import DARK_THEME
+    from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HINTING
     app = QApplication(sys.argv)
+    font = QFont(FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT)
+    font.setHintingPreference(HINTING)
+    app.setFont(font)
+    app.setStyleSheet(DARK_THEME)
     gui = MultiWindowGUI()
     sys.exit(app.exec())

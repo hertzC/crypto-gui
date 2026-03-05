@@ -89,9 +89,7 @@ class BaseVolParamsWindow(QWidget):
         self.table_widget = CopyableTableWidget(
             column_config=COLUMN_CONFIG,
             field_types=FIELD_TYPES,
-            row_size=22,
-            font_size=8,
-            header_font_size=8
+            row_size=22
         )
         
         # Make table read-only by default
@@ -205,8 +203,7 @@ class BaseVolParamsWindow(QWidget):
                     value = getattr(vol_params, field_name)
                     item = self.table_widget.item(row_idx, col_idx)
                     if item:
-                        # Get decimal places from field type config
-                        decimals = FIELD_TYPES.get(field_type, (60, 4))[1]
+                        decimals = col_config.decimals or 0
                         item.setText(f"{value:.{decimals}f}")
                 except (AttributeError, KeyError):
                     # Field not supported yet in VolParamsUI struct, leave empty
@@ -216,16 +213,21 @@ class BaseVolParamsWindow(QWidget):
 
     def save_state(self) -> dict:
         geo = self.geometry()
-        return {
+        state = {
             "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
             "visible": self.isVisible(),
             "settings": self._save_settings(),
         }
+        if hasattr(self, 'table_widget'):
+            state["column_widths"] = self.table_widget.save_column_widths()
+        return state
 
     def restore_state(self, state: dict):
         if "geometry" in state:
             g = state["geometry"]
             self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "column_widths" in state and hasattr(self, 'table_widget'):
+            self.table_widget.restore_column_widths(state["column_widths"])
         if "settings" in state:
             self._restore_settings(state["settings"])
 

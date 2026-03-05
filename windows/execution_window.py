@@ -55,6 +55,7 @@ class ActivityEventFilter(QObject):
 
 class ExecutionWindow(BaseTableWindow):
     quoter_toggled = pyqtSignal(bool)
+    countdown_updated = pyqtSignal(str)
     timeout_triggered = pyqtSignal()
     cancel_quotes_requested = pyqtSignal()
 
@@ -80,8 +81,6 @@ class ExecutionWindow(BaseTableWindow):
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
             column_config=CONTROL_COLUMN_CONFIG,
-            font_size=8,
-            header_font_size=8,
             field_types=CONTROL_FIELD_TYPES
         )
 
@@ -234,6 +233,7 @@ class ExecutionWindow(BaseTableWindow):
             countdown_text = f"{self._remaining_seconds}s"
         self.status_label.setText(status_text)
         self.countdown_label.setText(countdown_text)
+        self.countdown_updated.emit(countdown_text)
 
     def _append_log(self, message: str):
         if self._log_window is not None:

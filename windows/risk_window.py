@@ -65,7 +65,8 @@ class RiskWindow(BaseTableWindow):
         field_type = context.get('field_type', 'float')
         is_bold = context.get('is_bold', False)
         
-        item = self.table_widget.create_styled_item(value, field_type) if value is not None else QTableWidgetItem("-")
+        decimals = getattr(col_config, 'decimals', 0) or 0
+        item = self.table_widget.create_styled_item(value, field_type, decimals=decimals) if value is not None else QTableWidgetItem("-")
         
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
         
@@ -120,10 +121,10 @@ class RiskWindow(BaseTableWindow):
                     item.setForeground(QBrush())
             else:
                 if item is None:
-                    item = self.table_widget.create_styled_item(value, field_type)
+                    item = self.table_widget.create_styled_item(value, field_type, decimals=col_config.decimals or 0)
                     self.table_widget.setItem(row, col_idx, item)
                 else:
-                    self.table_widget.update_styled_item(item, value, field_type)
+                    self.table_widget.update_styled_item(item, value, field_type, decimals=col_config.decimals or 0)
 
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
 

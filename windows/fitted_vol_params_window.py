@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox, QCheckBox, QLabel, QDialog
 )
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QKeySequence, QShortcut, QColor
+from PyQt6.QtGui import QKeySequence, QShortcut
 
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.dual_spinbox_widget import DualSpinBoxWidget
@@ -21,6 +21,10 @@ from config.vol_params_config import (
     FIELD_TYPES, COLUMN_CONFIG, COLUMN_RANGES,
     COLUMN_TO_FIELD, get_spinbox_columns)
 from windows.vol_params_window import BaseVolParamsWindow
+from config.palette import (
+    CELL_BULK_ROW, SPINBOX_BULK_BG, SPINBOX_BULK_BORDER, SPINBOX_INCREMENT_FOCUS,
+    STATUS_MODE_NORMAL, STATUS_MODE_INCREMENT, THEME_SUBTEXT,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -107,9 +111,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
         self.table_widget = CopyableTableWidget(
             column_config=COLUMN_CONFIG,
             field_types=FIELD_TYPES,
-            row_size=22,
-            font_size=8,
-            header_font_size=8
+            row_size=22
         )
 
         layout.addWidget(self.table_widget)
@@ -121,8 +123,9 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
         self.status_layout.addWidget(self.mode_label)
         self.status_layout.addStretch()
 
+        from config.fonts import FONT_SIZE_SPINBOX
         self.shortcut_label = QLabel("Ctrl+I: Increment View | Ctrl+B: Bulk Increment | Esc: Normal Mode")
-        self.shortcut_label.setStyleSheet("font-size: 8pt; color: gray;")
+        self.shortcut_label.setStyleSheet(f"font-size: {FONT_SIZE_SPINBOX}pt; color: {THEME_SUBTEXT};")
         self.status_layout.addWidget(self.shortcut_label)
 
         layout.addLayout(self.status_layout)
@@ -147,11 +150,11 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
 
         if self.current_mode == self.MODE_NORMAL:
             self.mode_label.setStyleSheet(
-                "font-weight: bold; padding: 2px 8px; background-color: #4CAF50; color: white; border-radius: 3px;"
+                f"font-weight: bold; padding: 2px 8px; background-color: {STATUS_MODE_NORMAL}; color: white; border-radius: 3px;"
             )
         else:
             self.mode_label.setStyleSheet(
-                "font-weight: bold; padding: 2px 8px; background-color: #FF9800; color: white; border-radius: 3px;"
+                f"font-weight: bold; padding: 2px 8px; background-color: {STATUS_MODE_INCREMENT}; color: white; border-radius: 3px;"
             )
 
         self.mode_label.setText(f"Mode: {mode_text}")
@@ -225,29 +228,30 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 # Expiry column gets an empty read-only cell with bulk row styling
                 item = QTableWidgetItem("")
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                item.setBackground(QColor("#FFE0B2"))
+                item.setBackground(CELL_BULK_ROW)
                 self.table_widget.setItem(row, col_idx, item)
             elif is_spinbox:
                 # Create bulk increment spinbox
                 step_value = self.bulk_increment_values.get(col_name, 0.01)
-                decimals = FIELD_TYPES.get(field_type, (60, 4))[1]
+                decimals = col_config.decimals or 0
                 spinbox = QDoubleSpinBox()
                 spinbox.setDecimals(decimals)
                 spinbox.setRange(-100, 100)
                 spinbox.setValue(step_value)
                 spinbox.setSingleStep(step_value)
-                spinbox.setStyleSheet("""
-                    QDoubleSpinBox {
-                        background-color: #FFE0B2;
-                        border: 2px solid #FF9800;
+                from config.fonts import FONT_SIZE_SPINBOX as _SPINBOX_SIZE
+                spinbox.setStyleSheet(f"""
+                    QDoubleSpinBox {{
+                        background-color: {SPINBOX_BULK_BG};
+                        border: 2px solid {SPINBOX_BULK_BORDER};
                         border-radius: 3px;
                         padding: 2px;
                         font-weight: bold;
-                        font-size: 8pt;
-                    }
-                    QDoubleSpinBox:focus {
-                        border: 2px solid #F57C00;
-                    }
+                        font-size: {_SPINBOX_SIZE}pt;
+                    }}
+                    QDoubleSpinBox:focus {{
+                        border: 2px solid {SPINBOX_INCREMENT_FOCUS};
+                    }}
                 """)
 
                 spinbox.setProperty("last_value", step_value)
@@ -261,7 +265,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 # Non-spinbox columns get an empty styled cell
                 item = QTableWidgetItem("")
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                item.setBackground(QColor("#FFE0B2"))
+                item.setBackground(CELL_BULK_ROW)
                 self.table_widget.setItem(row, col_idx, item)
 
     def _on_bulk_spinbox_changed(self, col_name, new_value, spinbox):
@@ -340,7 +344,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
 
             elif is_spinbox:
                 # Create dual spinbox widget with config-based decimals
-                decimals = FIELD_TYPES.get(field_type, (60, 4))[1]
+                decimals = col_config.decimals or 0
                 dual_widget = DualSpinBoxWidget(decimals=decimals)
 
                 # Configure value spinbox

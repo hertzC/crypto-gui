@@ -128,15 +128,15 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         """
         # Support both ColumnConfig dataclass and legacy tuple format
         if hasattr(col_config, 'field_type'):
-            # ColumnConfig dataclass
             field_type = col_config.field_type
+            decimals = getattr(col_config, 'decimals', 0) or 0
         else:
-            # Legacy tuple format (index 1 is field_type)
             field_type = col_config[1]
+            decimals = 0
 
         # Create styled item using the table widget's formatter
         table = self.get_table_widget()
-        item = table.create_styled_item(value, field_type)
+        item = table.create_styled_item(value, field_type, decimals=decimals)
 
         # Apply background color if provided
         if color is not None:
@@ -175,17 +175,29 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
     def save_state(self) -> dict:
         """Return serializable state dict. Override _save_settings for window-specific state."""
         geo = self.geometry()
-        return {
+        state = {
             "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
             "visible": self.isVisible(),
             "settings": self._save_settings(),
         }
+        try:
+            table = self.get_table_widget()
+            state["column_widths"] = table.save_column_widths()
+        except (NotImplementedError, AttributeError):
+            pass
+        return state
 
     def restore_state(self, state: dict):
         """Restore from state dict. Override _restore_settings for window-specific state."""
         if "geometry" in state:
             g = state["geometry"]
             self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "column_widths" in state:
+            try:
+                table = self.get_table_widget()
+                table.restore_column_widths(state["column_widths"])
+            except (NotImplementedError, AttributeError):
+                pass
         if "settings" in state:
             self._restore_settings(state["settings"])
 

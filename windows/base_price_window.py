@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
+import pyqtgraph as pg
 from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
 from PyQt6.QtGui import QFont, QCursor, QColor, QBrush
 
@@ -11,6 +12,7 @@ from widgets.render_throttler import RenderThrottler
 from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 from config.window_layout_config import get_window_position
+from config.palette import PLOT_BACKGROUND, PLOT_FOREGROUND
 
 
 class BasePriceWindow(BaseTableWindow):
@@ -58,7 +60,10 @@ class BasePriceWindow(BaseTableWindow):
             'bottom': DateAxisItem(orientation='bottom'),
             'left': PercentAxis(orientation='left')
         })
-        rate_plot.setBackground('w')
+        rate_plot.setBackground(PLOT_BACKGROUND)
+        for axis in ['bottom', 'left']:
+            rate_plot.getPlotItem().getAxis(axis).setPen(PLOT_FOREGROUND)
+            rate_plot.getPlotItem().getAxis(axis).setTextPen(PLOT_FOREGROUND)
         rate_plot.showGrid(x=True, y=True, alpha=0.3)
         # Axis labels and disable auto SI prefix scaling on axes
         rate_plot.setLabel('bottom', 'Expiry Date')
@@ -70,11 +75,12 @@ class BasePriceWindow(BaseTableWindow):
         return rate_plot
 
     def create_table_widget(self) -> CopyableTableWidget:
+        from config.fonts import FONT_SIZE_TABLE_LARGE
         return CopyableTableWidget(
             column_config=COLUMN_CONFIG,
             row_size=20,
-            font_size=10,
-            background_color="white",
+            font_size=FONT_SIZE_TABLE_LARGE,
+            background_color=PLOT_BACKGROUND,
             field_types=FIELD_TYPES,
         )
 
@@ -111,8 +117,7 @@ class BasePriceWindow(BaseTableWindow):
     def update_base_price(self, base_price: BasePriceUI):
         if not self._render_throttler.should_render():
             return
-        self.table_widget.setUpdatesEnabled(False)
-        try:
+        with self.batch_table_updates():
             for expiry in range(base_price.mCount):
                 self.data[base_price.mBasePriceExpiry[expiry].mExpiryDate] = base_price.mBasePriceExpiry[expiry]
             if self.table_widget.rowCount() < len(self.data):
@@ -137,10 +142,10 @@ class BasePriceWindow(BaseTableWindow):
 
                     item = self.table_widget.item(index, col_idx)
                     if item is None:
-                        item = self.table_widget.create_styled_item(value, col_config.field_type)
+                        item = self.table_widget.create_styled_item(value, col_config.field_type, decimals=col_config.decimals or 0)
                         self.table_widget.setItem(index, col_idx, item)
                     else:
-                        self.table_widget.update_styled_item(item, value, col_config.field_type)
+                        self.table_widget.update_styled_item(item, value, col_config.field_type, decimals=col_config.decimals or 0)
 
                     if cell_color is not None:
                         item.setBackground(cell_color)
@@ -172,8 +177,6 @@ class BasePriceWindow(BaseTableWindow):
             self._x_timestamps = x_timestamps
             self._annualized_rates = annualized_rate_list
             self._actual_rates = actual_rate_list
-        finally:
-            self.table_widget.setUpdatesEnabled(True)
 
     def _on_rate_plot_mouse_moved(self, pos):
         # Show tooltip when hovering near a scatter point
@@ -219,8 +222,9 @@ class BasePriceWindow(BaseTableWindow):
             date_str = dt.strftime('%Y-%m-%d')
         except Exception:
             date_str = str(ts)
-        ann_dec = FIELD_TYPES.get('annualized_rate', (0, 2, ''))[1]
-        act_dec = FIELD_TYPES.get('actual_rate', (0, 2, ''))[1]
+        # Decimals from COLUMN_CONFIG (both are percentage with 2dp)
+        ann_dec = next((c.decimals for c in COLUMN_CONFIG if c.field_type == 'annualized_rate' and c.decimals is not None), 2)
+        act_dec = next((c.decimals for c in COLUMN_CONFIG if c.field_type == 'actual_rate' and c.decimals is not None), 2)
         if series == 'Annualized':
             val = self._annualized_rates[idx] if idx < len(self._annualized_rates) else None
             text = f"{date_str}\nAnnualized: {val*100:.{ann_dec}f}%" if val is not None else f"{date_str}\nAnnualized: N/A"

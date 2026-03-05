@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
 from widgets.column_visibility_dialog import ColumnVisibilityDialog
+from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HEADER_SIZE_DEFAULT, HINTING
 
 
 class CopyableTableWidget(QTableWidget):
@@ -16,8 +17,8 @@ class CopyableTableWidget(QTableWidget):
     Supports automatic column width, tooltip configuration, and cell value formatting.
     """
     
-    def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = "Arial", font_size: int = 8, header_font_size: int = 8,
-                 background_color: str = "white", field_types: dict|None = None, usd_price_decimals: int|None = None):
+    def __init__(self, column_config: list, parent=None, row_size=20, font_type: str = FONT_FAMILY, font_size: int = FONT_SIZE_TABLE_DEFAULT, header_font_size: int = HEADER_SIZE_DEFAULT,
+                 background_color: str = "#181825", field_types: dict|None = None, usd_price_decimals: int|None = None):
         """
         Args:
             columns: List of column names
@@ -26,7 +27,7 @@ class CopyableTableWidget(QTableWidget):
             font_type: Font for the table
             background_color: Background color
             column_config: Optional column configuration list (name, field_type, ..., tooltip)
-            field_types: Optional dict mapping field_type -> (width, decimals, value_type).
+            field_types: Optional dict mapping field_type -> (value_type, style, text_color).
                          Merged with DEFAULT_FIELD_TYPES (window-specific types override defaults).
             usd_price_decimals: Optional decimal places for prices in USD mode.
         """
@@ -55,8 +56,10 @@ class CopyableTableWidget(QTableWidget):
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(columns)
         if header_font_size is not None:
-            self.horizontalHeader().setFont(QFont(font_type, header_font_size))
-        
+            header_font = QFont(font_type, header_font_size)
+            header_font.setHintingPreference(HINTING)
+            self.horizontalHeader().setFont(header_font)
+
         self.horizontalHeader().setSectionsMovable(True)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
@@ -65,7 +68,9 @@ class CopyableTableWidget(QTableWidget):
         self.verticalHeader().setDefaultSectionSize(row_size)
         self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
-        self.setFont(QFont(font_type, font_size))
+        table_font = QFont(font_type, font_size)
+        table_font.setHintingPreference(HINTING)
+        self.setFont(table_font)
         self.setStyleSheet(f"background-color: {background_color};")
 
         # Enable multi-cell selection (keyboard Shift+Arrow for range)
@@ -77,69 +82,55 @@ class CopyableTableWidget(QTableWidget):
             self._configure_columns(column_config)
     
     def get_field_type_info(self, field_type):
-        """Get (width, decimals, value_type, style, text_color) for a field type.
-        
+        """Get (value_type, style, text_color) for a field type.
+
         Returns:
-            Tuple of (width, decimals, value_type, style, text_color)
+            Tuple of (value_type, style, text_color)
             text_color can be None, a TextColor enum, Qt.GlobalColor, or QColor
         """
-        info = self.field_types.get(field_type, (70, 2, ValueType.FLOAT, FontStyle.NONE, None))
-        # Handle backward compatibility with older tuple formats
-        if len(info) == 3:
-            return (*info, FontStyle.NONE, None)
-        elif len(info) == 4:
-            return (*info, None)
-        return info
-    
+        return self.field_types.get(field_type, (ValueType.FLOAT, FontStyle.NONE, None))
+
     def set_price_mode(self, is_usd: bool):
         """Set price display mode: True = USD (1 d.p.), False = BTC (field_type decimals)."""
         self.is_usd_mode = is_usd
-    
-    def format_cell_value(self, value, field_type):
+
+    def format_cell_value(self, value, field_type, decimals=0):
         """
         Format a cell value based on the field type configuration.
-        
+
         Args:
             value: The value to format
             field_type: Key into field_types dict
-        
+            decimals: Decimal places for numeric formatting
+
         Returns:
             Formatted string representation of the value
         """
-        width, decimal_places, value_type, style, text_color = self.get_field_type_info(field_type)
-        
+        value_type, style, text_color = self.get_field_type_info(field_type)
+
         # For price types in USD mode, use configured decimal places
         if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty', 'adjustment'):
-            decimal_places = self.usd_price_decimals
-        
+            decimals = self.usd_price_decimals
+
         # Check for empty zero
         if (style & FontStyle.EMPTY_ZERO) and value == 0:
             return ""
-        
+
         if value_type == ValueType.STRING:
             return str(value)
         elif value_type == ValueType.PERCENTAGE:
-            return f"{value * 100:.{decimal_places}f}%"
+            return f"{value * 100:.{decimals}f}%"
         elif value_type == ValueType.FLOAT_EMPTY:
-            # Legacy support for FLOAT_EMPTY value type
-            return f"{value:,.{decimal_places}f}" if value != 0 else ""
+            return f"{value:,.{decimals}f}" if value != 0 else ""
         else:
-            # Float formatting with optional thousands separator
             if style & FontStyle.THOUSANDS:
-                return f"{value:,.{decimal_places}f}"
+                return f"{value:,.{decimals}f}"
             else:
-                return f"{value:.{decimal_places}f}"
-    
-    def _apply_style(self, item: QTableWidgetItem, value, field_type, reset: bool = False):
-        """Apply font and foreground color styling to a table item.
+                return f"{value:.{decimals}f}"
 
-        Args:
-            item: The table item to style
-            value: The cell value (used for RED_NEGATIVE check)
-            field_type: Key into field_types dict
-            reset: If True, reset styles that don't apply (needed for item reuse)
-        """
-        _, _, _, style, text_color = self.get_field_type_info(field_type)
+    def _apply_style(self, item: QTableWidgetItem, value, field_type, reset: bool = False):
+        """Apply font and foreground color styling to a table item."""
+        value_type, style, text_color = self.get_field_type_info(field_type)
 
         font = item.font()
         font.setBold(bool(style & FontStyle.BOLD))
@@ -159,15 +150,15 @@ class CopyableTableWidget(QTableWidget):
         elif reset:
             item.setForeground(QBrush())
 
-    def create_styled_item(self, value, field_type):
+    def create_styled_item(self, value, field_type, decimals=0):
         """Create a QTableWidgetItem with proper formatting and styling based on field type."""
-        item = QTableWidgetItem(self.format_cell_value(value, field_type))
+        item = QTableWidgetItem(self.format_cell_value(value, field_type, decimals=decimals))
         self._apply_style(item, value, field_type)
         return item
 
-    def update_styled_item(self, item: QTableWidgetItem, value, field_type):
+    def update_styled_item(self, item: QTableWidgetItem, value, field_type, decimals=0):
         """Update an existing QTableWidgetItem with formatted text and styles."""
-        item.setText(self.format_cell_value(value, field_type))
+        item.setText(self.format_cell_value(value, field_type, decimals=decimals))
         self._apply_style(item, value, field_type, reset=True)
     
     def _configure_columns(self, column_config):
@@ -175,26 +166,26 @@ class CopyableTableWidget(QTableWidget):
         for i, col_config in enumerate(column_config):
             # Support both ColumnConfig dataclass and legacy tuple format
             if hasattr(col_config, 'field_type'):
-                # ColumnConfig dataclass
                 field_type = col_config.field_type
                 tooltip = col_config.tooltip if hasattr(col_config, 'tooltip') else ""
+                # Prefer per-column width, fall back to field_type default
+                col_width = getattr(col_config, 'width', None)
             else:
-                # Legacy tuple format
                 field_type = col_config[1]
-                # Get tooltip from the last element if it exists
                 tooltip = col_config[-1] if len(col_config) > 2 and isinstance(col_config[-1], str) else ""
-            
-            # Get width from field type
-            width, *_ = self.get_field_type_info(field_type)
-            self.setColumnWidth(i, width)
-            
+                col_width = None
+
+            if col_width is None:
+                col_width = 70  # Default fallback
+            self.setColumnWidth(i, col_width)
+
             # Set tooltip for the header item
             if tooltip and not tooltip.startswith("m"):  # Skip if it looks like a field name
                 header_item = self.horizontalHeaderItem(i)
                 if header_item is None:
-                    header_item = QTableWidgetItem(col_config[0])
+                    header_item = QTableWidgetItem(col_config[0] if not hasattr(col_config, 'name') else col_config.name)
                     self.setHorizontalHeaderItem(i, header_item)
-                header_item.setToolTip(tooltip) 
+                header_item.setToolTip(tooltip)
     
     def copy_selection(self):
         """
@@ -272,6 +263,17 @@ class CopyableTableWidget(QTableWidget):
                     item.setText(cell_text)
         
         print(f"Pasted data starting at row {start_row}, col {start_col}")
+
+    def save_column_widths(self) -> dict:
+        """Return {col_index: width} for all columns."""
+        return {i: self.columnWidth(i) for i in range(self.columnCount())}
+
+    def restore_column_widths(self, widths: dict):
+        """Restore column widths from saved state."""
+        for col_str, width in widths.items():
+            col_idx = int(col_str)
+            if 0 <= col_idx < self.columnCount():
+                self.setColumnWidth(col_idx, width)
 
     def show_column_visibility_dialog(self):
         """

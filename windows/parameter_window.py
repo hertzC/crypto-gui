@@ -23,6 +23,7 @@ from config.parameter_window_config import (
     FIELD_TYPES
 )
 from config.window_layout_config import get_window_position
+from config.fonts import FONT_SIZE_TABLE_LARGE, FONT_SIZE_HINT
 
 EDIT_DEFAULT_TEXT = ""
 
@@ -49,7 +50,7 @@ class ParameterWindow(BaseTableWindow):
         vol_retreat_label.setWordWrap(True)
         self.parameter_layout.addWidget(vol_retreat_label)
         vol_retreat_hint = QLabel("Select cells with Shift+Click, type value, press Enter to apply")
-        vol_retreat_hint.setStyleSheet("color: gray; font-size: 10px;")
+        vol_retreat_hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
         self.parameter_layout.addWidget(vol_retreat_hint)
 
         # Create column headers from config - using ParameterTableWidget for multi-cell editing
@@ -69,7 +70,7 @@ class ParameterWindow(BaseTableWindow):
 
         self.other_retreat_table = ParameterTableWidget(
             column_config=OTHER_RETREAT_COLUMN_CONFIG,
-            font_size=10,
+            font_size=FONT_SIZE_TABLE_LARGE,
             field_types=FIELD_TYPES
         )
         self.other_retreat_table.verticalHeader().setVisible(False)
@@ -97,12 +98,12 @@ class ParameterWindow(BaseTableWindow):
         width_params_label.setWordWrap(True)
         self.parameter_layout.addWidget(width_params_label)
         width_hint = QLabel("Select cells with Shift+Click, type value, press Enter to apply")
-        width_hint.setStyleSheet("color: gray; font-size: 10px;")
+        width_hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
         self.parameter_layout.addWidget(width_hint)
 
         self.width_table = ParameterTableWidget(
             column_config=WIDTH_COLUMN_CONFIG,
-            font_size=10,
+            font_size=FONT_SIZE_TABLE_LARGE,
             field_types=FIELD_TYPES
         )
         self.width_table.verticalHeader().setVisible(False)
@@ -118,7 +119,7 @@ class ParameterWindow(BaseTableWindow):
     def create_table_widget(self) -> ParameterTableWidget:
         return ParameterTableWidget(
             column_config=VOL_RETREAT_COLUMN_CONFIG,
-            font_size=10,
+            font_size=FONT_SIZE_TABLE_LARGE,
             field_types=FIELD_TYPES
         )
     
@@ -137,7 +138,8 @@ class ParameterWindow(BaseTableWindow):
         
         if value is not None and value != "":
             try:
-                item = self.table_widget.create_styled_item(float(value) if field_type != 'expiry' else value, field_type)
+                decimals = col_config.decimals or 0 if hasattr(col_config, 'decimals') else 0
+                item = self.table_widget.create_styled_item(float(value) if field_type != 'expiry' else value, field_type, decimals=decimals)
             except (ValueError, TypeError):
                 item = QTableWidgetItem(str(value))
         else:
@@ -203,7 +205,7 @@ class ParameterWindow(BaseTableWindow):
 
         for row, expiry in enumerate(expiries):
             # Expiry column (first column, index 0)
-            expiry_item = self.table_widget.create_styled_item(str(expiry), expiry_field_type)
+            expiry_item = self.table_widget.create_styled_item(str(expiry), expiry_field_type, decimals=expiry_col_config.decimals or 0)
             expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             if expiry_color is not None:
                 expiry_item.setBackground(expiry_color)
@@ -218,11 +220,12 @@ class ParameterWindow(BaseTableWindow):
                 col_config = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
                 field_type = col_config.field_type
                 color = col_config.color
+                col_decimals = col_config.decimals or 0
 
                 # Value cell - now editable via multi-cell selection
                 if value != EDIT_DEFAULT_TEXT:
                     try:
-                        value_item = self.table_widget.create_styled_item(float(value), field_type)
+                        value_item = self.table_widget.create_styled_item(float(value), field_type, decimals=col_decimals)
                     except (ValueError, TypeError):
                         value_item = QTableWidgetItem(str(value))
                 else:
@@ -250,23 +253,24 @@ class ParameterWindow(BaseTableWindow):
         field_type = col_config.field_type
 
         # Update the value cell
+        col_decimals = col_config.decimals or 0
         value_item = self.table_widget.item(row, value_col_index)
         if value_item:
             # Format the value using format_cell_value
             try:
-                formatted = self.table_widget.format_cell_value(float(value), field_type)
+                formatted = self.table_widget.format_cell_value(float(value), field_type, decimals=col_decimals)
             except (ValueError, TypeError):
                 formatted = str(value)
             value_item.setText(formatted)
         else:
             # Create new styled item if it doesn't exist
             try:
-                value_item = self.table_widget.create_styled_item(float(value), field_type)
+                value_item = self.table_widget.create_styled_item(float(value), field_type, decimals=col_decimals)
             except (ValueError, TypeError):
                 value_item = QTableWidgetItem(str(value))
             value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.table_widget.setItem(row, value_col_index, value_item)
-    
+
     def handle_vol_retreat_value_changed(self, row: int, col: int, new_value: str):
         """Handle value change from multi-cell selection in vol retreat table"""
         expiries = sorted(self.vol_retreat_data.keys())
@@ -333,7 +337,7 @@ class ParameterWindow(BaseTableWindow):
 
         for row, expiry in enumerate(expiries):
             # Expiry column (first column, index 0)
-            expiry_item = self.width_table.create_styled_item(str(expiry), expiry_field_type)
+            expiry_item = self.width_table.create_styled_item(str(expiry), expiry_field_type, decimals=expiry_col_config.decimals or 0)
             expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             if expiry_color is not None:
                 expiry_item.setBackground(expiry_color)
@@ -347,11 +351,12 @@ class ParameterWindow(BaseTableWindow):
                 col_config = WIDTH_COLUMN_CONFIG[value_col_index]
                 field_type = col_config.field_type
                 color = col_config.color
+                col_decimals = col_config.decimals or 0
 
                 # Value cell - now editable via multi-cell selection
                 if value != EDIT_DEFAULT_TEXT:
                     try:
-                        value_item = self.width_table.create_styled_item(float(value), field_type)
+                        value_item = self.width_table.create_styled_item(float(value), field_type, decimals=col_decimals)
                     except (ValueError, TypeError):
                         value_item = QTableWidgetItem(str(value))
                 else:
@@ -379,16 +384,17 @@ class ParameterWindow(BaseTableWindow):
         field_type = col_config.field_type
 
         # Update the value cell
+        col_decimals = col_config.decimals or 0
         value_item = self.width_table.item(row, value_col_index)
         if value_item:
             try:
-                formatted = self.width_table.format_cell_value(float(value), field_type)
+                formatted = self.width_table.format_cell_value(float(value), field_type, decimals=col_decimals)
             except (ValueError, TypeError):
                 formatted = str(value)
             value_item.setText(formatted)
         else:
             try:
-                value_item = self.width_table.create_styled_item(float(value), field_type)
+                value_item = self.width_table.create_styled_item(float(value), field_type, decimals=col_decimals)
             except (ValueError, TypeError):
                 value_item = QTableWidgetItem(str(value))
             value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)

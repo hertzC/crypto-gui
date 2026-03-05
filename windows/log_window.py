@@ -8,13 +8,13 @@ from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.field_types import ValueType, FontStyle
 
 LOG_FIELD_TYPES = {
-    "timestamp": (160, 0, ValueType.STRING, FontStyle.NONE, None),
-    "log_message": (500, 0, ValueType.STRING, FontStyle.NONE, None)
+    "timestamp": (ValueType.STRING, FontStyle.NONE, None),
+    "log_message": (ValueType.STRING, FontStyle.NONE, None)
 }
 
 LOG_COLUMN_CONFIG = [
-    ColumnConfig(name="Timestamp", field_type="timestamp"),
-    ColumnConfig(name="Content", field_type="log_message")
+    ColumnConfig(name="Timestamp", field_type="timestamp", width=160, decimals=0),
+    ColumnConfig(name="Content", field_type="log_message", width=500, decimals=0),
 ]
 
 MAX_LOG_ROWS = 5000
@@ -38,8 +38,6 @@ class LogWindow(BaseTableWindow):
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
             column_config=LOG_COLUMN_CONFIG,
-            font_size=8,
-            header_font_size=8,
             field_types=LOG_FIELD_TYPES
         )
 
@@ -54,11 +52,11 @@ class LogWindow(BaseTableWindow):
         row = self.table_widget.rowCount()
         self.table_widget.insertRow(row)
 
-        timestamp_item = self.table_widget.create_styled_item(timestamp, "timestamp")
+        timestamp_item = self.table_widget.create_styled_item(timestamp, "timestamp", decimals=0)
         timestamp_item.setFlags(timestamp_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
         timestamp_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        message_item = self.table_widget.create_styled_item(message, "log_message")
+        message_item = self.table_widget.create_styled_item(message, "log_message", decimals=0)
         message_item.setFlags(message_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
 
         self.table_widget.setItem(row, 0, timestamp_item)

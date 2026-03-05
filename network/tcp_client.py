@@ -9,6 +9,7 @@ _logger = logging.getLogger(__name__)
 
 class TCPClient(QObject):
     tcp_data_received = pyqtSignal(bytes)
+    connection_status_changed = pyqtSignal(bool)
 
     def __init__(self, host: str, port: str):
         super().__init__()
@@ -28,10 +29,12 @@ class TCPClient(QObject):
     def on_connected(self):
         _logger.info("Connected to the server!")
         self.socket.write(b"ui$start")
+        self.connection_status_changed.emit(True)
 
     @pyqtSlot()
     def on_disconnected(self):
         _logger.info("Disconnected from the server.")
+        self.connection_status_changed.emit(False)
 
     @pyqtSlot()
     def read_data(self):
