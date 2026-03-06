@@ -4,115 +4,118 @@ Defines column layout, field types, and formatting rules
 """
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
 from config.occ_option_code import OCC_MONTH_CODE
 from widgets.field_types import TextColor, ValueType, FontStyle
 from config.column_config import option_column
+from config.palette import (
+    COL_THEORETICAL, COL_COMPUTED, COL_EXPIRY, COL_GREEK,
+    COL_SENSITIVITY, COL_IV_FIT, COL_IV_FAIR,
+    SIGNAL_HIGHLIGHT, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT,
+)
 
 # Unicode subscripts for call and put
 CALL_SUBSCRIPT_UNICODE = "\u1D9C"
 PUT_SUBSCRIPT_UNICODE = "\u209A"
 
-# Field type definitions for consistent formatting
-# Format: field_type: (width, decimal_places, value_type, style, text_color)
-FIELD_TYPES = {     
-    "gamma":        (46, 4, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "delta":        (40, 2, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "vega":         (38, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "theta":        (40, 1, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "adjustment":   (45, 4, ValueType.FLOAT,        FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
-    "vol_retreat":  (45, 2, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
-    "volatility":   (45, 1, ValueType.PERCENTAGE,   FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  None),
-    "quantity":     (38, 1, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
-    "uly_price":    (45, 0, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
-    "price":        (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
-    "price_empty":  (45, 4, ValueType.FLOAT,        FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
-    "position":     (30, 1, ValueType.FLOAT,        FontStyle.EMPTY_ZERO,                           None),
-    "strike":       (46, 0, ValueType.FLOAT,        FontStyle.NONE,                                 None),
-    "divider":      (80, 0, ValueType.STRING,       FontStyle.BOLD,                                 None),
-    "expiry":       (60, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
-    "button":       (5, 0, ValueType.STRING,        FontStyle.NONE,                                 None),
+# Field type definitions: (value_type, style, text_color)
+FIELD_TYPES = {
+    "gamma":        (ValueType.FLOAT,      FontStyle.NONE,                                 None),
+    "delta":        (ValueType.FLOAT,      FontStyle.NONE,                                 None),
+    "vega":         (ValueType.FLOAT,      FontStyle.NONE,                                 None),
+    "theta":        (ValueType.FLOAT,      FontStyle.NONE,                                 None),
+    "adjustment":   (ValueType.FLOAT,      FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
+    "vol_retreat":  (ValueType.PERCENTAGE, FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
+    "volatility":   (ValueType.PERCENTAGE, FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  None),
+    "quantity":     (ValueType.FLOAT,      FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    "uly_price":    (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
+    "price":        (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
+    "price_empty":  (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
+    "position":     (ValueType.FLOAT,      FontStyle.EMPTY_ZERO,                           None),
+    "strike":       (ValueType.FLOAT,      FontStyle.NONE,                                 None),
+    "divider":      (ValueType.STRING,     FontStyle.BOLD,                                 None),
+    "expiry":       (ValueType.STRING,     FontStyle.NONE,                                 None),
+    "button":       (ValueType.STRING,     FontStyle.NONE,                                 None),
     # Used for editable dime quantity inputs
-    "fill":         (42, 0, ValueType.FLOAT,        FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    "fill":         (ValueType.FLOAT,      FontStyle.NONE,                                 TextColor.DARK_BLUE),
     # Used for mode dropdown (B/D/J for BASE/DIME/JOIN)
-    "drop":         (22, 0, ValueType.STRING,       FontStyle.NONE,                                 None),
+    "drop":         (ValueType.STRING,     FontStyle.NONE,                                 None),
 }
 
 # Column configuration using ColumnConfig dataclass with option_column() helper
 # Benefits: Named access, IDE autocomplete, type-safe source/apply_multiplier fields
 COLUMN_CONFIG = [
     # Call side action columns
-    option_column(f"B{CALL_SUBSCRIPT_UNICODE}", "button", "call", tooltip="Buy call option"),
-    option_column(f"S{CALL_SUBSCRIPT_UNICODE}", "button", "call", tooltip="Sell call option"),
-    option_column(f"Mode{CALL_SUBSCRIPT_UNICODE}", "drop", "call", tooltip="Quote mode Call (B: Base, J: Join, D: Dime)"),
-    option_column(f"DimeQ{CALL_SUBSCRIPT_UNICODE}", "fill", "call", tooltip="Dime quantity Call"),
-    option_column(f"Expiry{CALL_SUBSCRIPT_UNICODE}", "expiry", "call", "mExpiryDate", tooltip="option expiry date"),
-    option_column(f"Strike{CALL_SUBSCRIPT_UNICODE}", "strike", "call", "mStrikePrice", tooltip="Strike price"),
-    option_column("Base", "uly_price", "strike", "mBasePrice", tooltip="Underlying base spot price"),
-    option_column("Forward", "uly_price", "strike", "mForwardPrice", tooltip="Underlying forward price at expiry"),
+    option_column(f"B{CALL_SUBSCRIPT_UNICODE}", "button", "call", width=5, decimals=0, tooltip="Buy call option"),
+    option_column(f"S{CALL_SUBSCRIPT_UNICODE}", "button", "call", width=5, decimals=0, tooltip="Sell call option"),
+    option_column(f"Mode{CALL_SUBSCRIPT_UNICODE}", "drop", "call", width=22, decimals=0, tooltip="Quote mode Call (B: Base, J: Join, D: Dime)"),
+    option_column(f"DimeQ{CALL_SUBSCRIPT_UNICODE}", "fill", "call", width=42, decimals=0, tooltip="Dime quantity Call"),
+    option_column(f"Expiry{CALL_SUBSCRIPT_UNICODE}", "expiry", "call", "mExpiryDate", width=60, decimals=0, tooltip="option expiry date"),
+    option_column(f"Strike{CALL_SUBSCRIPT_UNICODE}", "strike", "call", "mStrikePrice", width=46, decimals=0, tooltip="Strike price"),
+    option_column("Base", "uly_price", "strike", "mBasePrice", width=45, decimals=0, tooltip="Underlying base spot price"),
+    option_column("Forward", "uly_price", "strike", "mForwardPrice", width=45, decimals=0, tooltip="Underlying forward price at expiry"),
     # Call Greeks and pricing
-    option_column(f"Gamma{CALL_SUBSCRIPT_UNICODE}", "gamma", "call", "mGamma", tooltip="Call Gamma: rate of change of delta"),
-    option_column(f"Theta{CALL_SUBSCRIPT_UNICODE}", "theta", "call", "mTheta", tooltip="Call Theta: time decay per day"),
-    option_column(f"Credit{CALL_SUBSCRIPT_UNICODE}", "price", "call", tooltip="Offset added on top to the TVBid/ TVAsk"),
-    option_column(f"TvBid{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairBidPrice", apply_multiplier=True, color=QColor(233, 233, 233), tooltip="Call theoretical value (fair bid price)"),
-    option_column(f"TvAsk{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairAskPrice", apply_multiplier=True, color=QColor(233, 233, 233), tooltip="Call theoretical value (fair ask price)"),
-    option_column(f"Adj{CALL_SUBSCRIPT_UNICODE}", "adjustment", "call", apply_multiplier=True, color=QColor(Qt.GlobalColor.lightGray), tooltip="Adjustment on the call option (from vol retreat and delta retreat)"),
-    option_column(f"TvFit{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFittedPrice", apply_multiplier=True, color=QColor(Qt.GlobalColor.lightGray), tooltip="Call theoretical value (without retreats)"),
+    option_column(f"Gamma{CALL_SUBSCRIPT_UNICODE}", "gamma", "call", "mGamma", width=46, decimals=4, tooltip="Call Gamma: rate of change of delta"),
+    option_column(f"Theta{CALL_SUBSCRIPT_UNICODE}", "theta", "call", "mTheta", width=40, decimals=1, tooltip="Call Theta: time decay per day"),
+    option_column(f"Credit{CALL_SUBSCRIPT_UNICODE}", "price", "call", width=45, decimals=4, tooltip="Offset added on top to the TVBid/ TVAsk"),
+    option_column(f"TvBid{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairBidPrice", apply_multiplier=True, width=45, decimals=4, color=COL_THEORETICAL, tooltip="Call theoretical value (fair bid price)"),
+    option_column(f"TvAsk{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairAskPrice", apply_multiplier=True, width=45, decimals=4, color=COL_THEORETICAL, tooltip="Call theoretical value (fair ask price)"),
+    option_column(f"Adj{CALL_SUBSCRIPT_UNICODE}", "adjustment", "call", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Adjustment on the call option (from vol retreat and delta retreat)"),
+    option_column(f"TvFit{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFittedPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Call theoretical value (without retreats)"),
 
     # Call market data
-    option_column(f"BidQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mBidQty", apply_multiplier=True, tooltip="Call bid quantity"),
-    option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "price_empty", "call", "mBidPrice", apply_multiplier=True, tooltip="Call bid price (green if TV < bid)"),
-    option_column(f"TvFair{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairPrice", apply_multiplier=True, color=QColor(Qt.GlobalColor.lightGray), tooltip="Call theoretical value (fair price)"),
-    option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "price_empty", "call", "mAskPrice", apply_multiplier=True, tooltip="Call ask price (red if TV > ask)"),
-    option_column(f"AskQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mAskQty", apply_multiplier=True, tooltip="Call ask quantity"),
+    option_column(f"BidQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call bid quantity"),
+    option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "price_empty", "call", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call bid price (green if TV < bid)"),
+    option_column(f"TvFair{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Call theoretical value (fair price)"),
+    option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "price_empty", "call", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call ask price (red if TV > ask)"),
+    option_column(f"AskQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call ask quantity"),
 
     # Call risk metrics and position
-    option_column(f"Vega{CALL_SUBSCRIPT_UNICODE}", "vega", "call", "mVega", color=QColor(173, 216, 230), tooltip="Call Vega: sensitivity to volatility"),
-    option_column(f"Delta{CALL_SUBSCRIPT_UNICODE}", "delta", "call", "mDelta", color=QColor(173, 216, 230), tooltip="Call Delta: price sensitivity to underlying"),
-    option_column(f"Pos{CALL_SUBSCRIPT_UNICODE}", "position", "call", "mPositionSize", tooltip="Call position (green=long, red=short)"),
-    option_column(f"Q{CALL_SUBSCRIPT_UNICODE}", "button", "callTrade", "mIsTradeable", tooltip="Q-Flag quote button Call"),
+    option_column(f"Vega{CALL_SUBSCRIPT_UNICODE}", "vega", "call", "mVega", width=38, decimals=1, color=COL_GREEK, tooltip="Call Vega: sensitivity to volatility"),
+    option_column(f"Delta{CALL_SUBSCRIPT_UNICODE}", "delta", "call", "mDelta", width=40, decimals=2, color=COL_GREEK, tooltip="Call Delta: price sensitivity to underlying"),
+    option_column(f"Pos{CALL_SUBSCRIPT_UNICODE}", "position", "call", "mPositionSize", width=30, decimals=1, tooltip="Call position (green=long, red=short)"),
+    option_column(f"Q{CALL_SUBSCRIPT_UNICODE}", "button", "callTrade", "mIsTradeable", width=5, decimals=0, tooltip="Q-Flag quote button Call"),
 
     # Strike divider
-    option_column("Divider", "divider", "strike", color=QColor(Qt.GlobalColor.yellow), tooltip="Strike Divider (ATM strikes highlighted)"),
+    option_column("Divider", "divider", "strike", width=80, decimals=0, color=COL_EXPIRY, tooltip="Strike Divider (ATM strikes highlighted)"),
 
     # Put side starts
-    option_column(f"Q{PUT_SUBSCRIPT_UNICODE}", "button", "putTrade", "mIsTradeable", tooltip="Q-Flag quote button Put"),
-    option_column(f"Pos{PUT_SUBSCRIPT_UNICODE}", "position", "put", "mPositionSize", tooltip="Put position (green=long, red=short)"),
-    option_column("StrikePos", "position", "strike", tooltip="Call + Put position at this strike"),
-    option_column(f"BidIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mTargetIvBid", tooltip="Put target implied volatility at bid price"),
-    option_column(f"FitIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mFittedIv", color=QColor(173, 116, 230, 100), tooltip="Put fitted implied volatility"),
-    option_column(f"FairIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mFairIv", color=QColor(173, 116, 230, 120), tooltip="Put fair implied volatility"),
-    option_column("VolRetreat", "vol_retreat", "strike", tooltip="Volatility retreat amount"),
-    option_column(f"AskIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mTargetIvAsk", tooltip="Put target implied volatility at ask price"),
+    option_column(f"Q{PUT_SUBSCRIPT_UNICODE}", "button", "putTrade", "mIsTradeable", width=5, decimals=0, tooltip="Q-Flag quote button Put"),
+    option_column(f"Pos{PUT_SUBSCRIPT_UNICODE}", "position", "put", "mPositionSize", width=30, decimals=1, tooltip="Put position (green=long, red=short)"),
+    option_column("StrikePos", "position", "strike", width=30, decimals=1, tooltip="Call + Put position at this strike"),
+    option_column(f"BidIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mTargetIvBid", width=45, decimals=1, tooltip="Put target implied volatility at bid price"),
+    option_column(f"FitIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mFittedIv", width=45, decimals=1, color=COL_IV_FIT, tooltip="Put fitted implied volatility"),
+    option_column(f"FairIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mFairIv", width=45, decimals=1, color=COL_IV_FAIR, tooltip="Put fair implied volatility"),
+    option_column("VolRetreat", "vol_retreat", "strike", width=45, decimals=2, tooltip="Volatility retreat amount"),
+    option_column(f"AskIV{PUT_SUBSCRIPT_UNICODE}", "volatility", "put", "mTargetIvAsk", width=45, decimals=1, tooltip="Put target implied volatility at ask price"),
 
     # Strike sensitivities
-    option_column("STS", "vega", "strike", "mSensitivityToSlope", color=QColor(173, 216, 230, 120), tooltip="Sensitivity to slope (for 0.01 slope change)"),
-    option_column("STPC", "vega", "strike", "mSensitivityToPutCurve", color=QColor(173, 216, 230, 120), tooltip="Sensitivity to put curve (for 0.01 PC change)"),
-    option_column("STCC", "vega", "strike", "mSensitivityToCallCurve", color=QColor(173, 216, 230, 120), tooltip="Sensitivity to call curve (for 0.01 CC change)"),
+    option_column("STS", "vega", "strike", "mSensitivityToSlope", width=38, decimals=1, color=COL_SENSITIVITY, tooltip="Sensitivity to slope (for 0.01 slope change)"),
+    option_column("STPC", "vega", "strike", "mSensitivityToPutCurve", width=38, decimals=1, color=COL_SENSITIVITY, tooltip="Sensitivity to put curve (for 0.01 PC change)"),
+    option_column("STCC", "vega", "strike", "mSensitivityToCallCurve", width=38, decimals=1, color=COL_SENSITIVITY, tooltip="Sensitivity to call curve (for 0.01 CC change)"),
 
     # Put Greeks
-    option_column(f"Delta{PUT_SUBSCRIPT_UNICODE}", "delta", "put", "mDelta", color=QColor(173, 216, 230), tooltip="Put Delta: price sensitivity to underlying"),
-    option_column(f"Vega{PUT_SUBSCRIPT_UNICODE}", "vega", "put", "mVega", color=QColor(173, 216, 230), tooltip="Put Vega: sensitivity to volatility"),
+    option_column(f"Delta{PUT_SUBSCRIPT_UNICODE}", "delta", "put", "mDelta", width=40, decimals=2, color=COL_GREEK, tooltip="Put Delta: price sensitivity to underlying"),
+    option_column(f"Vega{PUT_SUBSCRIPT_UNICODE}", "vega", "put", "mVega", width=38, decimals=1, color=COL_GREEK, tooltip="Put Vega: sensitivity to volatility"),
 
     # Put market data
-    option_column(f"BidQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mBidQty", apply_multiplier=True, tooltip="Put bid quantity"),
-    option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "price_empty", "put", "mBidPrice", apply_multiplier=True, tooltip="Put bid price (green if TV < bid)"),
-    option_column(f"TvFair{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairPrice", apply_multiplier=True, color=QColor(Qt.GlobalColor.lightGray), tooltip="Put theoretical value (fair price)"),
-    option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "price_empty", "put", "mAskPrice", apply_multiplier=True, tooltip="Put ask price (red if TV > ask)"),
-    option_column(f"AskQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mAskQty", apply_multiplier=True, tooltip="Put ask quantity"),
+    option_column(f"BidQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put bid quantity"),
+    option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "price_empty", "put", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put bid price (green if TV < bid)"),
+    option_column(f"TvFair{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Put theoretical value (fair price)"),
+    option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "price_empty", "put", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put ask price (red if TV > ask)"),
+    option_column(f"AskQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put ask quantity"),
 
     # Put pricing details
-    option_column(f"TvFit{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFittedPrice", apply_multiplier=True, color=QColor(Qt.GlobalColor.lightGray), tooltip="Put theoretical value (without retreats)"),
-    option_column(f"Adj{PUT_SUBSCRIPT_UNICODE}", "adjustment", "put", apply_multiplier=True, color=QColor(Qt.GlobalColor.lightGray), tooltip="Adjustment on the put option (from vol retreat and delta retreat)"),
-    option_column(f"TvBid{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairBidPrice", apply_multiplier=True, color=QColor(233, 233, 233), tooltip="Put theoretical value (fair bid price)"),
-    option_column(f"TvAsk{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairAskPrice", apply_multiplier=True, color=QColor(233, 233, 233), tooltip="Put theoretical value (fair ask price)"),
+    option_column(f"TvFit{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFittedPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Put theoretical value (without retreats)"),
+    option_column(f"Adj{PUT_SUBSCRIPT_UNICODE}", "adjustment", "put", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Adjustment on the put option (from vol retreat and delta retreat)"),
+    option_column(f"TvBid{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairBidPrice", apply_multiplier=True, width=45, decimals=4, color=COL_THEORETICAL, tooltip="Put theoretical value (fair bid price)"),
+    option_column(f"TvAsk{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairAskPrice", apply_multiplier=True, width=45, decimals=4, color=COL_THEORETICAL, tooltip="Put theoretical value (fair ask price)"),
 
     # Put action columns
-    option_column(f"Credit{PUT_SUBSCRIPT_UNICODE}", "price", "put", tooltip="Offset added on top to the TVBid/ TVAsk"),
-    option_column(f"DimeQ{PUT_SUBSCRIPT_UNICODE}", "fill", "put", tooltip="Dime quantity Put"),
-    option_column(f"Mode{PUT_SUBSCRIPT_UNICODE}", "drop", "put", tooltip="Quote mode Put (B: Base, J: Join, D: Dime)"),
-    option_column(f"B{PUT_SUBSCRIPT_UNICODE}", "button", "put", tooltip="Buy put option"),
-    option_column(f"S{PUT_SUBSCRIPT_UNICODE}", "button", "put", tooltip="Sell put option"),
+    option_column(f"Credit{PUT_SUBSCRIPT_UNICODE}", "price", "put", width=45, decimals=4, tooltip="Offset added on top to the TVBid/ TVAsk"),
+    option_column(f"DimeQ{PUT_SUBSCRIPT_UNICODE}", "fill", "put", width=42, decimals=0, tooltip="Dime quantity Put"),
+    option_column(f"Mode{PUT_SUBSCRIPT_UNICODE}", "drop", "put", width=22, decimals=0, tooltip="Quote mode Put (B: Base, J: Join, D: Dime)"),
+    option_column(f"B{PUT_SUBSCRIPT_UNICODE}", "button", "put", width=5, decimals=0, tooltip="Buy put option"),
+    option_column(f"S{PUT_SUBSCRIPT_UNICODE}", "button", "put", width=5, decimals=0, tooltip="Sell put option"),
 ]
 
 # Default filter settings
@@ -144,13 +147,13 @@ def position_long_condition(info_obj, value):
 
 
 CONDITIONAL_COLORS = {
-    f"BidP{CALL_SUBSCRIPT_UNICODE}":  (bid_highlight_condition, Qt.GlobalColor.darkGreen, None),
-    f"AskP{CALL_SUBSCRIPT_UNICODE}":  (ask_highlight_condition, Qt.GlobalColor.darkGreen, None),
-    f"Pos{CALL_SUBSCRIPT_UNICODE}":   (position_long_condition, Qt.GlobalColor.green, Qt.GlobalColor.red),
-    f"BidP{PUT_SUBSCRIPT_UNICODE}":   (bid_highlight_condition, Qt.GlobalColor.darkGreen, None),
-    f"AskP{PUT_SUBSCRIPT_UNICODE}":   (ask_highlight_condition, Qt.GlobalColor.darkGreen, None),
-    f"Pos{PUT_SUBSCRIPT_UNICODE}":    (position_long_condition, Qt.GlobalColor.green, Qt.GlobalColor.red),
-    "StrikePos":                      (position_long_condition, Qt.GlobalColor.green, Qt.GlobalColor.red),
+    f"BidP{CALL_SUBSCRIPT_UNICODE}":  (bid_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    f"AskP{CALL_SUBSCRIPT_UNICODE}":  (ask_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    f"Pos{CALL_SUBSCRIPT_UNICODE}":   (position_long_condition, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT),
+    f"BidP{PUT_SUBSCRIPT_UNICODE}":   (bid_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    f"AskP{PUT_SUBSCRIPT_UNICODE}":   (ask_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    f"Pos{PUT_SUBSCRIPT_UNICODE}":    (position_long_condition, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT),
+    "StrikePos":                      (position_long_condition, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT),
 }
 
 

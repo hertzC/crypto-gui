@@ -5,8 +5,13 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtCore import pyqtSignal, Qt
 from widgets.dropdown_selector import MultiSelectComboBox
 from config.window_layout_config import get_window_position
+from config.palette import (
+    PLOT_BACKGROUND, PLOT_FOREGROUND, PLOT_GRID, PLOT_TOOLTIP_FILL,
+    PLOT_RETREAT_LABEL, PLOT_RETREAT_BAR, PLOT_LEGEND_BRUSH,
+)
 
-pg.setConfigOption('background', 'w')
+pg.setConfigOption('background', PLOT_BACKGROUND)
+pg.setConfigOption('foreground', PLOT_FOREGROUND)
 
 
 class VolPlottingWindow(QWidget):
@@ -39,13 +44,13 @@ class VolPlottingWindow(QWidget):
         self.plot_data = {}
         
         # Create tooltip text item inside the plot
-        self.tooltip_text = pg.TextItem(text='', anchor=(0, 1), color='k', fill=(255, 255, 200, 200), border='k')
+        self.tooltip_text = pg.TextItem(text='', anchor=(0, 1), color=PLOT_FOREGROUND, fill=PLOT_TOOLTIP_FILL, border=PLOT_GRID)
         self.vol_fitting_plot.addItem(self.tooltip_text)
         self.tooltip_text.setVisible(False)
 
     def create_vol_fitting_plot(self) -> pg.PlotWidget:
         plot_widget = pg.PlotWidget()
-        plot_widget.setBackground('w')
+        plot_widget.setBackground(PLOT_BACKGROUND)
         y_axis = plot_widget.getAxis('left')
         y_axis.enableAutoSIPrefix(False)
         y_axis.setLabel(text='Volatility')
@@ -55,7 +60,7 @@ class VolPlottingWindow(QWidget):
         x_axis.setLabel(text="Strike (1'000)", units='k')
         x_axis.setTickSpacing(major=5000, minor=1000) 
         plot_widget.showGrid(x=True, y=True)
-        plot_widget.addLegend(offset=(10, 10), brush=(125, 125, 25, 90), horSpacing=1, verSpacing=1)
+        plot_widget.addLegend(offset=(10, 10), brush=PLOT_LEGEND_BRUSH, horSpacing=1, verSpacing=1)
         
         # Create secondary y-axis for vol retreat
         self.retreat_viewbox = pg.ViewBox()
@@ -63,7 +68,7 @@ class VolPlottingWindow(QWidget):
         
         # Create right axis for vol retreat
         self.retreat_axis = pg.AxisItem('right')
-        self.retreat_axis.setLabel(text='Vol Retreat', color='#8B008B')  # Dark magenta
+        self.retreat_axis.setLabel(text='Vol Retreat', color=PLOT_RETREAT_LABEL)
         self.retreat_axis.enableAutoSIPrefix(False)
         plot_widget.plotItem.layout.addItem(self.retreat_axis, 2, 3)
         self.retreat_axis.linkToView(self.retreat_viewbox)
@@ -187,8 +192,8 @@ class VolPlottingWindow(QWidget):
             x=list(strikes),
             height=vol_retreat,
             width=bar_width,
-            brush="#FD9AFD",  # Light magenta
-            pen=pg.mkPen(color='#FD9AFD', width=1),
+            brush=PLOT_RETREAT_BAR,
+            pen=pg.mkPen(color=PLOT_RETREAT_BAR, width=1),
             name='Vol Retreat'
         )
         self.retreat_viewbox.addItem(retreat_bars)
@@ -282,3 +287,26 @@ class VolPlottingWindow(QWidget):
             self.tooltip_text.setVisible(True)
         else:
             self.tooltip_text.setVisible(False)
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def save_state(self) -> dict:
+        geo = self.geometry()
+        return {
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
+            "visible": self.isVisible(),
+            "settings": self._save_settings(),
+        }
+
+    def restore_state(self, state: dict):
+        if "geometry" in state:
+            g = state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "settings" in state:
+            self._restore_settings(state["settings"])
+
+    def _save_settings(self) -> dict:
+        return {}
+
+    def _restore_settings(self, settings: dict):
+        pass

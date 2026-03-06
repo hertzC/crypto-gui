@@ -4,7 +4,7 @@ Field type definitions for table cell formatting and styling.
 
 from enum import Enum, Flag, auto
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
+from config.palette import TEXT_DARK_GREEN, TEXT_DARK_RED, TEXT_ORANGE, TEXT_LIGHT_BLUE, TEXT_DARK_BLUE
 
 
 class ValueType(Enum):
@@ -26,7 +26,6 @@ class FontStyle(Flag):
 
 
 # Preset text colors for common use cases
-# These can be used in field_types tuple as a 5th element: (width, decimals, value_type, style, text_color)
 class TextColor(Enum):
     """Preset text colors for cell styling."""
     NONE = None
@@ -40,26 +39,26 @@ class TextColor(Enum):
     WHITE = Qt.GlobalColor.white
     BLACK = Qt.GlobalColor.black
     
-    # Custom colors (add more as needed)
-    DARK_GREEN = QColor(0, 128, 0)
-    DARK_RED = QColor(139, 0, 0)
-    ORANGE = QColor(255, 165, 0)
-    LIGHT_BLUE = QColor(173, 216, 230)
-    DARK_BLUE = QColor(0, 0, 139)
+    # Custom colors from centralized palette
+    DARK_GREEN = TEXT_DARK_GREEN
+    DARK_RED = TEXT_DARK_RED
+    ORANGE = TEXT_ORANGE
+    LIGHT_BLUE = TEXT_LIGHT_BLUE
+    DARK_BLUE = TEXT_DARK_BLUE
 
 
-# Default field type definitions: (width, decimal_places, value_type, style, text_color)
+# Default field type definitions: (value_type, style, text_color)
 DEFAULT_FIELD_TYPES = {
-    "string":       (70, 0, ValueType.STRING,     FontStyle.NONE,                            None),
-    "float":        (70, 2, ValueType.FLOAT,      FontStyle.THOUSANDS,                       None),
-    "percentage":   (70, 2, ValueType.PERCENTAGE, FontStyle.NONE,                            None),
-    "price":        (70, 4, ValueType.FLOAT,      FontStyle.THOUSANDS,                       None),
-    "price_empty":  (70, 4, ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO, None),
-    "delta":        (50, 2, ValueType.FLOAT,      FontStyle.NONE,                            None),
-    "gamma":        (50, 4, ValueType.FLOAT,      FontStyle.NONE,                            None),
-    "vega":         (50, 2, ValueType.FLOAT,      FontStyle.NONE,                            None),
-    "theta":        (50, 1, ValueType.FLOAT,      FontStyle.NONE,                            None),
-    "volatility":   (50, 1, ValueType.PERCENTAGE, FontStyle.NONE,                            None),
-    "expiry":       (80, 0, ValueType.STRING,     FontStyle.NONE,                            None),
-    "position":     (40, 1, ValueType.FLOAT,      FontStyle.EMPTY_ZERO,                      None),
+    "string":       (ValueType.STRING,     FontStyle.NONE,                              None),
+    "float":        (ValueType.FLOAT,      FontStyle.THOUSANDS,                         None),
+    "percentage":   (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
+    "price":        (ValueType.FLOAT,      FontStyle.THOUSANDS,                         None),
+    "price_empty":  (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,  None),
+    "delta":        (ValueType.FLOAT,      FontStyle.NONE,                              None),
+    "gamma":        (ValueType.FLOAT,      FontStyle.NONE,                              None),
+    "vega":         (ValueType.FLOAT,      FontStyle.NONE,                              None),
+    "theta":        (ValueType.FLOAT,      FontStyle.NONE,                              None),
+    "volatility":   (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
+    "expiry":       (ValueType.STRING,     FontStyle.NONE,                              None),
+    "position":     (ValueType.FLOAT,      FontStyle.EMPTY_ZERO,                        None),
 }

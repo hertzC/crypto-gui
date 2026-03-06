@@ -1,36 +1,45 @@
+import datetime
+import logging
+from typing import Any
+
 from PyQt6.QtWidgets import QVBoxLayout, QLabel, QAbstractItemView, QHeaderView
 from PyQt6.QtCore import Qt
 from cpp_structs import Trade
-import datetime
 
 from config.column_config import ColumnConfig
+from config.window_layout_config import get_window_position
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.field_types import ValueType, FontStyle
 
+_logger = logging.getLogger(__name__)
+
 TRADE_FIELD_TYPES = {
-    "time": (120, 0, ValueType.STRING, FontStyle.NONE, None),
-    "instrument": (200, 0, ValueType.STRING, FontStyle.NONE, None),
-    "side": (60, 0, ValueType.STRING, FontStyle.NONE, None),
-    "qty": (80, 0, ValueType.FLOAT, FontStyle.NONE, None),
-    "price": (80, 4, ValueType.FLOAT, FontStyle.NONE, None),
-    "position": (100, 0, ValueType.FLOAT, FontStyle.NONE, None)
+    "time": (ValueType.STRING, FontStyle.NONE, None),
+    "instrument": (ValueType.STRING, FontStyle.NONE, None),
+    "side": (ValueType.STRING, FontStyle.NONE, None),
+    "qty": (ValueType.FLOAT, FontStyle.NONE, None),
+    "price": (ValueType.FLOAT, FontStyle.NONE, None),
+    "position": (ValueType.FLOAT, FontStyle.NONE, None)
 }
 
 TRADE_COLUMN_CONFIG = [
-    ColumnConfig(name="Time", field_type="time"),
-    ColumnConfig(name="Instrument", field_type="instrument"),
-    ColumnConfig(name="Side", field_type="side"),
-    ColumnConfig(name="Qty", field_type="qty"),
-    ColumnConfig(name="Price", field_type="price"),
-    ColumnConfig(name="Current Position", field_type="position")
+    ColumnConfig(name="Time", field_type="time", width=120, decimals=0),
+    ColumnConfig(name="Instrument", field_type="instrument", width=200, decimals=0),
+    ColumnConfig(name="Side", field_type="side", width=60, decimals=0),
+    ColumnConfig(name="Qty", field_type="qty", width=80, decimals=0),
+    ColumnConfig(name="Price", field_type="price", width=80, decimals=4),
+    ColumnConfig(name="Current Position", field_type="position", width=100, decimals=0),
 ]
+
+MAX_TRADE_ROWS = 10000
 
 class TradeWindow(BaseTableWindow):
     """A window to display trades, newest at the top, scrollable."""
 
-    def __init__(self, header_name, parent=None):
-        super().__init__(window_title_name=f"{header_name} Window", x_pos=100, y_pos=100, width=800, height=400)
+    def __init__(self, header_name, window_name="market_trade", parent=None):
+        x_pos, y_pos, width, height = get_window_position(window_name)
+        super().__init__(window_title_name=f"{header_name} Window", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
         self._header_name = header_name
         self.layout = QVBoxLayout(self)
         self.setLayout(self.layout)
@@ -55,15 +64,13 @@ class TradeWindow(BaseTableWindow):
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
             column_config=TRADE_COLUMN_CONFIG,
-            font_size=8,
-            header_font_size=8,
             field_types=TRADE_FIELD_TYPES
         )
 
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> Any:
         return None
 
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context):
+    def get_cell_color(self, col_config, value, data_obj, **context):
         return None
 
     def add_trade(self, trade: Trade):
@@ -79,18 +86,18 @@ class TradeWindow(BaseTableWindow):
             dt_object = datetime.datetime.fromtimestamp(timestamp / 1e9, tz=datetime.timezone.utc)
             dt_str = dt_object.strftime('%H:%M:%S.%f')[:-3]
         except (ValueError, OSError, OverflowError) as e:
-            print(f"Error converting timestamp {trade.mTradeTime}: {e}")
+            _logger.warning("Error converting timestamp %s: %s", trade.mTradeTime, e)
             dt_str = str(trade.mTradeTime)
 
-        symbol_str = trade.mSymbol.decode('utf-8').rstrip('') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
+        symbol_str = trade.mSymbol.decode('utf-8').rstrip('\x00') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
         side_text = "Buy" if trade.mIsBuySide else "Sell"
 
-        time_item = self.table_widget.create_styled_item(dt_str, "time")
-        instrument_item = self.table_widget.create_styled_item(symbol_str, "instrument")
-        side_item = self.table_widget.create_styled_item(side_text, "side")
-        qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty")
-        price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price")
-        position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position")
+        time_item = self.table_widget.create_styled_item(dt_str, "time", decimals=0)
+        instrument_item = self.table_widget.create_styled_item(symbol_str, "instrument", decimals=0)
+        side_item = self.table_widget.create_styled_item(side_text, "side", decimals=0)
+        qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty", decimals=0)
+        price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price", decimals=4)
+        position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position", decimals=0)
 
         for item in (time_item, instrument_item, side_item, qty_item, price_item, position_item):
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -101,3 +108,6 @@ class TradeWindow(BaseTableWindow):
         self.table_widget.setItem(0, 3, qty_item)
         self.table_widget.setItem(0, 4, price_item)
         self.table_widget.setItem(0, 5, position_item)
+
+        while self.table_widget.rowCount() > MAX_TRADE_ROWS:
+            self.table_widget.removeRow(self.table_widget.rowCount() - 1)

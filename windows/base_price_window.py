@@ -1,12 +1,18 @@
-from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
-from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
-from PyQt6.QtGui import QFont, QCursor, QColor
 from datetime import datetime
+from typing import Any
+
+from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
+import pyqtgraph as pg
+from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
+from PyQt6.QtGui import QFont, QCursor, QColor, QBrush
+
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
+from widgets.render_throttler import RenderThrottler
 from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 from config.window_layout_config import get_window_position
+from config.palette import PLOT_BACKGROUND, PLOT_FOREGROUND
 
 
 class BasePriceWindow(BaseTableWindow):
@@ -16,6 +22,7 @@ class BasePriceWindow(BaseTableWindow):
 
         # Initialize instance-level data storage (avoid mutable class-level defaults)
         self.data = {}
+        self._render_throttler = RenderThrottler(interval=1.0)
 
         self.base_price_layout = QVBoxLayout(self)
         self.table_widget = self.create_table_widget()
@@ -53,7 +60,10 @@ class BasePriceWindow(BaseTableWindow):
             'bottom': DateAxisItem(orientation='bottom'),
             'left': PercentAxis(orientation='left')
         })
-        rate_plot.setBackground('w')
+        rate_plot.setBackground(PLOT_BACKGROUND)
+        for axis in ['bottom', 'left']:
+            rate_plot.getPlotItem().getAxis(axis).setPen(PLOT_FOREGROUND)
+            rate_plot.getPlotItem().getAxis(axis).setTextPen(PLOT_FOREGROUND)
         rate_plot.showGrid(x=True, y=True, alpha=0.3)
         # Axis labels and disable auto SI prefix scaling on axes
         rate_plot.setLabel('bottom', 'Expiry Date')
@@ -65,17 +75,18 @@ class BasePriceWindow(BaseTableWindow):
         return rate_plot
 
     def create_table_widget(self) -> CopyableTableWidget:
+        from config.fonts import FONT_SIZE_TABLE_LARGE
         return CopyableTableWidget(
             column_config=COLUMN_CONFIG,
             row_size=20,
-            font_size=10,
-            background_color="white",
+            font_size=FONT_SIZE_TABLE_LARGE,
+            background_color=PLOT_BACKGROUND,
             field_types=FIELD_TYPES,
         )
 
     # === BaseTableWindow abstract method implementations ===
 
-    def get_cell_value(self, col_config, data_obj, **context) -> any:
+    def get_cell_value(self, col_config, data_obj, **context) -> Any:
         """Get the value for a cell based on column configuration."""
         # ColumnConfig now has named attributes instead of tuple indices
         if col_config.field_name == "calculated":
@@ -104,57 +115,68 @@ class BasePriceWindow(BaseTableWindow):
         return self.table_widget
 
     def update_base_price(self, base_price: BasePriceUI):
-        for expiry in range(base_price.mCount):
-            self.data[base_price.mBasePriceExpiry[expiry].mExpiryDate] = base_price.mBasePriceExpiry[expiry]
-        if self.table_widget.rowCount() < len(self.data):
-            self.table_widget.setRowCount(len(self.data))
-        sorted_data = sorted(self.data.keys())
-        index = 0
-        x_timestamps = []
-        annualized_rate_list = []
-        actual_rate_list = []
-        for expiry_date in sorted_data:
-            data_obj = self.data[expiry_date]
+        if not self._render_throttler.should_render():
+            return
+        with self.batch_table_updates():
+            for expiry in range(base_price.mCount):
+                self.data[base_price.mBasePriceExpiry[expiry].mExpiryDate] = base_price.mBasePriceExpiry[expiry]
+            if self.table_widget.rowCount() < len(self.data):
+                self.table_widget.setRowCount(len(self.data))
+            sorted_data = sorted(self.data.keys())
+            index = 0
+            x_timestamps = []
+            annualized_rate_list = []
+            actual_rate_list = []
+            for expiry_date in sorted_data:
+                data_obj = self.data[expiry_date]
 
-            # Iterate through all columns using COLUMN_CONFIG
-            for col_idx, col_config in enumerate(COLUMN_CONFIG):
-                # Get value using the abstraction method
-                value = self.get_cell_value(col_config, data_obj)
+                # Iterate through all columns using COLUMN_CONFIG
+                for col_idx, col_config in enumerate(COLUMN_CONFIG):
+                    # Get value using the abstraction method
+                    value = self.get_cell_value(col_config, data_obj)
+                    if value is None:
+                        continue
 
-                # Get color using the abstraction method
-                cell_color = self.get_cell_color(col_config, value, data_obj)
+                    # Get color using the abstraction method
+                    cell_color = self.get_cell_color(col_config, value, data_obj)
 
-                # Create styled item with proper formatting and font styles
-                item = self.table_widget.create_styled_item(value, col_config.field_type)
-                if cell_color is not None:
-                    item.setBackground(cell_color)
-                self.table_widget.setItem(index, col_idx, item)
+                    item = self.table_widget.item(index, col_idx)
+                    if item is None:
+                        item = self.table_widget.create_styled_item(value, col_config.field_type, decimals=col_config.decimals or 0)
+                        self.table_widget.setItem(index, col_idx, item)
+                    else:
+                        self.table_widget.update_styled_item(item, value, col_config.field_type, decimals=col_config.decimals or 0)
 
-            # Collect data for plotting term structure: x as expiry datetime
-            try:
-                dt = datetime.strptime(str(expiry_date), "%Y%m%d")
-                ts = dt.timestamp()
-            except Exception:
-                ts = float(expiry_date)
-            x_timestamps.append(ts)
-            annualized_rate_list.append(data_obj.mInterestRate)
-            actual_rate = (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
-            actual_rate_list.append(actual_rate)
-            index += 1
-        self.table_widget.update()
+                    if cell_color is not None:
+                        item.setBackground(cell_color)
+                    else:
+                        item.setBackground(QBrush())
 
-        # Update plot curves and scatter overlays
-        self.annualized_curve.setData(x_timestamps, annualized_rate_list)
-        self.actual_curve.setData(x_timestamps, actual_rate_list)
-        n = len(x_timestamps)
-        ann_data = [("Annualized", i) for i in range(n)]
-        act_data = [("Actual", i) for i in range(n)]
-        self.annualized_scatter.setData(x=x_timestamps, y=annualized_rate_list, data=ann_data)
-        self.actual_scatter.setData(x=x_timestamps, y=actual_rate_list, data=act_data)
-        # Cache for hover
-        self._x_timestamps = x_timestamps
-        self._annualized_rates = annualized_rate_list
-        self._actual_rates = actual_rate_list
+                # Collect data for plotting term structure: x as expiry datetime
+                try:
+                    dt = datetime.strptime(str(expiry_date), "%Y%m%d")
+                    ts = dt.timestamp()
+                except Exception:
+                    ts = float(expiry_date)
+                x_timestamps.append(ts)
+                annualized_rate_list.append(data_obj.mInterestRate)
+                actual_rate = (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
+                actual_rate_list.append(actual_rate)
+                index += 1
+            self.table_widget.update()
+
+            # Update plot curves and scatter overlays
+            self.annualized_curve.setData(x_timestamps, annualized_rate_list)
+            self.actual_curve.setData(x_timestamps, actual_rate_list)
+            n = len(x_timestamps)
+            ann_data = [("Annualized", i) for i in range(n)]
+            act_data = [("Actual", i) for i in range(n)]
+            self.annualized_scatter.setData(x=x_timestamps, y=annualized_rate_list, data=ann_data)
+            self.actual_scatter.setData(x=x_timestamps, y=actual_rate_list, data=act_data)
+            # Cache for hover
+            self._x_timestamps = x_timestamps
+            self._annualized_rates = annualized_rate_list
+            self._actual_rates = actual_rate_list
 
     def _on_rate_plot_mouse_moved(self, pos):
         # Show tooltip when hovering near a scatter point
@@ -200,8 +222,9 @@ class BasePriceWindow(BaseTableWindow):
             date_str = dt.strftime('%Y-%m-%d')
         except Exception:
             date_str = str(ts)
-        ann_dec = FIELD_TYPES.get('annualized_rate', (0, 2, ''))[1]
-        act_dec = FIELD_TYPES.get('actual_rate', (0, 2, ''))[1]
+        # Decimals from COLUMN_CONFIG (both are percentage with 2dp)
+        ann_dec = next((c.decimals for c in COLUMN_CONFIG if c.field_type == 'annualized_rate' and c.decimals is not None), 2)
+        act_dec = next((c.decimals for c in COLUMN_CONFIG if c.field_type == 'actual_rate' and c.decimals is not None), 2)
         if series == 'Annualized':
             val = self._annualized_rates[idx] if idx < len(self._annualized_rates) else None
             text = f"{date_str}\nAnnualized: {val*100:.{ann_dec}f}%" if val is not None else f"{date_str}\nAnnualized: N/A"

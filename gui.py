@@ -1,27 +1,33 @@
 import sys
 import json
+import time
 import traceback
 import os
+from datetime import datetime, timezone
 import psutil
 from PyQt6.QtWidgets import (
     QApplication,
     QMainWindow,
     QLabel,
     QMessageBox,
+    QPushButton,
     QWidget,
-    QVBoxLayout
+    QVBoxLayout,
+    QHBoxLayout
 )
 from PyQt6.QtCore import QThread, pyqtSignal, QEvent
 from PyQt6.QtGui import QAction
 from windows.base_price_window import BasePriceWindow
 from windows.option_window import OptionTradingWindow
-from windows.vol_params_window import FairVolParamsWindow, FittedVolParamsWindow
+from windows.vol_params_window import FairVolParamsWindow
+from windows.fitted_vol_params_window import FittedVolParamsWindow
 from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
 from windows.risk_window import RiskWindow
 from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
 from windows.execution_window import ExecutionWindow, ActivityEventFilter
+from config.gui_state_manager import GUIStateManager
 from network.tcp_client import TCPClient
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
@@ -51,8 +57,8 @@ class MultiWindowGUI(QMainWindow):
         self.vol_fitting_window = VolPlottingWindow()
         self.parameter_window = ParameterWindow()
         self.risk_window = RiskWindow()
-        self.trade_window = TradeWindow(header_name="Own Trades")
-        self.market_trade_window = TradeWindow(header_name="Market Trades")
+        self.trade_window = TradeWindow(header_name="Own Trades", window_name="own_trade")
+        self.market_trade_window = TradeWindow(header_name="Market Trades", window_name="market_trade")
         self.log_window = LogWindow()
         self.execution_window = ExecutionWindow(
             log_window=self.log_window
@@ -83,8 +89,15 @@ class MultiWindowGUI(QMainWindow):
             lambda _: self.execution_window.register_activity("parameter-change")
         )
 
+        # Per-message-type throttle timestamps
+        self._msg_throttle = {}
+        self._last_server_ts = 0
+
+        self.state_manager = GUIStateManager()
+
         self._setup_main_window()
         self._register_windows()
+        self._restore_all_window_states()
         self._setup_view_menu()
         self._install_window_event_filters()
         self._show_initial_windows()
@@ -93,12 +106,40 @@ class MultiWindowGUI(QMainWindow):
         self.setWindowTitle("GUI Control")
         central_widget = QWidget()
         layout = QVBoxLayout(central_widget)
-        layout.addWidget(QLabel("Window Manager"))
-        layout.addWidget(QLabel("Use View menu to open/close windows."))
+        layout.setContentsMargins(6, 4, 6, 4)
+        layout.setSpacing(2)
+        from config.fonts import FONT_SIZE_STATUS_TIME, FONT_SIZE_STATUS_LABEL
+        self._server_time_label = QLabel("\U0001f552 --:--:--")
+        self._server_time_label.setStyleSheet(f"font-weight: bold; font-size: {FONT_SIZE_STATUS_TIME}pt;")
+        layout.addWidget(self._server_time_label)
+
+        # Status row: TCP | Quoter | DMS
+        status_layout = QHBoxLayout()
+        status_layout.setSpacing(8)
+        self._tcp_status_label = QLabel("\u25cf Connecting")
+        self._tcp_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        status_layout.addWidget(self._tcp_status_label)
+
+        self._quoter_status_label = QLabel("Q: OFF")
+        self._quoter_status_label.setStyleSheet(f"color: #b04040; font-size: {FONT_SIZE_STATUS_LABEL}pt; font-weight: bold;")
+        status_layout.addWidget(self._quoter_status_label)
+
+        self._dms_status_label = QLabel("DMS: --")
+        self._dms_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        status_layout.addWidget(self._dms_status_label)
+        status_layout.addStretch()
+
+        layout.addLayout(status_layout)
         layout.addStretch()
         self.setCentralWidget(central_widget)
-        self.resize(320, 120)
+        self.move(0, 0)
+        self.resize(220, 100)
         self.show()
+
+        # Wire status signals
+        self.tcp_client.connection_status_changed.connect(self._on_tcp_status_changed)
+        self.execution_window.quoter_toggled.connect(self._on_quoter_status_changed)
+        self.execution_window.countdown_updated.connect(self._on_dms_updated)
 
     def _register_windows(self):
         self._window_registry = {
@@ -174,6 +215,8 @@ class MultiWindowGUI(QMainWindow):
         }
 
     def _setup_view_menu(self):
+        save_action = self.menuBar().addAction("Save Layout")
+        save_action.triggered.connect(self._on_save_layout)
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
@@ -258,8 +301,55 @@ class MultiWindowGUI(QMainWindow):
             entry["window"].hide()
         event.accept()
 
+    def _on_save_layout(self):
+        self._save_all_window_states()
+        self.state_manager.save()
+        self._log_window_event("Layout saved")
+
+    def _restore_all_window_states(self):
+        """Restore saved geometry for all registered windows and the main window."""
+        for name, entry in self._window_registry.items():
+            state = self.state_manager.get_window_state(name)
+            if state and hasattr(entry["window"], "restore_state"):
+                entry["window"].restore_state(state)
+        main_state = self.state_manager.get_main_window_state()
+        if main_state and "geometry" in main_state:
+            g = main_state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+
+    def _save_all_window_states(self):
+        """Save geometry for all registered windows and the main window."""
+        for name, entry in self._window_registry.items():
+            if hasattr(entry["window"], "save_state"):
+                self.state_manager.set_window_state(name, entry["window"].save_state())
+        geo = self.geometry()
+        self.state_manager.set_main_window_state({
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()}
+        })
+
     def send_message_to_router(self, message):
         self.send_tcp_data_signal.emit(message)
+
+    def _on_tcp_status_changed(self, connected: bool):
+        from config.fonts import FONT_SIZE_STATUS_LABEL
+        if connected:
+            self._tcp_status_label.setText("\u25cf Connected")
+            self._tcp_status_label.setStyleSheet(f"color: #40b040; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        else:
+            self._tcp_status_label.setText("\u25cf Disconnected")
+            self._tcp_status_label.setStyleSheet(f"color: #b04040; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+
+    def _on_quoter_status_changed(self, is_on: bool):
+        from config.fonts import FONT_SIZE_STATUS_LABEL
+        if is_on:
+            self._quoter_status_label.setText("Q: ON")
+            self._quoter_status_label.setStyleSheet(f"color: #40b040; font-size: {FONT_SIZE_STATUS_LABEL}pt; font-weight: bold;")
+        else:
+            self._quoter_status_label.setText("Q: OFF")
+            self._quoter_status_label.setStyleSheet(f"color: #b04040; font-size: {FONT_SIZE_STATUS_LABEL}pt; font-weight: bold;")
+
+    def _on_dms_updated(self, countdown_text: str):
+        self._dms_status_label.setText(f"DMS: {countdown_text}")
 
     def _on_quoter_toggled(self, is_on: bool):
         self.send_message_to_router(f"global-trade${'true' if is_on else 'false'}")
@@ -282,36 +372,60 @@ class MultiWindowGUI(QMainWindow):
             print(f"Could not set CPU affinity: {e}")
             sys.exit(1)
 
+    def _should_process(self, msg_type, interval=1.0):
+        """Throttle processing per message type. Returns True if enough time has passed."""
+        now = time.time()
+        last = self._msg_throttle.get(msg_type, 0)
+        if now - last < interval:
+            return False
+        self._msg_throttle[msg_type] = now
+        return True
+
     def on_tcp_data_received(self, data):
-        # print(f"Received TCP data: {len(data)}")
         try:
             header_bytes = data[:UIHeader.size]
             ui_header = UIHeader()
             ui_header.unpack(header_bytes)
-            # print(f"Parsing header: {ui_header.message_code} {len(data)} {UI_MSG_TYPE_METADATA_UPDATE}")
 
+            # Update server time display (throttled to 1/sec)
+            if ui_header.timestamp and ui_header.timestamp != self._last_server_ts:
+                self._last_server_ts = ui_header.timestamp
+                dt = datetime.fromtimestamp(ui_header.timestamp, tz=timezone.utc)
+                self._server_time_label.setText(f"\U0001f552 {dt.strftime('%H:%M:%S')} UTC")
+
+            # Always process metadata (rare, important)
             if ui_header.message_code == UI_MSG_TYPE_METADATA_UPDATE:
                 metadata = MetadataUI()
                 metadata.unpack(data[UIHeader.size:])
                 self.update_metadata(metadata)
             elif ui_header.message_code == UI_MSG_TYPE_BASE_PRICE_UPDATE:
-                # self.send_tcp_data_signal.emit("ui$start")
+                if not self._should_process(UI_MSG_TYPE_BASE_PRICE_UPDATE):
+                    return
                 base_price = BasePriceUI()
                 base_price.unpack(data[UIHeader.size:])
                 self.base_price_window.update_base_price(base_price)
             elif ui_header.message_code == UI_MSG_TYPE_RISK_UPDATE:
+                if not self._should_process(UI_MSG_TYPE_RISK_UPDATE):
+                    return
                 risk_update = RiskUpdateUI()
                 risk_update.unpack(data[UIHeader.size:])
                 self.risk_window.update_risk(risk_update)
             elif ui_header.message_code == UI_MSG_TYPE_PARAM_UPDATE:
+                if not self._should_process(UI_MSG_TYPE_PARAM_UPDATE):
+                    return
                 param_update = ParamUpdateUI()
                 param_update.unpack(data[UIHeader.size:])
                 self.parameter_window.update_param_update(param_update)
             elif ui_header.message_code == UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE:
                 instrument_info = InstrumentInfoExpiryUI()
                 instrument_info.unpack(data[UIHeader.size:])
+                # Throttle per-expiry so all expiries get updated
+                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, instrument_info.mExpiryDate)
+                if not self._should_process(expiry_key):
+                    return
                 self.instruments_info_window.update_instruments_info(instrument_info)
             elif ui_header.message_code == UI_MSG_TYPE_TRADE_UPDATE:
+                # Always process trades (important, not high frequency)
                 trade_list = TradeListUI()
                 trade_list.unpack(data[UIHeader.size:])
                 for index in range(int(trade_list.mCount)):
@@ -321,10 +435,12 @@ class MultiWindowGUI(QMainWindow):
                     else:
                         self.market_trade_window.add_trade(trade)
             elif ui_header.message_code == UI_MSG_TYPE_VOL_FITTING_UPDATE:
+                if not self._should_process(UI_MSG_TYPE_VOL_FITTING_UPDATE):
+                    return
                 vol_fitting = VolFittingUI()
                 vol_fitting.unpack(data[UIHeader.size:])
                 self.vol_fitting_window.update_vol_fitting(vol_fitting)
-                
+
                 # Update vol params windows for all expiries
                 for index in range(int(vol_fitting.mCount)):
                     vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]
@@ -348,6 +464,13 @@ class MultiWindowGUI(QMainWindow):
             self.risk_window.update()
 
 if __name__ == "__main__":
+    from PyQt6.QtGui import QFont
+    from config.theme import DARK_THEME
+    from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HINTING
     app = QApplication(sys.argv)
+    font = QFont(FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT)
+    font.setHintingPreference(HINTING)
+    app.setFont(font)
+    app.setStyleSheet(DARK_THEME)
     gui = MultiWindowGUI()
     sys.exit(app.exec())

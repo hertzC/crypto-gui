@@ -1,9 +1,9 @@
 {
     "CPU_NUM":12,
-    "UDP_IP": "172.17.13.107",
-    "UDP_PORT": 4170,
-    "UDP_SEND_IP": "172.17.13.106",
-    "UDP_SEND_PORT": 4171,
+    "UDP_IP": "127.0.0.1",
+    "UDP_PORT": 25006,
+    "UDP_SEND_IP": "127.0.0.1",
+    "UDP_SEND_PORT": 35006,
     "TCP_SERVER_IP": "127.0.0.1",
     "TCP_SERVER_PORT": 45006
 }

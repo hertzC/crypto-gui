@@ -7,3 +7,11 @@ __pycache__/
 .claude/
 CLAUDE.md
 HANDOVER.md
+
+.venv
+
+*.md
+
+test/
+
+config/gui_state.json

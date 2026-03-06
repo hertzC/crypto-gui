@@ -4,9 +4,13 @@ Enforces a consistent pattern for cell value retrieval, coloring, and item creat
 """
 
 from abc import ABC, ABCMeta, abstractmethod
+from contextlib import contextmanager
+from typing import Any
+
 from PyQt6.QtWidgets import QWidget, QTableWidgetItem
 from PyQt6.QtGui import QColor
 
+from config.column_config import ColumnConfig
 from widgets.copyable_table_widget import CopyableTableWidget
 
 
@@ -61,7 +65,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         pass
     
     @abstractmethod
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config: ColumnConfig, data_obj, **context) -> Any:
         """
         Get the value for a cell based on column configuration and data object.
         
@@ -71,7 +75,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             - Special transformations (e.g., multipliers)
         
         Args:
-            col_config: Column configuration tuple from COLUMN_CONFIG
+            col_config: ColumnConfig from COLUMN_CONFIG
             data_obj: The data object containing field values
             **context: Additional context (e.g., multiplier, related objects)
         
@@ -81,7 +85,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         pass
     
     @abstractmethod
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context) -> QColor | None:
+    def get_cell_color(self, col_config: ColumnConfig, value, data_obj, **context) -> QColor | None:
         """
         Determine the background color for a cell.
         
@@ -90,7 +94,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             - Conditional colors based on value or data state
         
         Args:
-            col_config: Column configuration tuple from COLUMN_CONFIG
+            col_config: ColumnConfig from COLUMN_CONFIG
             value: The cell value (already computed)
             data_obj: The data object for conditional logic
             **context: Additional context for color determination
@@ -124,15 +128,15 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         """
         # Support both ColumnConfig dataclass and legacy tuple format
         if hasattr(col_config, 'field_type'):
-            # ColumnConfig dataclass
             field_type = col_config.field_type
+            decimals = getattr(col_config, 'decimals', 0) or 0
         else:
-            # Legacy tuple format (index 1 is field_type)
             field_type = col_config[1]
+            decimals = 0
 
         # Create styled item using the table widget's formatter
         table = self.get_table_widget()
-        item = table.create_styled_item(value, field_type)
+        item = table.create_styled_item(value, field_type, decimals=decimals)
 
         # Apply background color if provided
         if color is not None:
@@ -155,31 +159,53 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             if hasattr(self, attr):
                 return getattr(self, attr)
         raise NotImplementedError("Override get_table_widget() or use a standard attribute name")
-    
-    # def populate_row(self, row_idx: int, data_obj, column_config: list, **context):
-    #     """
-    #     Populate a table row using the standard pattern.
-        
-    #     This is a convenience method that uses get_cell_value, get_cell_color,
-    #     and create_cell_item in sequence.
-        
-    #     Args:
-    #         row_idx: Row index in the table
-    #         data_obj: Data object for this row
-    #         column_config: List of column configuration tuples
-    #         **context: Additional context passed to all methods
-    #     """
-    #     table = self.get_table_widget()
-        
-    #     for col_idx, col_config in enumerate(column_config):
-    #         # Get value
-    #         value = self.get_cell_value(col_config, data_obj, **context)
-    #         if value is None:
-    #             continue
-            
-    #         # Get color
-    #         color = self.get_cell_color(col_config, value, data_obj, **context)
-            
-    #         # Create and set item
-    #         item = self.create_cell_item(value, col_config, color, **context)
-    #         table.setItem(row_idx, col_idx, item)
+
+    @contextmanager
+    def batch_table_updates(self):
+        """Context manager to batch table updates for performance."""
+        table = self.get_table_widget()
+        table.setUpdatesEnabled(False)
+        try:
+            yield
+        finally:
+            table.setUpdatesEnabled(True)
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def save_state(self) -> dict:
+        """Return serializable state dict. Override _save_settings for window-specific state."""
+        geo = self.geometry()
+        state = {
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
+            "visible": self.isVisible(),
+            "settings": self._save_settings(),
+        }
+        try:
+            table = self.get_table_widget()
+            state["column_widths"] = table.save_column_widths()
+        except (NotImplementedError, AttributeError):
+            pass
+        return state
+
+    def restore_state(self, state: dict):
+        """Restore from state dict. Override _restore_settings for window-specific state."""
+        if "geometry" in state:
+            g = state["geometry"]
+            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
+        if "column_widths" in state:
+            try:
+                table = self.get_table_widget()
+                table.restore_column_widths(state["column_widths"])
+            except (NotImplementedError, AttributeError):
+                pass
+        if "settings" in state:
+            self._restore_settings(state["settings"])
+
+    def _save_settings(self) -> dict:
+        """Override in subclasses to persist window-specific settings."""
+        return {}
+
+    def _restore_settings(self, settings: dict):
+        """Override in subclasses to restore window-specific settings."""
+        pass
+

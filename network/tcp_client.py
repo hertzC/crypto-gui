@@ -1,16 +1,21 @@
+import logging
 import sys
 from PyQt6.QtCore import QObject, pyqtSlot, pyqtSignal
 from PyQt6.QtNetwork import QTcpSocket
 from cpp_structs import UIHeader
 
+_logger = logging.getLogger(__name__)
+
 
 class TCPClient(QObject):
     tcp_data_received = pyqtSignal(bytes)
+    connection_status_changed = pyqtSignal(bool)
+
     def __init__(self, host: str, port: str):
         super().__init__()
         self.host = host
         self.port = int(port)
-        self.pending_data = []
+        self.pending_data = bytearray()
 
     @pyqtSlot()
     def start_connection(self):
@@ -22,46 +27,39 @@ class TCPClient(QObject):
 
     @pyqtSlot()
     def on_connected(self):
-        print("Connected to the server!")
-        # Send "ui$start" when connected
+        _logger.info("Connected to the server!")
         self.socket.write(b"ui$start")
+        self.connection_status_changed.emit(True)
 
     @pyqtSlot()
     def on_disconnected(self):
-        print("Disconnected from the server.")
+        _logger.info("Disconnected from the server.")
+        self.connection_status_changed.emit(False)
 
     @pyqtSlot()
     def read_data(self):
         data = self.socket.readAll().data()
-        # print(f"Reading data..  {len(data)}")
         self.pending_data.extend(data)
-        while True:
-            # print(f"Pending data: {len(self.pending_data)}")
-            if len(self.pending_data) < UIHeader.size:
-                return
-            header_bytes = self.pending_data[:UIHeader.size]
-            # print(f"Header bytes: {header_bytes}")
+        while len(self.pending_data) >= UIHeader.size:
             ui_header = UIHeader()
-            ui_header.unpack(bytes(header_bytes))
-            print(f"Parsing header: {ui_header.message_code} {ui_header.message_length}")
+            ui_header.unpack(bytes(self.pending_data[:UIHeader.size]))
+            _logger.debug("Parsing header: %d %d", ui_header.message_code, ui_header.message_length)
             packet_length = ui_header.message_length
-            if len(self.pending_data) < packet_length + UIHeader.size:
+            total = packet_length + UIHeader.size
+            if len(self.pending_data) < total:
                 return
-            packet = self.pending_data[:packet_length + UIHeader.size]
-            # print(f"Emitting packet: {len(packet)}")
-            self.tcp_data_received.emit(bytes(packet))
-            self.pending_data = self.pending_data[packet_length + UIHeader.size:]
+            packet = bytes(self.pending_data[:total])
+            self.tcp_data_received.emit(packet)
+            del self.pending_data[:total]
 
     @pyqtSlot(QTcpSocket.SocketError)
     def on_error(self, socket_error):
-        error_string = self.socket.errorString()
-        print(f"Error: {error_string} (Code: {socket_error.name})")
+        _logger.error("Socket error: %s (Code: %s)", self.socket.errorString(), socket_error.name)
         self.socket.close()
         sys.exit(1)
 
     @pyqtSlot(str)
     def send(self, message):
-        message = message+"/"
+        message = message + "/"
         self.socket.write(message.encode('utf-8'))
-        print(f"Sent message to router: {message}")
-
+        _logger.debug("Sent message to router: %s", message)

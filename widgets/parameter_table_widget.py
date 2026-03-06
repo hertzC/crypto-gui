@@ -4,13 +4,11 @@ Supports multi-cell selection and batch value updates similar to OptionTableWidg
 """
 
 from PyQt6.QtWidgets import QTableWidgetItem
-from PyQt6.QtGui import QKeyEvent, QColor
+from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from widgets.copyable_table_widget import CopyableTableWidget
-
-# Visual feedback color while typing
-TYPING_COLOR = QColor(255, 255, 150)  # Light yellow
+from config.palette import CELL_TYPING
 
 
 class ParameterTableWidget(CopyableTableWidget):
@@ -136,7 +134,7 @@ class ParameterTableWidget(CopyableTableWidget):
             self.input_buffer += key_text
             # Show typed value in the current cell with yellow background
             item.setText(self.input_buffer)
-            item.setBackground(TYPING_COLOR)
+            item.setBackground(CELL_TYPING)
             return
 
         # Default behavior for other keys (arrows, shift+arrow for selection, etc.)

@@ -1,4 +1,6 @@
 import logging
+from typing import Any
+
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QObject, QEvent
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWidgets import (
@@ -53,6 +55,7 @@ class ActivityEventFilter(QObject):
 
 class ExecutionWindow(BaseTableWindow):
     quoter_toggled = pyqtSignal(bool)
+    countdown_updated = pyqtSignal(str)
     timeout_triggered = pyqtSignal()
     cancel_quotes_requested = pyqtSignal()
 
@@ -78,12 +81,10 @@ class ExecutionWindow(BaseTableWindow):
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
             column_config=CONTROL_COLUMN_CONFIG,
-            font_size=8,
-            header_font_size=8,
             field_types=CONTROL_FIELD_TYPES
         )
 
-    def get_cell_value(self, col_config: tuple, data_obj, **context) -> any:
+    def get_cell_value(self, col_config: tuple, data_obj, **context) -> Any:
         return None
 
     def get_cell_color(self, col_config: tuple, value, data_obj, **context):
@@ -177,8 +178,6 @@ class ExecutionWindow(BaseTableWindow):
             return
 
         self._remaining_seconds = self._timeout_seconds
-        # self._append_log(f"Timer reset ({reason})")
-        # _logger.info("Timer reset (%s)", reason)
         self._update_status_labels()
 
     def update_quoter_state(self, is_on: bool):
@@ -234,6 +233,7 @@ class ExecutionWindow(BaseTableWindow):
             countdown_text = f"{self._remaining_seconds}s"
         self.status_label.setText(status_text)
         self.countdown_label.setText(countdown_text)
+        self.countdown_updated.emit(countdown_text)
 
     def _append_log(self, message: str):
         if self._log_window is not None:
@@ -276,3 +276,12 @@ class ExecutionWindow(BaseTableWindow):
             self._append_log(f"Timer {status} (app inactive)")
             _logger.info("Timer %s due to app state change", status)
             self._update_status_labels()
+
+    # ─── State Persistence ────────────────────────────────────────────
+
+    def _save_settings(self) -> dict:
+        return {"dms_enabled": self.dms_enabled_checkbox.isChecked()}
+
+    def _restore_settings(self, settings: dict):
+        if "dms_enabled" in settings:
+            self.dms_enabled_checkbox.setChecked(settings["dms_enabled"])
