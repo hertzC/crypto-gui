@@ -1,3 +1,4 @@
+import struct
 import sys
 import json
 import time
@@ -127,6 +128,13 @@ class MultiWindowGUI(QMainWindow):
         self._dms_status_label = QLabel("DMS: --")
         self._dms_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
         status_layout.addWidget(self._dms_status_label)
+
+        self._perf_label = QLabel("")
+        self._perf_label.setStyleSheet(f"color: #666; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        status_layout.addWidget(self._perf_label)
+        self._perf_render_times = []  # rolling window of (timestamp, render_ms)
+        self._perf_parse_times = []
+        self._perf_inst_counts = []  # rolling window of (timestamp, count)
         status_layout.addStretch()
 
         layout.addLayout(status_layout)
@@ -417,13 +425,35 @@ class MultiWindowGUI(QMainWindow):
                 param_update.unpack(data[UIHeader.size:])
                 self.parameter_window.update_param_update(param_update)
             elif ui_header.message_code == UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE:
-                instrument_info = InstrumentInfoExpiryUI()
-                instrument_info.unpack(data[UIHeader.size:])
-                # Throttle per-expiry so all expiries get updated
-                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, instrument_info.mExpiryDate)
+                # Cheap throttle check: read mExpiryDate (first 4 bytes) without full unpack
+                payload = data[UIHeader.size:]
+                expiry_date = struct.unpack_from('<I', payload, 0)[0]
+                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, expiry_date)
                 if not self._should_process(expiry_key):
                     return
+                t0 = time.perf_counter()
+                instrument_info = InstrumentInfoExpiryUI()
+                instrument_info.unpack(payload)
+                t1 = time.perf_counter()
                 self.instruments_info_window.update_instruments_info(instrument_info)
+                t2 = time.perf_counter()
+                parse_ms = (t1 - t0) * 1000
+                render_ms = (t2 - t1) * 1000
+                now = time.time()
+                self._perf_parse_times.append((now, parse_ms))
+                self._perf_render_times.append((now, render_ms))
+                # Keep 2-second rolling window
+                self._perf_parse_times = [(t, v) for t, v in self._perf_parse_times if now - t < 2.0]
+                self._perf_render_times = [(t, v) for t, v in self._perf_render_times if now - t < 2.0]
+                # Update perf label (throttled to ~1/sec by render throttler)
+                fps = len(self._perf_render_times) / 2.0
+                avg_render = sum(v for _, v in self._perf_render_times) / len(self._perf_render_times) if self._perf_render_times else 0
+                avg_parse = sum(v for _, v in self._perf_parse_times) / len(self._perf_parse_times) if self._perf_parse_times else 0
+                n_inst = int(instrument_info.mCount)
+                self._perf_inst_counts.append((now, n_inst))
+                self._perf_inst_counts = [(t, v) for t, v in self._perf_inst_counts if now - t < 2.0]
+                counts = [v for _, v in self._perf_inst_counts]
+                self._perf_label.setText(f"Parse:{avg_parse:.1f}ms Render:{avg_render:.1f}ms N:{min(counts)}-{max(counts)} FPS:{fps:.0f}")
             elif ui_header.message_code == UI_MSG_TYPE_TRADE_UPDATE:
                 # Always process trades (important, not high frequency)
                 trade_list = TradeListUI()

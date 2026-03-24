@@ -1,13 +1,23 @@
-import cstruct
-class UIHeader(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            int32_t message_code;
-            int32_t component_id;
-            int32_t message_length;
-            int32_t timestamp;
-        }
-    """
+import ctypes
+
+
+def from_buffer(cls, data):
+    """Create a ctypes struct instance from a bytes buffer."""
+    obj = cls()
+    ctypes.memmove(ctypes.addressof(obj), data, min(len(data), ctypes.sizeof(cls)))
+    return obj
+
+
+class UIHeader(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("message_code", ctypes.c_int32),
+        ("component_id", ctypes.c_int32),
+        ("message_length", ctypes.c_int32),
+        ("timestamp", ctypes.c_int32),
+    ]
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
+
 
 # Enum replacement: UI_MSG_TYPE
 UI_MSG_TYPE_BASE_PRICE_UPDATE = 1
@@ -24,206 +34,221 @@ QUOTING_TYPE_JOIN = 1
 QUOTING_TYPE_DIME = 1
 
 
-class BasePriceExpiryUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mExpiryDate;
-            double mSpotPrice;
-            double mForwardPrice;
-            double mDiscountFactor;
-            double mInterestRate;
-            double mTimeToExpiry;
-        }
-    """
-
-class BasePriceUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            int32_t mCount;
-            struct BasePriceExpiryUI mBasePriceExpiry[30];
-        }
-    """
+class BasePriceExpiryUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mExpiryDate", ctypes.c_uint32),
+        ("mSpotPrice", ctypes.c_double),
+        ("mForwardPrice", ctypes.c_double),
+        ("mDiscountFactor", ctypes.c_double),
+        ("mInterestRate", ctypes.c_double),
+        ("mTimeToExpiry", ctypes.c_double),
+    ]
 
 
-class InstrumentInfoUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint64_t mToken;
-            uint32_t mInstrumentIndex;
-            uint32_t mExpiryDate;
-            double mBasePrice;
-            double mForwardPrice;
-            double mBidPrice;
-            double mBidQty;
-            double mAskPrice;
-            double mAskQty;
-            double mFittedPrice;
-            double mFairPrice;
-            double mFairBidPrice;
-            double mFairAskPrice;
-            double mPositionSize;
-            double mStrikePrice;
-            uint8_t mIsOption;
-            uint8_t mIsCall;
-            uint8_t mIsTradeable;
-            double mDelta;
-            double mGamma;
-            double mTheta;
-            double mVega;
-            double mTargetIvBid;
-            double mTargetIvAsk;
-            double mFittedIv;
-            double mFairIv;
-            double mSensitivityToVolRef;
-            double mSensitivityToSlope;
-            double mSensitivityToPutCurve;
-            double mSensitivityToCallCurve;
-            double mMinDimeQuantity;
-            uint8_t mQuotingType;
-        }
-    """
+class BasePriceUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mCount", ctypes.c_int32),
+        ("mBasePriceExpiry", BasePriceExpiryUI * 30),
+    ]
 
-class ParamEntry(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            char mData[60];
-        }
-    """
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
-class InstrumentInfoExpiryUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mExpiryDate;
-            int32_t mCount;
-            uint8_t mGlobalTradingOn;
-            struct InstrumentInfoUI mInstrumentInfo[200];
-        }
-    """
+class InstrumentInfoUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mToken", ctypes.c_uint64),
+        ("mInstrumentIndex", ctypes.c_uint32),
+        ("mExpiryDate", ctypes.c_uint32),
+        ("mBasePrice", ctypes.c_double),
+        ("mForwardPrice", ctypes.c_double),
+        ("mBidPrice", ctypes.c_double),
+        ("mBidQty", ctypes.c_double),
+        ("mAskPrice", ctypes.c_double),
+        ("mAskQty", ctypes.c_double),
+        ("mFittedPrice", ctypes.c_double),
+        ("mFairPrice", ctypes.c_double),
+        ("mFairBidPrice", ctypes.c_double),
+        ("mFairAskPrice", ctypes.c_double),
+        ("mPositionSize", ctypes.c_double),
+        ("mStrikePrice", ctypes.c_double),
+        ("mIsOption", ctypes.c_uint8),
+        ("mIsCall", ctypes.c_uint8),
+        ("mIsTradeable", ctypes.c_uint8),
+        ("mDelta", ctypes.c_double),
+        ("mGamma", ctypes.c_double),
+        ("mTheta", ctypes.c_double),
+        ("mVega", ctypes.c_double),
+        ("mTargetIvBid", ctypes.c_double),
+        ("mTargetIvAsk", ctypes.c_double),
+        ("mFittedIv", ctypes.c_double),
+        ("mFairIv", ctypes.c_double),
+        ("mSensitivityToVolRef", ctypes.c_double),
+        ("mSensitivityToSlope", ctypes.c_double),
+        ("mSensitivityToPutCurve", ctypes.c_double),
+        ("mSensitivityToCallCurve", ctypes.c_double),
+        ("mMinDimeQuantity", ctypes.c_double),
+        ("mQuotingType", ctypes.c_uint8),
+    ]
 
-class MetadataUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            char mUnderlying[16];
-            uint32_t mNumExpiries;
-            uint32_t mExpiries[30];
-            uint32_t mNumInstruments[30];
-            uint8_t mIsSimulation;
-            uint32_t mParamCount;
-            struct ParamEntry mParamNameValue[200];
-        }
-    """
 
-class VolParamsUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            double mVolRef;
-            double mSlope;
-            double mPutCurve;
-            double mCallCurve;
-            double mDownCutoff;
-            double mUpCutoff;
-            double mDownSmoothing;
-            double mUpSmoothing;
-        }
-    """
+class InstrumentInfoExpiryUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mExpiryDate", ctypes.c_uint32),
+        ("mCount", ctypes.c_int32),
+        ("mGlobalTradingOn", ctypes.c_uint8),
+        ("mInstrumentInfo", InstrumentInfoUI * 200),
+    ]
 
-class VolFittingExpiryUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            int32_t mCount;
-            uint32_t mExpiryDate;
-            double mErrorFit;
-            uint8_t mIsVolFittingAuto;
-            struct VolParamsUI mVolParamsFitted;
-            struct VolParamsUI mVolParamsFair;
-            float mStrikes[60];
-            float mTargetIvBid[60];
-            float mTargetIvAsk[60];
-            float mFittedIv[60];
-            float mFairIv[60];
-        }
-    """
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
-class VolFittingUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mCount;
-            struct VolFittingExpiryUI mVolFittingExpiry[30];
-        }
-    """
 
-class ParamUpdateUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            char mParamName[40];
-            char mValue[30];
-        }
-    """
+class ParamEntry(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mData", ctypes.c_char * 60),
+    ]
 
-class RiskInfoUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mExpiryDate;
-            float mDelta;
-            float mCashDelta;
-            float mGamma;
-            float mTheta;
-            float mVega;
-            float mIVRisk;
-            float mSlopeRisk;
-            float mCallCurvatureRisk;
-            float mPutCurvatureRisk;
-        }
-    """
-    
-class RiskUpdateUI(cstruct.MemCStruct):
-    __def__ = """
-    struct {
-        uint32_t mCount;
-        struct RiskInfoUI mTotalRiskInfo;
-        struct RiskInfoUI mRiskInfo[15];
-    }
-"""
 
-class InstrumentSymbolMapUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mCount;
-            struct {
-                uint64_t mToken;
-                char mSymbol[24];
-            } mInstrumentSymbolMap[2000];
-        }
-    """
+class MetadataUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mUnderlying", ctypes.c_char * 16),
+        ("mNumExpiries", ctypes.c_uint32),
+        ("mExpiries", ctypes.c_uint32 * 30),
+        ("mNumInstruments", ctypes.c_uint32 * 30),
+        ("mIsSimulation", ctypes.c_uint8),
+        ("mParamCount", ctypes.c_uint32),
+        ("mParamNameValue", ParamEntry * 200),
+    ]
 
-class TradeUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-        char mSymbol[24];
-        uint64_t mTradeTime;
-        double mPrice;
-        double mQuantity;
-        uint8_t mIsBuySide;     // 1 for buy, 0 for sell
-        double mCurrentPosition;
-    }"""
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
-class Trade(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            char mSymbol[24];
-            uint64_t mTradeTime;
-            double mPrice;
-            double mQuantity;
-            uint8_t mIsBuySide;     // 1 for buy, 0 for sell
-            double mCurrentPosition;
-            uint8_t mIsOurOrder;      // 1 for our order, 0 for market order
-        }"""
 
-class TradeListUI(cstruct.MemCStruct):
-    __def__ = """
-        struct {
-            uint32_t mCount;
-            struct Trade mTrades[100];
-        }
-    """
+class VolParamsUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mVolRef", ctypes.c_double),
+        ("mSlope", ctypes.c_double),
+        ("mPutCurve", ctypes.c_double),
+        ("mCallCurve", ctypes.c_double),
+        ("mDownCutoff", ctypes.c_double),
+        ("mUpCutoff", ctypes.c_double),
+        ("mDownSmoothing", ctypes.c_double),
+        ("mUpSmoothing", ctypes.c_double),
+    ]
+
+
+class VolFittingExpiryUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mCount", ctypes.c_int32),
+        ("mExpiryDate", ctypes.c_uint32),
+        ("mErrorFit", ctypes.c_double),
+        ("mIsVolFittingAuto", ctypes.c_uint8),
+        ("mVolParamsFitted", VolParamsUI),
+        ("mVolParamsFair", VolParamsUI),
+        ("mStrikes", ctypes.c_float * 60),
+        ("mTargetIvBid", ctypes.c_float * 60),
+        ("mTargetIvAsk", ctypes.c_float * 60),
+        ("mFittedIv", ctypes.c_float * 60),
+        ("mFairIv", ctypes.c_float * 60),
+    ]
+
+
+class VolFittingUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mCount", ctypes.c_uint32),
+        ("mVolFittingExpiry", VolFittingExpiryUI * 30),
+    ]
+
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
+
+
+class ParamUpdateUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mParamName", ctypes.c_char * 40),
+        ("mValue", ctypes.c_char * 30),
+    ]
+
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
+
+
+class RiskInfoUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mExpiryDate", ctypes.c_uint32),
+        ("mDelta", ctypes.c_float),
+        ("mCashDelta", ctypes.c_float),
+        ("mGamma", ctypes.c_float),
+        ("mTheta", ctypes.c_float),
+        ("mVega", ctypes.c_float),
+        ("mIVRisk", ctypes.c_float),
+        ("mSlopeRisk", ctypes.c_float),
+        ("mCallCurvatureRisk", ctypes.c_float),
+        ("mPutCurvatureRisk", ctypes.c_float),
+    ]
+
+
+class RiskUpdateUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mCount", ctypes.c_uint32),
+        ("mTotalRiskInfo", RiskInfoUI),
+        ("mRiskInfo", RiskInfoUI * 15),
+    ]
+
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
+
+
+class _InstrumentSymbolEntry(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mToken", ctypes.c_uint64),
+        ("mSymbol", ctypes.c_char * 24),
+    ]
+
+
+class InstrumentSymbolMapUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mCount", ctypes.c_uint32),
+        ("mInstrumentSymbolMap", _InstrumentSymbolEntry * 2000),
+    ]
+
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
+
+
+class TradeUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mSymbol", ctypes.c_char * 24),
+        ("mTradeTime", ctypes.c_uint64),
+        ("mPrice", ctypes.c_double),
+        ("mQuantity", ctypes.c_double),
+        ("mIsBuySide", ctypes.c_uint8),
+        ("mCurrentPosition", ctypes.c_double),
+    ]
+
+
+class Trade(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mSymbol", ctypes.c_char * 24),
+        ("mTradeTime", ctypes.c_uint64),
+        ("mPrice", ctypes.c_double),
+        ("mQuantity", ctypes.c_double),
+        ("mIsBuySide", ctypes.c_uint8),
+        ("mCurrentPosition", ctypes.c_double),
+        ("mIsOurOrder", ctypes.c_uint8),
+    ]
+
+
+class TradeListUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mCount", ctypes.c_uint32),
+        ("mTrades", Trade * 100),
+    ]
+
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
+
+
+# Set UIHeader.size class attribute for backward compatibility
+UIHeader.size = ctypes.sizeof(UIHeader)
