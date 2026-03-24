@@ -389,6 +389,16 @@ class MultiWindowGUI(QMainWindow):
         self._msg_throttle[msg_type] = now
         return True
 
+    def _should_process_no_commit(self, msg_type, interval=1.0):
+        """Check throttle without committing. Call _commit_throttle() after successful processing."""
+        now = time.time()
+        last = self._msg_throttle.get(msg_type, 0)
+        return now - last >= interval
+
+    def _commit_throttle(self, msg_type):
+        """Commit the throttle timestamp after successful processing."""
+        self._msg_throttle[msg_type] = time.time()
+
     def on_tcp_data_received(self, data):
         try:
             header_bytes = data[:UIHeader.size]
@@ -429,13 +439,15 @@ class MultiWindowGUI(QMainWindow):
                 payload = data[UIHeader.size:]
                 expiry_date = struct.unpack_from('<I', payload, 0)[0]
                 expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, expiry_date)
-                if not self._should_process(expiry_key):
+                if not self._should_process_no_commit(expiry_key):
                     return
                 t0 = time.perf_counter()
                 instrument_info = InstrumentInfoExpiryUI()
                 instrument_info.unpack(payload)
                 t1 = time.perf_counter()
-                self.instruments_info_window.update_instruments_info(instrument_info)
+                if not self.instruments_info_window.update_instruments_info(instrument_info):
+                    return  # Expiry not selected — don't commit throttle so next msg is processed
+                self._commit_throttle(expiry_key)
                 t2 = time.perf_counter()
                 parse_ms = (t1 - t0) * 1000
                 render_ms = (t2 - t1) * 1000
@@ -492,6 +504,13 @@ class MultiWindowGUI(QMainWindow):
             self.risk_window.add_expiry(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.update()
             self.risk_window.update()
+
+        # Notify server of all selected expiries (after all dropdowns populated)
+        selected = self.instruments_info_window.selected_expiry_dates
+        if selected:
+            self.instruments_info_window.tab_change_signal.emit(
+                f"ui$instrument_info${','.join(str(e) for e in selected)}"
+            )
 
 if __name__ == "__main__":
     from PyQt6.QtGui import QFont

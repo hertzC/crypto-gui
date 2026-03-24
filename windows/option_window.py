@@ -345,8 +345,12 @@ class OptionTradingWindow(BaseTableWindow):
             usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
 
-    def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI):
-        """Parse server data and update filtered data in a single pass."""
+    def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI) -> bool:
+        """Parse server data and update filtered data in a single pass.
+
+        Returns True if the expiry was selected and data was processed,
+        False if the expiry was skipped (not selected).
+        """
         expiry = instruments_info.mExpiryDate
 
         is_trading_on = instruments_info.mGlobalTradingOn == 1
@@ -356,7 +360,7 @@ class OptionTradingWindow(BaseTableWindow):
         is_selected = expiry in self.selected_expiry_dates
 
         if not is_selected:
-            return
+            return False
 
         self.filtered_data[expiry] = {}
         deltas = []
@@ -415,6 +419,7 @@ class OptionTradingWindow(BaseTableWindow):
             self.atm_strikes[expiry] = deltas[0][1]
 
         self._render()
+        return True
 
     def on_multiplier_changed(self):
         self.usd_price_mode = not self.usd_price_mode
@@ -441,9 +446,13 @@ class OptionTradingWindow(BaseTableWindow):
             item = self.expiry_dropdown.list_view.item(idx)
 
             if self._pending_expiry_selection is not None:
-                # Restore saved selection
+                # Restore saved selection — block itemChanged to avoid
+                # on_expiry_dropdown_changed firing per-item (which would
+                # emit redundant tab_change_signal and refilter each time).
                 if int(expiry_date) in self._pending_expiry_selection:
+                    self.expiry_dropdown.list_view.blockSignals(True)
                     item.setCheckState(Qt.CheckState.Checked)
+                    self.expiry_dropdown.list_view.blockSignals(False)
                     self.selected_expiry_dates.add(int(expiry_date))
                     count = len(self.selected_expiry_dates)
                     if count == 1:

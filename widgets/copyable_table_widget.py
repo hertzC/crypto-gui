@@ -8,7 +8,7 @@ from PyQt6.QtCore import Qt
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
 from widgets.column_visibility_dialog import ColumnVisibilityDialog
-from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HEADER_SIZE_DEFAULT, HINTING
+from config.fonts import FONT_FAMILY, FONT_FAMILY_HEADER, FONT_SIZE_TABLE_DEFAULT, HEADER_SIZE_DEFAULT, HINTING
 
 
 class CopyableTableWidget(QTableWidget):
@@ -56,7 +56,7 @@ class CopyableTableWidget(QTableWidget):
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(columns)
         if header_font_size is not None:
-            header_font = QFont(font_type, header_font_size)
+            header_font = QFont(FONT_FAMILY_HEADER, header_font_size)
             header_font.setHintingPreference(HINTING)
             self.horizontalHeader().setFont(header_font)
 
