@@ -1,3 +1,4 @@
+import struct
 import sys
 import json
 import time
@@ -127,6 +128,13 @@ class MultiWindowGUI(QMainWindow):
         self._dms_status_label = QLabel("DMS: --")
         self._dms_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
         status_layout.addWidget(self._dms_status_label)
+
+        self._perf_label = QLabel("")
+        self._perf_label.setStyleSheet(f"color: #666; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+        status_layout.addWidget(self._perf_label)
+        self._perf_render_times = []  # rolling window of (timestamp, render_ms)
+        self._perf_parse_times = []
+        self._perf_inst_counts = []  # rolling window of (timestamp, count)
         status_layout.addStretch()
 
         layout.addLayout(status_layout)
@@ -381,6 +389,16 @@ class MultiWindowGUI(QMainWindow):
         self._msg_throttle[msg_type] = now
         return True
 
+    def _should_process_no_commit(self, msg_type, interval=1.0):
+        """Check throttle without committing. Call _commit_throttle() after successful processing."""
+        now = time.time()
+        last = self._msg_throttle.get(msg_type, 0)
+        return now - last >= interval
+
+    def _commit_throttle(self, msg_type):
+        """Commit the throttle timestamp after successful processing."""
+        self._msg_throttle[msg_type] = time.time()
+
     def on_tcp_data_received(self, data):
         try:
             header_bytes = data[:UIHeader.size]
@@ -391,7 +409,7 @@ class MultiWindowGUI(QMainWindow):
             if ui_header.timestamp and ui_header.timestamp != self._last_server_ts:
                 self._last_server_ts = ui_header.timestamp
                 dt = datetime.fromtimestamp(ui_header.timestamp, tz=timezone.utc)
-                self._server_time_label.setText(f"\U0001f552 {dt.strftime('%H:%M:%S')} UTC")
+                self._server_time_label.setText(f"\U0001f552 {dt.strftime('%Y-%m-%d %H:%M:%S')} UTC")
 
             # Always process metadata (rare, important)
             if ui_header.message_code == UI_MSG_TYPE_METADATA_UPDATE:
@@ -417,13 +435,37 @@ class MultiWindowGUI(QMainWindow):
                 param_update.unpack(data[UIHeader.size:])
                 self.parameter_window.update_param_update(param_update)
             elif ui_header.message_code == UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE:
-                instrument_info = InstrumentInfoExpiryUI()
-                instrument_info.unpack(data[UIHeader.size:])
-                # Throttle per-expiry so all expiries get updated
-                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, instrument_info.mExpiryDate)
-                if not self._should_process(expiry_key):
+                # Cheap throttle check: read mExpiryDate (first 4 bytes) without full unpack
+                payload = data[UIHeader.size:]
+                expiry_date = struct.unpack_from('<I', payload, 0)[0]
+                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, expiry_date)
+                if not self._should_process_no_commit(expiry_key):
                     return
-                self.instruments_info_window.update_instruments_info(instrument_info)
+                t0 = time.perf_counter()
+                instrument_info = InstrumentInfoExpiryUI()
+                instrument_info.unpack(payload)
+                t1 = time.perf_counter()
+                if not self.instruments_info_window.update_instruments_info(instrument_info):
+                    return  # Expiry not selected — don't commit throttle so next msg is processed
+                self._commit_throttle(expiry_key)
+                t2 = time.perf_counter()
+                parse_ms = (t1 - t0) * 1000
+                render_ms = (t2 - t1) * 1000
+                now = time.time()
+                self._perf_parse_times.append((now, parse_ms))
+                self._perf_render_times.append((now, render_ms))
+                # Keep 2-second rolling window
+                self._perf_parse_times = [(t, v) for t, v in self._perf_parse_times if now - t < 2.0]
+                self._perf_render_times = [(t, v) for t, v in self._perf_render_times if now - t < 2.0]
+                # Update perf label (throttled to ~1/sec by render throttler)
+                fps = len(self._perf_render_times) / 2.0
+                avg_render = sum(v for _, v in self._perf_render_times) / len(self._perf_render_times) if self._perf_render_times else 0
+                avg_parse = sum(v for _, v in self._perf_parse_times) / len(self._perf_parse_times) if self._perf_parse_times else 0
+                n_inst = int(instrument_info.mCount)
+                self._perf_inst_counts.append((now, n_inst))
+                self._perf_inst_counts = [(t, v) for t, v in self._perf_inst_counts if now - t < 2.0]
+                counts = [v for _, v in self._perf_inst_counts]
+                self._perf_label.setText(f"Parse:{avg_parse:.1f}ms Render:{avg_render:.1f}ms N:{min(counts)}-{max(counts)} FPS:{fps:.0f}")
             elif ui_header.message_code == UI_MSG_TYPE_TRADE_UPDATE:
                 # Always process trades (important, not high frequency)
                 trade_list = TradeListUI()
@@ -463,11 +505,27 @@ class MultiWindowGUI(QMainWindow):
             self.vol_fitting_window.update()
             self.risk_window.update()
 
+        # Notify server of all selected expiries (after all dropdowns populated)
+        selected = self.instruments_info_window.selected_expiry_dates
+        if selected:
+            self.instruments_info_window.tab_change_signal.emit(
+                f"ui$instrument_info${','.join(str(e) for e in selected)}"
+            )
+
 if __name__ == "__main__":
     from PyQt6.QtGui import QFont
+    from PyQt6.QtCore import Qt
     from config.theme import DARK_THEME
     from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HINTING
+
+    # Reduce animation/effects overhead for VNC
+    os.environ.setdefault("QT_QPA_PLATFORMTHEME", "")
     app = QApplication(sys.argv)
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateMenu, False)
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateTooltip, False)
+    app.setEffectEnabled(Qt.UIEffect.UI_FadeTooltip, False)
+
     font = QFont(FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT)
     font.setHintingPreference(HINTING)
     app.setFont(font)

@@ -163,7 +163,6 @@ class BasePriceWindow(BaseTableWindow):
                 actual_rate = (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
                 actual_rate_list.append(actual_rate)
                 index += 1
-            self.table_widget.update()
 
             # Update plot curves and scatter overlays
             self.annualized_curve.setData(x_timestamps, annualized_rate_list)

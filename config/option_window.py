@@ -13,9 +13,9 @@ from config.palette import (
     SIGNAL_HIGHLIGHT, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT,
 )
 
-# Unicode subscripts for call and put
-CALL_SUBSCRIPT_UNICODE = "\u1D9C"
-PUT_SUBSCRIPT_UNICODE = "\u209A"
+# Unicode subscripts for call and put (empty to save header space)
+CALL_SUBSCRIPT_UNICODE = ""
+PUT_SUBSCRIPT_UNICODE = ""
 
 # Field type definitions: (value_type, style, text_color)
 FIELD_TYPES = {

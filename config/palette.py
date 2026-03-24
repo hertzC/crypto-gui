@@ -35,7 +35,7 @@ COL_CASH_DELTA = QColor(0, 90, 90)         # C. Delta (risk window)
 # ═══════════════════════════════════════════════════════════════════
 # CELL STATE COLORS (QColor for runtime cell coloring)
 # ═══════════════════════════════════════════════════════════════════
-CELL_ATM_ROW = QColor(80, 65, 45)
+CELL_ATM_ROW = QColor(200, 160, 40)
 CELL_PENDING = QColor(120, 110, 40)
 CELL_TRADE_ON = QColor(30, 100, 30)
 CELL_TRADE_OFF = QColor(120, 40, 50)

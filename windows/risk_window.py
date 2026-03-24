@@ -161,7 +161,7 @@ class RiskWindow(BaseTableWindow):
         if not self._render_throttler.should_render():
             return
 
-        data_hash = hash(risk_update.pack())
+        data_hash = hash(bytes(risk_update))
         if data_hash == self._last_data_hash:
             return
         self._last_data_hash = data_hash

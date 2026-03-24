@@ -270,6 +270,7 @@ class OptionTradingWindow(BaseTableWindow):
         self.filtered_data = {}  # Cached filtered data (by delta range)
         self.atm_strikes = {}  # Cached ATM strikes per expiry
         self.selected_expiry_dates = set()
+        self._pending_expiry_selection = None  # Set by _restore_settings, consumed by add_expiry_dropdown
         self.last_render_updated = 0  # Track last render time separately
         self.is_simulation = False
         # Delta filter range (min, max)
@@ -344,8 +345,12 @@ class OptionTradingWindow(BaseTableWindow):
             usd_price_decimals=USD_MODE_PRICE_DECIMALS
         )
 
-    def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI):
-        """Parse server data and update filtered data in a single pass."""
+    def update_instruments_info(self, instruments_info: InstrumentInfoExpiryUI) -> bool:
+        """Parse server data and update filtered data in a single pass.
+
+        Returns True if the expiry was selected and data was processed,
+        False if the expiry was skipped (not selected).
+        """
         expiry = instruments_info.mExpiryDate
 
         is_trading_on = instruments_info.mGlobalTradingOn == 1
@@ -355,7 +360,7 @@ class OptionTradingWindow(BaseTableWindow):
         is_selected = expiry in self.selected_expiry_dates
 
         if not is_selected:
-            return
+            return False
 
         self.filtered_data[expiry] = {}
         deltas = []
@@ -414,6 +419,7 @@ class OptionTradingWindow(BaseTableWindow):
             self.atm_strikes[expiry] = deltas[0][1]
 
         self._render()
+        return True
 
     def on_multiplier_changed(self):
         self.usd_price_mode = not self.usd_price_mode
@@ -432,13 +438,30 @@ class OptionTradingWindow(BaseTableWindow):
     def add_expiry_dropdown(self, expiry_date: str):
         """
         Updates the expiry dropdown with available expiry dates.
+        Restores saved expiry selection if available.
         """
         if expiry_date not in self.expiry_dropdown.get_all_items():
             self.expiry_dropdown.addItem(expiry_date)
-            # If this is the first item, select it automatically
-            if self.expiry_dropdown.list_view.count() == 1:
-                first_item = self.expiry_dropdown.list_view.item(0)
-                first_item.setCheckState(Qt.CheckState.Checked)
+            idx = self.expiry_dropdown.list_view.count() - 1
+            item = self.expiry_dropdown.list_view.item(idx)
+
+            if self._pending_expiry_selection is not None:
+                # Restore saved selection — block itemChanged to avoid
+                # on_expiry_dropdown_changed firing per-item (which would
+                # emit redundant tab_change_signal and refilter each time).
+                if int(expiry_date) in self._pending_expiry_selection:
+                    self.expiry_dropdown.list_view.blockSignals(True)
+                    item.setCheckState(Qt.CheckState.Checked)
+                    self.expiry_dropdown.list_view.blockSignals(False)
+                    self.selected_expiry_dates.add(int(expiry_date))
+                    count = len(self.selected_expiry_dates)
+                    if count == 1:
+                        self.expiry_dropdown.set_text(expiry_date)
+                    else:
+                        self.expiry_dropdown.set_text(f"{count} Exp")
+            elif idx == 0:
+                # No saved selection — auto-select first item
+                item.setCheckState(Qt.CheckState.Checked)
                 self.selected_expiry_dates.add(int(expiry_date))
 
     def on_expiry_dropdown_changed(self):
@@ -493,34 +516,26 @@ class OptionTradingWindow(BaseTableWindow):
 
     def _get_cell_color(self, col_name, source, base_color, call_info, put_info, value, is_atm_strike):
         """Determine cell color based on conditional rules and ATM status.
-        
-        For ATM rows:
-        - Conditional columns (Pos, BidP, AskP): highlight color if True, CELL_ATM_ROW if False
-        - Non-conditional columns: CELL_ATM_ROW
-        
-        For non-ATM rows:
-        - Conditional columns: highlight color if True, false_color if False
-        - Non-conditional columns: base_color from config
+
+        ATM highlight is only applied to the Divider column.
+        All other columns keep their normal base_color regardless of ATM status.
         """
         # Check if there's a conditional color rule for this column
         if col_name in CONDITIONAL_COLORS:
             condition_func, true_color, false_color = CONDITIONAL_COLORS[col_name]
             info_obj = call_info if source == "call" else put_info
-            
+
             # Skip coloring if value is 0 (for position-type columns)
             if value == 0:
-                return CELL_ATM_ROW if is_atm_strike else base_color
-            
+                return base_color
+
             if condition_func(info_obj, value):
                 return true_color if true_color else base_color
             else:
-                # For ATM rows, use ATM color instead of false_color
-                if is_atm_strike:
-                    return CELL_ATM_ROW
                 return false_color if false_color else base_color
-        
-        # Non-conditional columns: ATM rows get CELL_ATM_ROW, others get base_color
-        if is_atm_strike:
+
+        # Only the Divider column gets ATM highlight
+        if is_atm_strike and col_name == "Divider":
             return CELL_ATM_ROW
         return base_color
     
@@ -529,12 +544,13 @@ class OptionTradingWindow(BaseTableWindow):
         # Handle empty values for position fields
         if field_name == "mPositionSize" and value == 0:
             item = QTableWidgetItem("")
-        elif col_name == "divisor":
+        elif col_name == "Divider":
             item = QTableWidgetItem(str(value))
             if is_atm_strike:
                 font = item.font()
                 font.setBold(True)
                 item.setFont(font)
+                item.setForeground(QColor(0, 0, 0))
         else:
             item = self.table_widget.create_styled_item(value, field_type, decimals=decimals)
         
@@ -662,7 +678,6 @@ class OptionTradingWindow(BaseTableWindow):
             with self.batch_table_updates():
                 if len(self.selected_expiry_dates) == 0 or len(self.filtered_data) == 0:
                     self.table_widget.setRowCount(0)
-                    self.table_widget.update()
                     return
 
                 index = 0
@@ -674,6 +689,10 @@ class OptionTradingWindow(BaseTableWindow):
 
                 if self.table_widget.rowCount() != total_rows:
                     self.table_widget.setRowCount(total_rows)
+
+                # Pre-compute visible columns to skip hidden ones
+                visible_columns = [(col_idx, col_config) for col_idx, col_config in enumerate(COLUMN_CONFIG)
+                                   if not self.table_widget.isColumnHidden(col_idx)]
 
                 expiry_list = sorted(self.filtered_data.keys())  # Sort expiries for consistent ordering
                 for expiry_idx, expiry_date in enumerate(expiry_list):
@@ -688,8 +707,8 @@ class OptionTradingWindow(BaseTableWindow):
                         qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
                         is_atm_strike = strike_price == self.atm_strikes.get(expiry_date)
 
-                        # Iterate through all columns using COLUMN_CONFIG
-                        for col_idx, col_config in enumerate(COLUMN_CONFIG):
+                        # Iterate through visible columns only
+                        for col_idx, col_config in visible_columns:
                             # Extract attributes from ColumnConfig for readability
                             col_name = col_config.name
                             field_type = col_config.field_type
@@ -782,10 +801,11 @@ class OptionTradingWindow(BaseTableWindow):
                                 if field_name == "mPositionSize" and value == 0:
                                     item.setText("")
                                     item.setForeground(QBrush())
-                                elif col_name == "divisor":
+                                elif col_name == "Divider":
                                     font = item.font()
                                     font.setBold(is_atm_strike)
                                     item.setFont(font)
+                                    item.setForeground(QColor(0, 0, 0) if is_atm_strike else QBrush())
 
                             if cell_color is not None:
                                 item.setBackground(cell_color)
@@ -802,7 +822,6 @@ class OptionTradingWindow(BaseTableWindow):
                         self._create_separator_row(index)
                         index += 1
 
-                self.table_widget.update()
         finally:
             # Unblock signals after rendering is complete
             self.table_widget.blockSignals(False)
@@ -829,6 +848,7 @@ class OptionTradingWindow(BaseTableWindow):
             "coin_quantity_mode": self.coin_quantity_mode,
             "hidden_columns": [i for i in range(self.table_widget.columnCount())
                                if self.table_widget.isColumnHidden(i)],
+            "selected_expiries": sorted(self.selected_expiry_dates),
         }
 
     def _restore_settings(self, settings: dict):
@@ -846,3 +866,5 @@ class OptionTradingWindow(BaseTableWindow):
         if "hidden_columns" in settings:
             for i in range(self.table_widget.columnCount()):
                 self.table_widget.setColumnHidden(i, i in settings["hidden_columns"])
+        if "selected_expiries" in settings:
+            self._pending_expiry_selection = set(settings["selected_expiries"])

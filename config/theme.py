@@ -11,6 +11,7 @@ QWidget {{
 }}
 QTableWidget {{
     background-color: #181825;
+    alternate-background-color: #1e1e2e;
     gridline-color: #313244;
 }}
 QTableWidget::item:selected {{
