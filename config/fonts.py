@@ -7,7 +7,7 @@ from PyQt6.QtGui import QFont
 
 # Font families
 FONT_FAMILY = "DejaVu Sans Mono"           # Cell data (monospace for number alignment)
-FONT_FAMILY_HEADER = "DejaVu Sans"         # Headers (proportional, more compact)
+FONT_FAMILY_HEADER = "Ubuntu"               # Headers (proportional, compact)
 FONT_FAMILY_CSS = '"DejaVu Sans Mono", "Consolas", "Courier New", monospace'
 
 # Font sizes (pt) — per-window
@@ -20,8 +20,8 @@ FONT_SIZE_STATUS_TIME = 14       # gui.py server time
 FONT_SIZE_HINT = 9               # hint/helper text
 
 # Header font sizes
-HEADER_SIZE_OPTION_GRID = 8      # option grid headers (proportional, fits in narrow cols)
-HEADER_SIZE_DEFAULT = 8          # most table headers
+HEADER_SIZE_OPTION_GRID = 7      # option grid headers (proportional, fits in narrow cols)
+HEADER_SIZE_DEFAULT = 7          # most table headers
 
 # Hinting: PreferFullHinting produces the sharpest rendering over VNC
 HINTING = QFont.HintingPreference.PreferFullHinting
