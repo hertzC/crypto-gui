@@ -4,6 +4,7 @@ from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QLabel, QAbstractItemView, QHeaderView
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 from cpp_structs import Trade
 
 from config.column_config import ColumnConfig
@@ -95,6 +96,7 @@ class TradeWindow(BaseTableWindow):
         time_item = self.table_widget.create_styled_item(dt_str, "time", decimals=0)
         instrument_item = self.table_widget.create_styled_item(symbol_str, "instrument", decimals=0)
         side_item = self.table_widget.create_styled_item(side_text, "side", decimals=0)
+        side_item.setForeground(QColor(0, 180, 0) if trade.mIsBuySide else QColor(200, 60, 60))
         qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty", decimals=0)
         price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price", decimals=4)
         position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position", decimals=0)

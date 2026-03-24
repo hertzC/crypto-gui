@@ -391,7 +391,7 @@ class MultiWindowGUI(QMainWindow):
             if ui_header.timestamp and ui_header.timestamp != self._last_server_ts:
                 self._last_server_ts = ui_header.timestamp
                 dt = datetime.fromtimestamp(ui_header.timestamp, tz=timezone.utc)
-                self._server_time_label.setText(f"\U0001f552 {dt.strftime('%H:%M:%S')} UTC")
+                self._server_time_label.setText(f"\U0001f552 {dt.strftime('%Y-%m-%d %H:%M:%S')} UTC")
 
             # Always process metadata (rare, important)
             if ui_header.message_code == UI_MSG_TYPE_METADATA_UPDATE:
