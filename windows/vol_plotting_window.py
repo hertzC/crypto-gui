@@ -16,6 +16,7 @@ pg.setConfigOption('foreground', PLOT_FOREGROUND)
 
 class VolPlottingWindow(QWidget):
     selected_expiry_date = 0
+    _pending_expiry_selection = None
     tab_change_signal = pyqtSignal(str)
 
     def __init__(self):
@@ -211,12 +212,17 @@ class VolPlottingWindow(QWidget):
     def add_expiry_dropdown(self, expiry_date: str):
         if expiry_date not in self.expiry_dropdown.get_all_items():
             self.expiry_dropdown.addItem(expiry_date)
-            # If this is the first item, select it automatically
-            if self.expiry_dropdown.list_view.count() == 1:
-                first_item = self.expiry_dropdown.list_view.item(0)
-                first_item.setCheckState(Qt.CheckState.Checked)
+            idx = self.expiry_dropdown.list_view.count() - 1
+            item = self.expiry_dropdown.list_view.item(idx)
+
+            if self._pending_expiry_selection is not None:
+                if int(expiry_date) == self._pending_expiry_selection:
+                    item.setCheckState(Qt.CheckState.Checked)
+                    self.selected_expiry_date = int(expiry_date)
+                    self.expiry_dropdown.set_text(expiry_date)
+            elif idx == 0:
+                item.setCheckState(Qt.CheckState.Checked)
                 self.selected_expiry_date = int(expiry_date)
-            # self.expiry_dropdown.set_default_text()
 
     def on_expiry_dropdown_changed(self):
         """
@@ -306,7 +312,8 @@ class VolPlottingWindow(QWidget):
             self._restore_settings(state["settings"])
 
     def _save_settings(self) -> dict:
-        return {}
+        return {"selected_expiry": self.selected_expiry_date}
 
     def _restore_settings(self, settings: dict):
-        pass
+        if "selected_expiry" in settings and settings["selected_expiry"]:
+            self._pending_expiry_selection = settings["selected_expiry"]

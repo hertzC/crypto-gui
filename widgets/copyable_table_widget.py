@@ -66,7 +66,7 @@ class CopyableTableWidget(QTableWidget):
         # set the vertical rows
         self.verticalHeader().setVisible(False)
         self.verticalHeader().setDefaultSectionSize(row_size)
-        self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
 
         table_font = QFont(font_type, font_size)
         table_font.setHintingPreference(HINTING)
@@ -76,6 +76,10 @@ class CopyableTableWidget(QTableWidget):
         # Enable multi-cell selection (keyboard Shift+Arrow for range)
         self.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
         self.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectItems)
+
+        # Reduce repaint overhead — only repaint changed cells, not the entire viewport
+        self.viewport().setAutoFillBackground(False)
+        self.setAutoScroll(False)
 
         # Configure column widths and tooltips if configuration is provided
         if column_config:

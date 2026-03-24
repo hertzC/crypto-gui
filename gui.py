@@ -465,9 +465,18 @@ class MultiWindowGUI(QMainWindow):
 
 if __name__ == "__main__":
     from PyQt6.QtGui import QFont
+    from PyQt6.QtCore import Qt
     from config.theme import DARK_THEME
     from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HINTING
+
+    # Reduce animation/effects overhead for VNC
+    os.environ.setdefault("QT_QPA_PLATFORMTHEME", "")
     app = QApplication(sys.argv)
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateMenu, False)
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateTooltip, False)
+    app.setEffectEnabled(Qt.UIEffect.UI_FadeTooltip, False)
+
     font = QFont(FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT)
     font.setHintingPreference(HINTING)
     app.setFont(font)
