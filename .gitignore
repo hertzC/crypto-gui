@@ -16,3 +16,6 @@ HANDOVER.md
 test/
 
 config/gui_state.json
+network_config.json
+
+docs/*.md
