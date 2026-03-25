@@ -475,15 +475,11 @@ class MultiWindowGUI(QMainWindow):
                 if trade_list.mCount > 0:
                     import struct as _struct
                     _off = TradeListUI.mTrades.offset  # start of mTrades[0]
-                    _logger.warning(
-                        "TRADE DEBUG: payload_len=%d, mCount=%d, mTrades_offset=%d, "
-                        "raw_bytes[%d:%d]=%s, mIsBuySide=%d, mPrice=%.4f, mQty=%.4f, mPos=%.4f",
-                        len(payload), trade_list.mCount, _off,
-                        _off+40, _off+66, payload[_off+40:_off+66].hex(),
-                        trade_list.mTrades[0].mIsBuySide,
-                        trade_list.mTrades[0].mPrice,
-                        trade_list.mTrades[0].mQuantity,
-                        trade_list.mTrades[0].mCurrentPosition,
+                    print(
+                        f"TRADE DEBUG: payload_len={len(payload)}, mCount={trade_list.mCount}, mTrades_offset={_off}, "
+                        f"raw_bytes[{_off+40}:{_off+66}]={payload[_off+40:_off+66].hex()}, "
+                        f"mIsBuySide={trade_list.mTrades[0].mIsBuySide}, mPrice={trade_list.mTrades[0].mPrice:.4f}, "
+                        f"mQty={trade_list.mTrades[0].mQuantity:.4f}, mPos={trade_list.mTrades[0].mCurrentPosition:.4f}"
                     )
                 for index in range(int(trade_list.mCount)):
                     trade = trade_list.mTrades[index]
