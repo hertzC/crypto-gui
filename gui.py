@@ -615,16 +615,6 @@ class MultiWindowGUI(QMainWindow):
                 trade_list = TradeListUI()
                 payload = data[UIHeader.size:]
                 trade_list.unpack(payload)
-                # DEBUG: dump first trade's raw bytes to diagnose mIsBuySide
-                if trade_list.mCount > 0:
-                    import struct as _struct
-                    _off = TradeListUI.mTrades.offset  # start of mTrades[0]
-                    print(
-                        f"TRADE DEBUG: payload_len={len(payload)}, mCount={trade_list.mCount}, mTrades_offset={_off}, "
-                        f"raw_bytes[{_off+40}:{_off+66}]={payload[_off+40:_off+66].hex()}, "
-                        f"mIsBuySide={trade_list.mTrades[0].mIsBuySide}, mPrice={trade_list.mTrades[0].mPrice:.4f}, "
-                        f"mQty={trade_list.mTrades[0].mQuantity:.4f}, mPos={trade_list.mTrades[0].mCurrentPosition:.4f}"
-                    )
                 for index in range(int(trade_list.mCount)):
                     trade = trade_list.mTrades[index]
                     if trade.mIsOurOrder == 1:
