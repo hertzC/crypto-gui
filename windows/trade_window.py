@@ -8,6 +8,7 @@ from PyQt6.QtGui import QColor
 from cpp_structs import Trade
 
 from config.column_config import ColumnConfig
+from config.visual_config_loader import apply_width_overrides
 from config.window_layout_config import get_window_position
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
@@ -28,10 +29,11 @@ TRADE_COLUMN_CONFIG = [
     ColumnConfig(name="Time", field_type="time", width=120, decimals=0),
     ColumnConfig(name="Instrument", field_type="instrument", width=200, decimals=0),
     ColumnConfig(name="Side", field_type="side", width=60, decimals=0),
-    ColumnConfig(name="Qty", field_type="qty", width=80, decimals=0),
+    ColumnConfig(name="Qty", field_type="qty", width=80, decimals=1),
     ColumnConfig(name="Price", field_type="price", width=80, decimals=4),
     ColumnConfig(name="Current Position", field_type="position", width=100, decimals=0),
 ]
+TRADE_COLUMN_CONFIG = apply_width_overrides(TRADE_COLUMN_CONFIG, "trade")
 
 MAX_TRADE_ROWS = 10000
 

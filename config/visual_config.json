@@ -721,6 +721,14 @@
         "decimals": 0,
         "tooltip": ""
       }
+    },
+    "trade": {
+      "Time": {"width": 120, "decimals": 0, "tooltip": "Trade timestamp"},
+      "Instrument": {"width": 200, "decimals": 0, "tooltip": "Instrument name"},
+      "Side": {"width": 60, "decimals": 0, "tooltip": "Buy or Sell"},
+      "Qty": {"width": 80, "decimals": 1, "tooltip": "Trade quantity"},
+      "Price": {"width": 80, "decimals": 4, "tooltip": "Trade price"},
+      "Current Position": {"width": 100, "decimals": 0, "tooltip": "Position after trade"}
     }
   }
 }

@@ -350,6 +350,8 @@ class MultiWindowGUI(QMainWindow):
             (self.risk_window, "risk"),
             (self.fitted_vol_window, "vol_params"),
             (self.execution_window, "execution"),
+            (self.trade_window, "trade"),
+            (self.market_trade_window, "trade"),
         ]
 
         for window, key in window_key_map:
