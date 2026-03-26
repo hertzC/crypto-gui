@@ -281,6 +281,9 @@ class OptionTradingWindow(BaseTableWindow):
         self.pending_changes = {}
         # Track recently timed-out changes
         self.recently_timed_out = {}
+        # Track previous tradeable state per token for change logging
+        self._prev_tradeable_state = {}
+        self._prev_global_trading_on = None
 
         self.instrument_info_layout = QVBoxLayout(self)
 
@@ -354,6 +357,12 @@ class OptionTradingWindow(BaseTableWindow):
         expiry = instruments_info.mExpiryDate
 
         is_trading_on = instruments_info.mGlobalTradingOn == 1
+        # Log global trading state changes
+        prev_trading = getattr(self, '_prev_global_trading_on', None)
+        if prev_trading is not None and prev_trading != is_trading_on:
+            _logger.warning("mGlobalTradingOn changed: %s -> %s (expiry=%s)",
+                            prev_trading, is_trading_on, expiry)
+        self._prev_global_trading_on = is_trading_on
         self.quoter_state_updated.emit(is_trading_on)
 
         # Only process if this expiry is selected
@@ -401,7 +410,18 @@ class OptionTradingWindow(BaseTableWindow):
                     # Server data is stale, restore our pending value
                     pending_value = self.pending_changes[(token, 'mIsTradeable')]['pending']
                     instrument_info.mIsTradeable = pending_value
-            
+
+            # Track Q-flag state changes per instrument
+            prev_tradeable = self._prev_tradeable_state.get(token)
+            curr_tradeable = bool(instrument_info.mIsTradeable)
+            if prev_tradeable is not None and prev_tradeable != curr_tradeable:
+                side = "Call" if is_call else "Put"
+                _logger.warning("Q-flag %s->%s: expiry=%s strike=%.0f %s token=%s",
+                                "T" if prev_tradeable else "X",
+                                "T" if curr_tradeable else "X",
+                                expiry, instrument_info.mStrikePrice, side, token)
+            self._prev_tradeable_state[token] = curr_tradeable
+
             # update filtered data (only process call side for filtering)
             if is_call == 1:
                 call_info = instrument_info
