@@ -181,6 +181,7 @@ class ExecutionWindow(BaseTableWindow):
         self._update_status_labels()
 
     def update_quoter_state(self, is_on: bool):
+        was_on = self.quoter_checkbox.isChecked()
         self.quoter_checkbox.blockSignals(True)
         self.quoter_checkbox.setChecked(is_on)
         self._update_quoter_color(is_on)
@@ -188,14 +189,21 @@ class ExecutionWindow(BaseTableWindow):
         self._sync_dms_with_quoter(is_on, log=False)
         if not self._safety_lock_active:
             self.quoter_checkbox.setEnabled(True)
+        # Log state changes from server (mGlobalTradingOn)
+        if was_on and not is_on:
+            self._append_log("Quoter OFF (from server: mGlobalTradingOn=0)")
+            _logger.warning("Quoter OFF from server (mGlobalTradingOn=0)")
+        elif not was_on and is_on:
+            self._append_log("Quoter ON (from server: mGlobalTradingOn=1)")
+            _logger.info("Quoter ON from server (mGlobalTradingOn=1)")
 
     def _on_quoter_checkbox_changed(self, state):
         is_on = state == Qt.CheckState.Checked.value
         self._update_quoter_color(is_on)
         self._sync_dms_with_quoter(is_on)
         self.quoter_toggled.emit(is_on)
-        self._append_log(f"Quoter {'enabled' if is_on else 'disabled'} by user")
-        _logger.info("Quoter toggled to %s", "ON" if is_on else "OFF")
+        self._append_log(f"Quoter {'enabled' if is_on else 'disabled'} by user click")
+        _logger.info("Quoter toggled to %s by user click", "ON" if is_on else "OFF")
 
     def _on_dms_enabled_changed(self, state):
         enabled = state == Qt.CheckState.Checked.value
