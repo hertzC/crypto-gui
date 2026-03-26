@@ -57,6 +57,7 @@ class ExecutionWindow(BaseTableWindow):
     quoter_toggled = pyqtSignal(bool)
     countdown_updated = pyqtSignal(str)
     timeout_triggered = pyqtSignal()
+    dms_warning = pyqtSignal()
     cancel_quotes_requested = pyqtSignal()
 
     def __init__(self, default_timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS, log_window=None):
@@ -147,6 +148,8 @@ class ExecutionWindow(BaseTableWindow):
             self._remaining_seconds = 0
             self._trigger_timeout()
             return
+        if self._remaining_seconds == 30:
+            self.dms_warning.emit()
         self._update_status_labels()
 
     def _trigger_timeout(self):

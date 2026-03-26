@@ -20,10 +20,10 @@
       "height": 527
     },
     "option_trading": {
-      "x": 671,
+      "x": 528,
       "y": 56,
-      "width": 1427,
-      "height": 927
+      "width": 1521,
+      "height": 977
     },
     "execution": {
       "x": 5,
@@ -38,10 +38,10 @@
       "height": 201
     },
     "risk": {
-      "x": 1926,
+      "x": 1974,
       "y": 289,
-      "width": 563,
-      "height": 212
+      "width": 515,
+      "height": 210
     },
     "parameter": {
       "x": 2012,
@@ -435,7 +435,7 @@
         "tooltip": "Position (green=long, red=short)"
       },
       "Q": {
-        "width": 19,
+        "width": 28,
         "decimals": 0,
         "tooltip": "Q-Flag quote button"
       },
@@ -502,7 +502,7 @@
         "tooltip": "Delta exposure"
       },
       "C. Delta": {
-        "width": 72,
+        "width": 56,
         "decimals": 0,
         "tooltip": "Cash delta exposure"
       },
@@ -723,12 +723,36 @@
       }
     },
     "trade": {
-      "Time": {"width": 120, "decimals": 0, "tooltip": "Trade timestamp"},
-      "Instrument": {"width": 200, "decimals": 0, "tooltip": "Instrument name"},
-      "Side": {"width": 60, "decimals": 0, "tooltip": "Buy or Sell"},
-      "Qty": {"width": 80, "decimals": 1, "tooltip": "Trade quantity"},
-      "Price": {"width": 80, "decimals": 4, "tooltip": "Trade price"},
-      "Current Position": {"width": 100, "decimals": 0, "tooltip": "Position after trade"}
+      "Time": {
+        "width": 120,
+        "decimals": 0,
+        "tooltip": "Trade timestamp"
+      },
+      "Instrument": {
+        "width": 200,
+        "decimals": 0,
+        "tooltip": "Instrument name"
+      },
+      "Side": {
+        "width": 60,
+        "decimals": 0,
+        "tooltip": "Buy or Sell"
+      },
+      "Qty": {
+        "width": 80,
+        "decimals": 1,
+        "tooltip": "Trade quantity"
+      },
+      "Price": {
+        "width": 80,
+        "decimals": 4,
+        "tooltip": "Trade price"
+      },
+      "Current Position": {
+        "width": 100,
+        "decimals": 0,
+        "tooltip": "Position after trade"
+      }
     }
   }
 }

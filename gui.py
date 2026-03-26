@@ -31,6 +31,7 @@ from windows.execution_window import ExecutionWindow, ActivityEventFilter
 from config.gui_state_manager import GUIStateManager
 from config.visual_config_loader import reload as reload_visual_config
 from network.tcp_client import TCPClient
+from network.alert_sender import send_alert
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
 
@@ -71,6 +72,7 @@ class MultiWindowGUI(QMainWindow):
         self.activity_event_filter.activity_detected.connect(self.execution_window.register_activity)
         self.execution_window.quoter_toggled.connect(self._on_quoter_toggled)
         self.execution_window.timeout_triggered.connect(self._on_dms_timeout)
+        self.execution_window.dms_warning.connect(self._on_dms_warning)
         self.execution_window.cancel_quotes_requested.connect(self._cancel_pending_quotes)
         self.instruments_info_window.quoter_state_updated.connect(self.execution_window.update_quoter_state)
         self.instruments_info_window.tab_change_signal.connect(
@@ -506,9 +508,14 @@ class MultiWindowGUI(QMainWindow):
         self._dms_status_label.setText(f"DMS: {countdown_text}")
 
     def _on_quoter_toggled(self, is_on: bool):
+        send_alert("quoter_on" if is_on else "quoter_off")
         self.send_message_to_router(f"global-trade${'true' if is_on else 'false'}")
 
+    def _on_dms_warning(self):
+        send_alert("dms_warning")
+
     def _on_dms_timeout(self):
+        send_alert("dms_timeout")
         print("Dead man's switch timeout triggered.")
 
     def _cancel_pending_quotes(self):
