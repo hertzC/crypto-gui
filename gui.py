@@ -418,11 +418,43 @@ class MultiWindowGUI(QMainWindow):
         import config.fonts
         importlib.reload(config.fonts)
 
-        # Update app font
+        # Update app-level font
         from PyQt6.QtGui import QFont
         font = QFont(config.fonts.FONT_FAMILY, config.fonts.FONT_SIZE_TABLE_DEFAULT)
         font.setHintingPreference(config.fonts.HINTING)
         QApplication.instance().setFont(font)
+
+        # Re-apply fonts to each table widget (they have their own font set)
+        _font_map = {
+            "option_trading": (config.fonts.FONT_SIZE_OPTION_GRID, config.fonts.HEADER_SIZE_OPTION_GRID),
+            "base_price": (config.fonts.FONT_SIZE_TABLE_LARGE, config.fonts.HEADER_SIZE_DEFAULT),
+        }
+        _default_fonts = (config.fonts.FONT_SIZE_TABLE_DEFAULT, config.fonts.HEADER_SIZE_DEFAULT)
+
+        for window, mod_name, attr_name, window_key in _window_configs:
+            try:
+                table = window.get_table_widget() if hasattr(window, 'get_table_widget') else window.table_widget
+                tbl_size, hdr_size = _font_map.get(window_key, _default_fonts)
+                table.apply_fonts(
+                    config.fonts.FONT_FAMILY, tbl_size,
+                    config.fonts.FONT_FAMILY_HEADER, hdr_size,
+                )
+            except Exception as e:
+                print(f"Reload fonts for {window_key}: {e}")
+
+        # Re-apply fonts to parameter window's multiple tables
+        try:
+            tbl_size = config.fonts.FONT_SIZE_TABLE_LARGE
+            hdr_size = config.fonts.HEADER_SIZE_DEFAULT
+            for table in [self.parameter_window.table_widget,
+                          self.parameter_window.width_table,
+                          self.parameter_window.other_retreat_table]:
+                table.apply_fonts(
+                    config.fonts.FONT_FAMILY, tbl_size,
+                    config.fonts.FONT_FAMILY_HEADER, hdr_size,
+                )
+        except Exception as e:
+            print(f"Reload fonts for parameter tables: {e}")
 
         self._log_window_event("Visual config reloaded from visual_config.json")
 

@@ -55,11 +55,6 @@ class CopyableTableWidget(QTableWidget):
         # set the horizontal columns
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(columns)
-        if header_font_size is not None:
-            header_font = QFont(FONT_FAMILY_HEADER, header_font_size)
-            header_font.setHintingPreference(HINTING)
-            self.horizontalHeader().setFont(header_font)
-
         self.horizontalHeader().setSectionsMovable(True)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
@@ -68,10 +63,19 @@ class CopyableTableWidget(QTableWidget):
         self.verticalHeader().setDefaultSectionSize(row_size)
         self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
 
-        table_font = QFont(font_type, font_size)
-        table_font.setHintingPreference(HINTING)
-        self.setFont(table_font)
-        self.setStyleSheet(f"background-color: {background_color};")
+        # Use per-widget stylesheet for fonts — this overrides app-level stylesheet
+        # (app.setStyleSheet causes Qt to ignore widget.setFont() calls)
+        self.setStyleSheet(f"""
+            QTableWidget {{
+                background-color: {background_color};
+                font-family: "{font_type}";
+                font-size: {font_size}pt;
+            }}
+            QHeaderView::section {{
+                font-family: "{FONT_FAMILY_HEADER}";
+                font-size: {header_font_size if header_font_size is not None else HEADER_SIZE_DEFAULT}pt;
+            }}
+        """)
 
         # Enable multi-cell selection (keyboard Shift+Arrow for range)
         self.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
@@ -267,6 +271,21 @@ class CopyableTableWidget(QTableWidget):
                     item.setText(cell_text)
         
         print(f"Pasted data starting at row {start_row}, col {start_col}")
+
+    def apply_fonts(self, font_family: str, font_size: int,
+                    header_font_family: str, header_font_size: int) -> None:
+        """Re-apply table and header fonts (for hot-reload)."""
+        self.setStyleSheet(f"""
+            QTableWidget {{
+                background-color: #181825;
+                font-family: "{font_family}";
+                font-size: {font_size}pt;
+            }}
+            QHeaderView::section {{
+                font-family: "{header_font_family}";
+                font-size: {header_font_size}pt;
+            }}
+        """)
 
     def apply_column_widths(self, column_config: list) -> None:
         """Re-apply column widths from a (possibly updated) column config list."""

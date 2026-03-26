@@ -1,7 +1,6 @@
 # Dark theme stylesheet (Catppuccin Mocha palette)
 # Colors loaded from visual_config.json via palette.py
 
-from config.fonts import FONT_FAMILY_CSS
 from config.palette import (
     THEME_BASE, THEME_SURFACE, THEME_OVERLAY, THEME_SELECTION, THEME_TEXT,
 )
@@ -10,7 +9,6 @@ DARK_THEME = f"""
 QWidget {{
     background-color: {THEME_BASE};
     color: {THEME_TEXT};
-    font-family: {FONT_FAMILY_CSS};
 }}
 QTableWidget {{
     background-color: {THEME_SURFACE};

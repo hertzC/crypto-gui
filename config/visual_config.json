@@ -2,15 +2,15 @@
   "fonts": {
     "family": "DejaVu Sans Mono",
     "family_header": "Ubuntu",
-    "size_option_grid": 9,
+    "size_option_grid": 8,
     "size_table_default": 9,
     "size_table_large": 10,
     "size_spinbox": 8,
     "size_status_label": 11,
     "size_status_time": 14,
     "size_hint": 9,
-    "header_size_option_grid": 7,
-    "header_size_default": 7
+    "header_size_option_grid": 8,
+    "header_size_default": 8
   },
   "window_layouts": {
     "base_price": {
@@ -330,12 +330,12 @@
         "tooltip": "Sell option"
       },
       "Mode": {
-        "width": 22,
+        "width": 28,
         "decimals": 0,
         "tooltip": "Quote mode (B: Base, J: Join, D: Dime)"
       },
       "DimeQ": {
-        "width": 42,
+        "width": 37,
         "decimals": 0,
         "tooltip": "Dime quantity"
       },
@@ -370,7 +370,7 @@
         "tooltip": "Theta: time decay per day"
       },
       "Credit": {
-        "width": 60,
+        "width": 49,
         "decimals": 4,
         "tooltip": "Offset added on top to the TVBid/TVAsk"
       },
@@ -435,12 +435,12 @@
         "tooltip": "Position (green=long, red=short)"
       },
       "Q": {
-        "width": 12,
+        "width": 19,
         "decimals": 0,
         "tooltip": "Q-Flag quote button"
       },
       "Divider": {
-        "width": 239,
+        "width": 79,
         "decimals": 0,
         "tooltip": "Strike Divider (ATM strikes highlighted)"
       },
