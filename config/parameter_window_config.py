@@ -6,6 +6,7 @@ Defines column layout, field types, and formatting rules for retreat multiplier 
 from PyQt6.QtCore import Qt
 from widgets.field_types import ValueType, FontStyle
 from config.column_config import ColumnConfig
+from config.visual_config_loader import apply_width_overrides
 from config.palette import COL_EXPIRY
 
 # Vol retreat multiplier columns (per expiry)
@@ -35,6 +36,7 @@ OTHER_RETREAT_COLUMN_CONFIG = [
     ColumnConfig(name="Param", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Parameter name"),
     ColumnConfig(name="Value", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Current value. Select cells and type value to edit."),
 ]
+OTHER_RETREAT_COLUMN_CONFIG = apply_width_overrides(OTHER_RETREAT_COLUMN_CONFIG, "parameter_other_retreat")
 
 # Field type definitions: (value_type, style, text_color)
 FIELD_TYPES = {
@@ -55,6 +57,7 @@ VOL_RETREAT_COLUMN_CONFIG = [
     ColumnConfig(name="pos_mult", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Position Multiplier. Select cells and type value to edit."),
     ColumnConfig(name="pos_pow", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Position Power. Select cells and type value to edit."),
 ]
+VOL_RETREAT_COLUMN_CONFIG = apply_width_overrides(VOL_RETREAT_COLUMN_CONFIG, "parameter_vol_retreat")
 
 # Width parameters (per expiry) - similar structure to vol retreat
 # Param name mapping:
@@ -83,3 +86,4 @@ WIDTH_COLUMN_CONFIG = [
     ColumnConfig(name="vol_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Vol width multiplier. Select cells and type value to edit."),
     ColumnConfig(name="max_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Max width. Select cells and type value to edit."),
 ]
+WIDTH_COLUMN_CONFIG = apply_width_overrides(WIDTH_COLUMN_CONFIG, "parameter_width")

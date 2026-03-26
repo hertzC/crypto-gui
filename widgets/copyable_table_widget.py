@@ -268,6 +268,27 @@ class CopyableTableWidget(QTableWidget):
         
         print(f"Pasted data starting at row {start_row}, col {start_col}")
 
+    def apply_column_widths(self, column_config: list) -> None:
+        """Re-apply column widths from a (possibly updated) column config list."""
+        for i, col_config in enumerate(column_config):
+            if i >= self.columnCount():
+                break
+            col_width = getattr(col_config, 'width', None) if hasattr(col_config, 'width') else None
+            if col_width is not None:
+                self.setColumnWidth(i, col_width)
+
+    def save_column_widths_by_name(self) -> dict[str, int]:
+        """Return {column_name: width} for all columns."""
+        result = {}
+        for i in range(self.columnCount()):
+            header = self.horizontalHeaderItem(i)
+            if header:
+                name = header.text()
+                # For duplicate names (e.g. call/put), first occurrence wins
+                if name not in result:
+                    result[name] = self.columnWidth(i)
+        return result
+
     def save_column_widths(self) -> dict:
         """Return {col_index: width} for all columns."""
         return {i: self.columnWidth(i) for i in range(self.columnCount())}

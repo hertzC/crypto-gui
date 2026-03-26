@@ -13,24 +13,44 @@ from network.tcp_server import TCPServer
 _logger = logging.getLogger(__name__)
 
 
+def load_network_config() -> dict:
+    """Load network config, extracting UDP ports from sim's iconfig.json."""
+    with open('network_config.json', 'r') as f:
+        config = json.load(f)
+
+    # Read UDP ports from sim iconfig.json (single source of truth)
+    sim_config_path = config.get('SIM_CONFIG')
+    if sim_config_path:
+        with open(sim_config_path, 'r') as f:
+            sim_config = json.load(f)
+        mcast = sim_config['mcast_channel_details'][0]
+        # Sim sender → router listens on
+        config['UDP_IP'] = mcast['sender']['address']
+        config['UDP_PORT'] = mcast['sender']['port']
+        # Sim receiver ← router sends to
+        config['UDP_SEND_IP'] = mcast['receiver']['address']
+        config['UDP_SEND_PORT'] = mcast['receiver']['port']
+        print(f"UDP config from {sim_config_path}: "
+              f"listen={config['UDP_IP']}:{config['UDP_PORT']}, "
+              f"send={config['UDP_SEND_IP']}:{config['UDP_SEND_PORT']}")
+    else:
+        # Fallback: use explicit UDP settings from network_config.json
+        print("Warning: No SIM_CONFIG path, using explicit UDP_IP/UDP_PORT from network_config.json")
+
+    return config
+
+
 class Router:
     def __init__(self):
-        with open('network_config.json', 'r') as f:
-            config = json.load(f)
-        UDP_IP = config['UDP_IP']
-        UDP_PORT = config['UDP_PORT']
-        UDP_SEND_IP = config['UDP_SEND_IP']
-        UDP_SEND_PORT = config['UDP_SEND_PORT']
-        TCP_SERVER_IP = config['TCP_SERVER_IP']
-        TCP_SERVER_PORT = config['TCP_SERVER_PORT']
+        config = load_network_config()
 
-        self.tcp_server = TCPServer(TCP_SERVER_IP, TCP_SERVER_PORT)
-        self.udp_worker = UDPWorker(UDP_IP, UDP_PORT)
-        self.udp_sender = UDPSender(UDP_SEND_IP, UDP_SEND_PORT)
+        self.tcp_server = TCPServer(config['TCP_SERVER_IP'], config['TCP_SERVER_PORT'])
+        self.udp_worker = UDPWorker(config['UDP_IP'], config['UDP_PORT'])
+        self.udp_sender = UDPSender(config['UDP_SEND_IP'], config['UDP_SEND_PORT'])
         self.parser = Parser(self.udp_sender)
         self.parser.send_tcp_data_signal.connect(self.tcp_server.send)
 
-        _logger.info("Starting listener on %s:%s", UDP_IP, UDP_PORT)
+        _logger.info("Starting listener on %s:%s", config['UDP_IP'], config['UDP_PORT'])
         self.thread = QThread()
         self.udp_worker.moveToThread(self.thread)
         self.thread.started.connect(self.udp_worker.run)

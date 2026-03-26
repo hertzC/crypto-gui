@@ -6,6 +6,7 @@ Defines column layout, field types, and formatting rules for risk display
 from PyQt6.QtCore import Qt
 from widgets.field_types import ValueType, FontStyle
 from config.column_config import ColumnConfig, display_column, calculated_column
+from config.visual_config_loader import apply_width_overrides
 from config.palette import COL_EXPIRY, COL_CASH_DELTA
 
 # Field type definitions: (value_type, style, text_color)
@@ -64,6 +65,7 @@ RISK_COLUMN_CONFIG = [
         width=55, decimals=2, tooltip="Put curvature risk"
     ),
 ]
+RISK_COLUMN_CONFIG = apply_width_overrides(RISK_COLUMN_CONFIG, "risk")
 
 # Backwards compatibility: CALCULATED_FIELDS for old code
 CALCULATED_FIELDS = {

@@ -1,0 +1,726 @@
+{
+  "fonts": {
+    "family": "DejaVu Sans Mono",
+    "family_header": "Ubuntu",
+    "size_option_grid": 9,
+    "size_table_default": 9,
+    "size_table_large": 10,
+    "size_spinbox": 8,
+    "size_status_label": 11,
+    "size_status_time": 14,
+    "size_hint": 9,
+    "header_size_option_grid": 7,
+    "header_size_default": 7
+  },
+  "window_layouts": {
+    "base_price": {
+      "x": 5,
+      "y": 145,
+      "width": 642,
+      "height": 527
+    },
+    "option_trading": {
+      "x": 671,
+      "y": 56,
+      "width": 1427,
+      "height": 927
+    },
+    "execution": {
+      "x": 5,
+      "y": 896,
+      "width": 377,
+      "height": 80
+    },
+    "log": {
+      "x": 2012,
+      "y": 56,
+      "width": 477,
+      "height": 201
+    },
+    "risk": {
+      "x": 1926,
+      "y": 289,
+      "width": 563,
+      "height": 212
+    },
+    "parameter": {
+      "x": 2012,
+      "y": 523,
+      "width": 477,
+      "height": 455
+    },
+    "vol_plotting": {
+      "x": 5,
+      "y": 500,
+      "width": 644,
+      "height": 365
+    },
+    "fitted_vol_params": {
+      "x": 5,
+      "y": 1003,
+      "width": 956,
+      "height": 170
+    },
+    "fair_vol_params": {
+      "x": 5,
+      "y": 1188,
+      "width": 957,
+      "height": 152
+    },
+    "market_trade": {
+      "x": 1682,
+      "y": 974,
+      "width": 807,
+      "height": 366
+    },
+    "own_trade": {
+      "x": 975,
+      "y": 996,
+      "width": 772,
+      "height": 344
+    }
+  },
+  "colors": {
+    "theme": {
+      "base": "#1e1e2e",
+      "surface": "#181825",
+      "overlay": "#313244",
+      "selection": "#45475a",
+      "text": "#cdd6f4",
+      "subtext": "#888"
+    },
+    "columns": {
+      "expiry": [
+        100,
+        90,
+        30
+      ],
+      "theoretical": [
+        40,
+        40,
+        50
+      ],
+      "computed": [
+        45,
+        45,
+        55
+      ],
+      "greek": [
+        30,
+        50,
+        70
+      ],
+      "sensitivity": [
+        30,
+        50,
+        70,
+        120
+      ],
+      "iv_fit": [
+        60,
+        35,
+        90,
+        100
+      ],
+      "iv_fair": [
+        60,
+        35,
+        90,
+        120
+      ],
+      "swimming": [
+        30,
+        40,
+        55
+      ],
+      "cash_delta": [
+        0,
+        90,
+        90
+      ]
+    },
+    "cells": {
+      "atm_row": [
+        200,
+        160,
+        40
+      ],
+      "pending": [
+        120,
+        110,
+        40
+      ],
+      "trade_on": [
+        30,
+        100,
+        30
+      ],
+      "trade_off": [
+        120,
+        40,
+        50
+      ],
+      "mode_dime": [
+        120,
+        75,
+        30
+      ],
+      "mode_join": [
+        40,
+        55,
+        100
+      ],
+      "mode_base": [
+        50,
+        50,
+        60
+      ],
+      "dime_qty": [
+        80,
+        80,
+        50
+      ],
+      "separator": [
+        60,
+        60,
+        60
+      ],
+      "sim_button": [
+        40,
+        70,
+        90
+      ],
+      "bulk_row": [
+        100,
+        70,
+        30
+      ],
+      "typing": [
+        255,
+        255,
+        150
+      ]
+    },
+    "signals": {
+      "highlight": [
+        0,
+        120,
+        0
+      ],
+      "position_long": [
+        0,
+        100,
+        0
+      ],
+      "position_short": [
+        120,
+        30,
+        30
+      ]
+    },
+    "text": {
+      "dark_green": [
+        0,
+        180,
+        0
+      ],
+      "dark_red": [
+        200,
+        60,
+        60
+      ],
+      "orange": [
+        255,
+        165,
+        0
+      ],
+      "light_blue": [
+        100,
+        160,
+        200
+      ],
+      "dark_blue": [
+        80,
+        80,
+        220
+      ]
+    },
+    "status": {
+      "quoter_on": "#2d6b2d",
+      "quoter_off": "#8b2d3a",
+      "mode_normal": "#4CAF50",
+      "mode_increment": "#FF9800"
+    },
+    "spinbox": {
+      "bulk_bg": "#3d3520",
+      "bulk_border": "#8b6914",
+      "increment_border": "#FF9800",
+      "increment_focus": "#F57C00"
+    },
+    "plot": {
+      "grid": "#585b70",
+      "tooltip_fill": [
+        49,
+        50,
+        68,
+        200
+      ],
+      "retreat_label": "#8B008B",
+      "retreat_bar": "#FD9AFD",
+      "legend_brush": [
+        125,
+        125,
+        25,
+        90
+      ]
+    }
+  },
+  "columns": {
+    "base_price": {
+      "Expiry Date": {
+        "width": 75,
+        "decimals": 0,
+        "tooltip": "Option expiry date"
+      },
+      "Spot Price": {
+        "width": 81,
+        "decimals": 1,
+        "tooltip": "Current spot price of the underlying"
+      },
+      "Forward Price": {
+        "width": 100,
+        "decimals": 1,
+        "tooltip": "Forward price for this expiry"
+      },
+      "Basis": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Difference between forward and spot price"
+      },
+      "Discount Factor": {
+        "width": 120,
+        "decimals": 4,
+        "tooltip": "Present value discount factor"
+      },
+      "Actual Rate": {
+        "width": 96,
+        "decimals": 2,
+        "tooltip": "Actual implied interest rate"
+      },
+      "Annualized Rate": {
+        "width": 110,
+        "decimals": 2,
+        "tooltip": "Annualized implied interest rate"
+      },
+      "Time to Expiry": {
+        "width": 120,
+        "decimals": 4,
+        "tooltip": "Time remaining until expiry (years)"
+      }
+    },
+    "option_trading": {
+      "B": {
+        "width": 0,
+        "decimals": 0,
+        "tooltip": "Buy option"
+      },
+      "S": {
+        "width": 0,
+        "decimals": 0,
+        "tooltip": "Sell option"
+      },
+      "Mode": {
+        "width": 22,
+        "decimals": 0,
+        "tooltip": "Quote mode (B: Base, J: Join, D: Dime)"
+      },
+      "DimeQ": {
+        "width": 42,
+        "decimals": 0,
+        "tooltip": "Dime quantity"
+      },
+      "Expiry": {
+        "width": 0,
+        "decimals": 0,
+        "tooltip": "Option expiry date"
+      },
+      "Strike": {
+        "width": 0,
+        "decimals": 0,
+        "tooltip": "Strike price"
+      },
+      "Base": {
+        "width": 0,
+        "decimals": 0,
+        "tooltip": "Underlying base spot price"
+      },
+      "Forward": {
+        "width": 0,
+        "decimals": 0,
+        "tooltip": "Underlying forward price at expiry"
+      },
+      "Gamma": {
+        "width": 0,
+        "decimals": 4,
+        "tooltip": "Gamma: rate of change of delta"
+      },
+      "Theta": {
+        "width": 0,
+        "decimals": 1,
+        "tooltip": "Theta: time decay per day"
+      },
+      "Credit": {
+        "width": 60,
+        "decimals": 4,
+        "tooltip": "Offset added on top to the TVBid/TVAsk"
+      },
+      "TvBid": {
+        "width": 0,
+        "decimals": 4,
+        "tooltip": "Theoretical value (fair bid price)"
+      },
+      "TvAsk": {
+        "width": 0,
+        "decimals": 4,
+        "tooltip": "Theoretical value (fair ask price)"
+      },
+      "Adj": {
+        "width": 45,
+        "decimals": 4,
+        "tooltip": "Adjustment (from vol retreat and delta retreat)"
+      },
+      "TvFit": {
+        "width": 45,
+        "decimals": 4,
+        "tooltip": "Theoretical value (without retreats)"
+      },
+      "BidQ": {
+        "width": 38,
+        "decimals": 1,
+        "tooltip": "Bid quantity"
+      },
+      "BidP": {
+        "width": 53,
+        "decimals": 4,
+        "tooltip": "Bid price (green if TV < bid)"
+      },
+      "TvFair": {
+        "width": 59,
+        "decimals": 4,
+        "tooltip": "Theoretical value (fair price)"
+      },
+      "AskP": {
+        "width": 45,
+        "decimals": 4,
+        "tooltip": "Ask price (red if TV > ask)"
+      },
+      "AskQ": {
+        "width": 38,
+        "decimals": 1,
+        "tooltip": "Ask quantity"
+      },
+      "Vega": {
+        "width": 38,
+        "decimals": 1,
+        "tooltip": "Vega: sensitivity to volatility"
+      },
+      "Delta": {
+        "width": 40,
+        "decimals": 2,
+        "tooltip": "Delta: price sensitivity to underlying"
+      },
+      "Pos": {
+        "width": 30,
+        "decimals": 1,
+        "tooltip": "Position (green=long, red=short)"
+      },
+      "Q": {
+        "width": 12,
+        "decimals": 0,
+        "tooltip": "Q-Flag quote button"
+      },
+      "Divider": {
+        "width": 239,
+        "decimals": 0,
+        "tooltip": "Strike Divider (ATM strikes highlighted)"
+      },
+      "StrikePos": {
+        "width": 48,
+        "decimals": 1,
+        "tooltip": "Call + Put position at this strike"
+      },
+      "BidIV": {
+        "width": 0,
+        "decimals": 1,
+        "tooltip": "Target implied volatility at bid price"
+      },
+      "FitIV": {
+        "width": 52,
+        "decimals": 1,
+        "tooltip": "Fitted implied volatility"
+      },
+      "FairIV": {
+        "width": 50,
+        "decimals": 1,
+        "tooltip": "Fair implied volatility"
+      },
+      "VolRetreat": {
+        "width": 45,
+        "decimals": 2,
+        "tooltip": "Volatility retreat amount"
+      },
+      "AskIV": {
+        "width": 0,
+        "decimals": 1,
+        "tooltip": "Target implied volatility at ask price"
+      },
+      "STS": {
+        "width": 0,
+        "decimals": 1,
+        "tooltip": "Sensitivity to slope (for 0.01 slope change)"
+      },
+      "STPC": {
+        "width": 0,
+        "decimals": 1,
+        "tooltip": "Sensitivity to put curve (for 0.01 PC change)"
+      },
+      "STCC": {
+        "width": 0,
+        "decimals": 1,
+        "tooltip": "Sensitivity to call curve (for 0.01 CC change)"
+      }
+    },
+    "risk": {
+      "Expiry": {
+        "width": 68,
+        "decimals": 0,
+        "tooltip": "Expiry date"
+      },
+      "Delta": {
+        "width": 45,
+        "decimals": 2,
+        "tooltip": "Delta exposure"
+      },
+      "C. Delta": {
+        "width": 72,
+        "decimals": 0,
+        "tooltip": "Cash delta exposure"
+      },
+      "C. Gamma": {
+        "width": 60,
+        "decimals": 0,
+        "tooltip": "Gamma exposure"
+      },
+      "Theta": {
+        "width": 45,
+        "decimals": 0,
+        "tooltip": "Theta (time decay)"
+      },
+      "Vega": {
+        "width": 45,
+        "decimals": 0,
+        "tooltip": "Vega (volatility sensitivity)"
+      },
+      "Slope Risk": {
+        "width": 55,
+        "decimals": 2,
+        "tooltip": "Volatility slope risk"
+      },
+      "CC Risk": {
+        "width": 55,
+        "decimals": 2,
+        "tooltip": "Call curvature risk"
+      },
+      "PC Risk": {
+        "width": 55,
+        "decimals": 2,
+        "tooltip": "Put curvature risk"
+      }
+    },
+    "vol_params": {
+      "Expiry": {
+        "width": 65,
+        "decimals": 0,
+        "tooltip": "Expiry date"
+      },
+      "Manual": {
+        "width": 45,
+        "decimals": 0,
+        "tooltip": "Enable/disable manual fitting for this expiry"
+      },
+      "Vol Ref": {
+        "width": 70,
+        "decimals": 4,
+        "tooltip": "Reference volatility level"
+      },
+      "Slope": {
+        "width": 65,
+        "decimals": 4,
+        "tooltip": "Volatility smile slope"
+      },
+      "PC": {
+        "width": 67,
+        "decimals": 4,
+        "tooltip": "Put side curvature"
+      },
+      "CC": {
+        "width": 67,
+        "decimals": 4,
+        "tooltip": "Call side curvature"
+      },
+      "DCO": {
+        "width": 60,
+        "decimals": 3,
+        "tooltip": "Lower cutoff point"
+      },
+      "UCO": {
+        "width": 60,
+        "decimals": 3,
+        "tooltip": "Upper cutoff point"
+      },
+      "DSm": {
+        "width": 55,
+        "decimals": 2,
+        "tooltip": "Lower smoothing factor"
+      },
+      "USm": {
+        "width": 55,
+        "decimals": 2,
+        "tooltip": "Upper smoothing factor"
+      },
+      "VCR": {
+        "width": 55,
+        "decimals": 1,
+        "tooltip": "Vol Change Rate"
+      },
+      "SCR": {
+        "width": 55,
+        "decimals": 1,
+        "tooltip": "Slope Change Rate"
+      },
+      "SSR": {
+        "width": 55,
+        "decimals": 1,
+        "tooltip": "Smile Shape Rate"
+      },
+      "Ref Price": {
+        "width": 60,
+        "decimals": 1,
+        "tooltip": "Reference price for this expiry"
+      },
+      "Last Updated": {
+        "width": 110,
+        "decimals": 0,
+        "tooltip": "Last update timestamp"
+      }
+    },
+    "parameter_vol_retreat": {
+      "Expiry": {
+        "width": 75,
+        "decimals": 0,
+        "tooltip": "Expiry date"
+      },
+      "vega": {
+        "width": 65,
+        "decimals": 0,
+        "tooltip": "Vega Risk for 1 unit of vol point adjustment (0.01 vol => 1 point)"
+      },
+      "slope": {
+        "width": 65,
+        "decimals": 0,
+        "tooltip": "Slope Risk for 1 unit (0.01) of slope point adjustment"
+      },
+      "PC": {
+        "width": 65,
+        "decimals": 0,
+        "tooltip": "PC Risk for 1 unit (0.01) of put curve point adjustment"
+      },
+      "CC": {
+        "width": 65,
+        "decimals": 0,
+        "tooltip": "CC Risk for 1 unit (0.01) of call curve point adjustment"
+      },
+      "pos_mult": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Position Multiplier"
+      },
+      "pos_pow": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Position Power"
+      }
+    },
+    "parameter_width": {
+      "Expiry": {
+        "width": 75,
+        "decimals": 0,
+        "tooltip": "Expiry date"
+      },
+      "base_inst_width": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Base instrument width multiplier"
+      },
+      "cost": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Cost width"
+      },
+      "delta_width": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Delta width multiplier"
+      },
+      "vol_width": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Vol width multiplier"
+      },
+      "max_width": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Max width"
+      }
+    },
+    "parameter_other_retreat": {
+      "Param": {
+        "width": 75,
+        "decimals": 0,
+        "tooltip": "Parameter name"
+      },
+      "Value": {
+        "width": 65,
+        "decimals": 2,
+        "tooltip": "Current value"
+      }
+    },
+    "execution": {
+      "Quoter": {
+        "width": 70,
+        "decimals": 0,
+        "tooltip": ""
+      },
+      "Dead-man's Switch": {
+        "width": 90,
+        "decimals": 0,
+        "tooltip": ""
+      },
+      "Status": {
+        "width": 70,
+        "decimals": 0,
+        "tooltip": ""
+      },
+      "Countdown": {
+        "width": 70,
+        "decimals": 0,
+        "tooltip": ""
+      },
+      "Reset": {
+        "width": 50,
+        "decimals": 0,
+        "tooltip": ""
+      }
+    }
+  }
+}

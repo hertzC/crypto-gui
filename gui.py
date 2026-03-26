@@ -29,6 +29,7 @@ from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
 from windows.execution_window import ExecutionWindow, ActivityEventFilter
 from config.gui_state_manager import GUIStateManager
+from config.visual_config_loader import reload as reload_visual_config
 from network.tcp_client import TCPClient
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
@@ -225,6 +226,8 @@ class MultiWindowGUI(QMainWindow):
     def _setup_view_menu(self):
         save_action = self.menuBar().addAction("Save Layout")
         save_action.triggered.connect(self._on_save_layout)
+        reload_action = self.menuBar().addAction("Reload Visual Config")
+        reload_action.triggered.connect(self._on_reload_visual_config)
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
@@ -312,7 +315,116 @@ class MultiWindowGUI(QMainWindow):
     def _on_save_layout(self):
         self._save_all_window_states()
         self.state_manager.save()
-        self._log_window_event("Layout saved")
+        self._save_visual_config()
+        self._log_window_event("Layout saved (gui_state.json + visual_config.json)")
+
+    def _save_visual_config(self):
+        """Write current window positions and column widths back to visual_config.json."""
+        from config.visual_config_loader import _load, save
+        from config.window_layout_config import LAYOUT_KEY_TO_REGISTRY_NAME
+
+        data = _load()
+
+        # ── Save window positions ──────────────────────────────────────
+        if "window_layouts" not in data:
+            data["window_layouts"] = {}
+
+        # Save main window is not in layout config, skip it
+        # Save all registered windows by their layout key
+        for layout_key, registry_name in LAYOUT_KEY_TO_REGISTRY_NAME.items():
+            entry = self._window_registry.get(registry_name)
+            if entry:
+                geo = entry["window"].geometry()
+                data["window_layouts"][layout_key] = {
+                    "x": geo.x(), "y": geo.y(),
+                    "width": geo.width(), "height": geo.height(),
+                }
+
+        # ── Save column widths ─────────────────────────────────────────
+        if "columns" not in data:
+            data["columns"] = {}
+
+        window_key_map = [
+            (self.base_price_window, "base_price"),
+            (self.instruments_info_window, "option_trading"),
+            (self.risk_window, "risk"),
+            (self.fitted_vol_window, "vol_params"),
+            (self.execution_window, "execution"),
+        ]
+
+        for window, key in window_key_map:
+            try:
+                table = window.get_table_widget() if hasattr(window, 'get_table_widget') else window.table_widget
+                widths = table.save_column_widths_by_name()
+                # Merge widths into existing column settings (preserve decimals/tooltips)
+                if key not in data["columns"]:
+                    data["columns"][key] = {}
+                for col_name, width in widths.items():
+                    if col_name not in data["columns"][key]:
+                        data["columns"][key][col_name] = {}
+                    data["columns"][key][col_name]["width"] = width
+            except Exception as e:
+                print(f"Save visual config for {key}: {e}")
+
+        # Parameter window has multiple tables
+        try:
+            for table, key in [
+                (self.parameter_window.table_widget, "parameter_vol_retreat"),
+                (self.parameter_window.width_table, "parameter_width"),
+                (self.parameter_window.other_retreat_table, "parameter_other_retreat"),
+            ]:
+                widths = table.save_column_widths_by_name()
+                if key not in data["columns"]:
+                    data["columns"][key] = {}
+                for col_name, width in widths.items():
+                    if col_name not in data["columns"][key]:
+                        data["columns"][key][col_name] = {}
+                    data["columns"][key][col_name]["width"] = width
+        except Exception as e:
+            print(f"Save visual config for parameter tables: {e}")
+
+        save(data)
+
+    def _on_reload_visual_config(self):
+        """Reload visual_config.json and re-apply column widths + fonts to all windows."""
+        reload_visual_config()
+
+        # Re-import column configs (they read from the loader cache at module level,
+        # so we need to re-run apply_width_overrides for each window's config)
+        from config.visual_config_loader import apply_width_overrides
+
+        # Map of (window_obj, config_module_attr, window_key) for re-applying widths
+        _window_configs = [
+            (self.base_price_window, "config.base_price_config", "COLUMN_CONFIG", "base_price"),
+            (self.instruments_info_window, "config.option_window", "COLUMN_CONFIG", "option_trading"),
+            (self.risk_window, "config.risk_window_config", "RISK_COLUMN_CONFIG", "risk"),
+            (self.fitted_vol_window, "config.vol_params_config", "COLUMN_CONFIG", "vol_params"),
+            (self.fair_vol_window, "config.vol_params_config", "COLUMN_CONFIG", "vol_params"),
+            (self.execution_window, "config.execution_window_config", "CONTROL_COLUMN_CONFIG", "execution"),
+        ]
+
+        import importlib
+        for window, mod_name, attr_name, window_key in _window_configs:
+            try:
+                mod = importlib.import_module(mod_name)
+                importlib.reload(mod)
+                new_config = getattr(mod, attr_name)
+                table = window.get_table_widget() if hasattr(window, 'get_table_widget') else window.table_widget
+                table.apply_column_widths(new_config)
+            except Exception as e:
+                print(f"Reload visual config for {window_key}: {e}")
+
+        # Re-apply fonts by reloading the fonts module
+        import config.fonts
+        importlib.reload(config.fonts)
+
+        # Update app font
+        from PyQt6.QtGui import QFont
+        font = QFont(config.fonts.FONT_FAMILY, config.fonts.FONT_SIZE_TABLE_DEFAULT)
+        font.setHintingPreference(config.fonts.HINTING)
+        QApplication.instance().setFont(font)
+
+        self._log_window_event("Visual config reloaded from visual_config.json")
 
     def _restore_all_window_states(self):
         """Restore saved geometry for all registered windows and the main window."""

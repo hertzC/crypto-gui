@@ -1,88 +1,91 @@
 # Dark theme stylesheet (Catppuccin Mocha palette)
-# Base: #1e1e2e, Surface: #181825, Overlay: #313244, Text: #cdd6f4
+# Colors loaded from visual_config.json via palette.py
 
 from config.fonts import FONT_FAMILY_CSS
+from config.palette import (
+    THEME_BASE, THEME_SURFACE, THEME_OVERLAY, THEME_SELECTION, THEME_TEXT,
+)
 
 DARK_THEME = f"""
 QWidget {{
-    background-color: #1e1e2e;
-    color: #cdd6f4;
+    background-color: {THEME_BASE};
+    color: {THEME_TEXT};
     font-family: {FONT_FAMILY_CSS};
 }}
 QTableWidget {{
-    background-color: #181825;
-    alternate-background-color: #1e1e2e;
-    gridline-color: #313244;
+    background-color: {THEME_SURFACE};
+    alternate-background-color: {THEME_BASE};
+    gridline-color: {THEME_OVERLAY};
 }}
 QTableWidget::item:selected {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
 }}
 QHeaderView::section {{
-    background-color: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
+    background-color: {THEME_OVERLAY};
+    color: {THEME_TEXT};
+    border: 1px solid {THEME_SELECTION};
     padding: 2px;
 }}
 QMenuBar {{
-    background-color: #181825;
-    color: #cdd6f4;
+    background-color: {THEME_SURFACE};
+    color: {THEME_TEXT};
 }}
 QMenuBar::item:selected {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
 }}
 QMenu {{
-    background-color: #1e1e2e;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
+    background-color: {THEME_BASE};
+    color: {THEME_TEXT};
+    border: 1px solid {THEME_SELECTION};
 }}
 QMenu::item:selected {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
 }}
 QPushButton {{
-    background-color: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
+    background-color: {THEME_OVERLAY};
+    color: {THEME_TEXT};
+    border: 1px solid {THEME_SELECTION};
     padding: 4px 8px;
 }}
 QPushButton:hover {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
 }}
 QCheckBox {{
-    color: #cdd6f4;
+    color: {THEME_TEXT};
 }}
 QLabel {{
-    color: #cdd6f4;
+    color: {THEME_TEXT};
 }}
 QComboBox {{
-    background-color: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
+    background-color: {THEME_OVERLAY};
+    color: {THEME_TEXT};
+    border: 1px solid {THEME_SELECTION};
 }}
 QComboBox QAbstractItemView {{
-    background-color: #1e1e2e;
-    color: #cdd6f4;
-    selection-background-color: #45475a;
+    background-color: {THEME_BASE};
+    color: {THEME_TEXT};
+    selection-background-color: {THEME_SELECTION};
 }}
 QSpinBox, QDoubleSpinBox {{
-    background-color: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
+    background-color: {THEME_OVERLAY};
+    color: {THEME_TEXT};
+    border: 1px solid {THEME_SELECTION};
 }}
 QScrollBar:vertical {{
-    background-color: #181825;
+    background-color: {THEME_SURFACE};
     width: 12px;
 }}
 QScrollBar::handle:vertical {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
     border-radius: 4px;
     min-height: 20px;
 }}
 QScrollBar:horizontal {{
-    background-color: #181825;
+    background-color: {THEME_SURFACE};
     height: 12px;
 }}
 QScrollBar::handle:horizontal {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
     border-radius: 4px;
     min-width: 20px;
 }}
@@ -91,15 +94,15 @@ QScrollBar::add-line, QScrollBar::sub-line {{
     width: 0px;
 }}
 QToolTip {{
-    background-color: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
+    background-color: {THEME_OVERLAY};
+    color: {THEME_TEXT};
+    border: 1px solid {THEME_SELECTION};
 }}
 QListView {{
-    background-color: #1e1e2e;
-    color: #cdd6f4;
+    background-color: {THEME_BASE};
+    color: {THEME_TEXT};
 }}
 QListView::item:selected {{
-    background-color: #45475a;
+    background-color: {THEME_SELECTION};
 }}
 """

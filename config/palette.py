@@ -2,87 +2,110 @@
 Centralized color palette for the crypto-gui application.
 Single source of truth — all other files import from here.
 
+Colors are loaded from visual_config.json when available,
+falling back to hardcoded defaults below.
+
 Based on Catppuccin Mocha theme.
 """
 from PyQt6.QtGui import QColor
+from config.visual_config_loader import get_color
+
+
+def _qcolor(section: str, key: str, default: list | str) -> QColor:
+    """Load a QColor from visual_config.json, falling back to default."""
+    val = get_color(section, key, default)
+    if isinstance(val, str):
+        return QColor(val)
+    return QColor(*val)
+
+
+def _hex(section: str, key: str, default: str) -> str:
+    """Load a hex color string from visual_config.json."""
+    return get_color(section, key, default)
+
+
+def _tuple(section: str, key: str, default: list) -> tuple:
+    """Load a color tuple from visual_config.json."""
+    val = get_color(section, key, default)
+    return tuple(val)
 
 
 # ═══════════════════════════════════════════════════════════════════
 # THEME / SURFACE COLORS (hex strings for CSS/plots)
 # ═══════════════════════════════════════════════════════════════════
-THEME_BASE = "#1e1e2e"
-THEME_SURFACE = "#181825"
-THEME_OVERLAY = "#313244"
-THEME_SELECTION = "#45475a"
-THEME_TEXT = "#cdd6f4"
-THEME_SUBTEXT = "#888"
+THEME_BASE = _hex("theme", "base", "#1e1e2e")
+THEME_SURFACE = _hex("theme", "surface", "#181825")
+THEME_OVERLAY = _hex("theme", "overlay", "#313244")
+THEME_SELECTION = _hex("theme", "selection", "#45475a")
+THEME_TEXT = _hex("theme", "text", "#cdd6f4")
+THEME_SUBTEXT = _hex("theme", "subtext", "#888")
 
 
 # ═══════════════════════════════════════════════════════════════════
 # COLUMN BACKGROUND COLORS (QColor for ColumnConfig.color)
 # ═══════════════════════════════════════════════════════════════════
-COL_EXPIRY = QColor(100, 90, 30)            # Expiry / divider columns (gold-brown)
-COL_THEORETICAL = QColor(40, 40, 50)        # TvBid / TvAsk columns
-COL_COMPUTED = QColor(45, 45, 55)           # Adj / TvFit / TvFair / Ref Price / Last Updated
-COL_GREEK = QColor(30, 50, 70)             # Delta / Vega columns
-COL_SENSITIVITY = QColor(30, 50, 70, 120)  # STS / STPC / STCC (with alpha)
-COL_IV_FIT = QColor(60, 35, 90, 100)       # Fitted IV
-COL_IV_FAIR = QColor(60, 35, 90, 120)      # Fair IV
-COL_SWIMMING = QColor(30, 40, 55)          # VCR / SCR / SSR
-COL_CASH_DELTA = QColor(0, 90, 90)         # C. Delta (risk window)
+COL_EXPIRY = _qcolor("columns", "expiry", [100, 90, 30])
+COL_THEORETICAL = _qcolor("columns", "theoretical", [40, 40, 50])
+COL_COMPUTED = _qcolor("columns", "computed", [45, 45, 55])
+COL_GREEK = _qcolor("columns", "greek", [30, 50, 70])
+COL_SENSITIVITY = _qcolor("columns", "sensitivity", [30, 50, 70, 120])
+COL_IV_FIT = _qcolor("columns", "iv_fit", [60, 35, 90, 100])
+COL_IV_FAIR = _qcolor("columns", "iv_fair", [60, 35, 90, 120])
+COL_SWIMMING = _qcolor("columns", "swimming", [30, 40, 55])
+COL_CASH_DELTA = _qcolor("columns", "cash_delta", [0, 90, 90])
 
 
 # ═══════════════════════════════════════════════════════════════════
 # CELL STATE COLORS (QColor for runtime cell coloring)
 # ═══════════════════════════════════════════════════════════════════
-CELL_ATM_ROW = QColor(200, 160, 40)
-CELL_PENDING = QColor(120, 110, 40)
-CELL_TRADE_ON = QColor(30, 100, 30)
-CELL_TRADE_OFF = QColor(120, 40, 50)
-CELL_MODE_DIME = QColor(120, 75, 30)
-CELL_MODE_JOIN = QColor(40, 55, 100)
-CELL_MODE_BASE = QColor(50, 50, 60)
-CELL_DIME_QTY = QColor(80, 80, 50)
-CELL_SEPARATOR = QColor(60, 60, 60)
-CELL_SIM_BUTTON = QColor(40, 70, 90)
-CELL_BULK_ROW = QColor(100, 70, 30)
-CELL_TYPING = QColor(255, 255, 150)
+CELL_ATM_ROW = _qcolor("cells", "atm_row", [200, 160, 40])
+CELL_PENDING = _qcolor("cells", "pending", [120, 110, 40])
+CELL_TRADE_ON = _qcolor("cells", "trade_on", [30, 100, 30])
+CELL_TRADE_OFF = _qcolor("cells", "trade_off", [120, 40, 50])
+CELL_MODE_DIME = _qcolor("cells", "mode_dime", [120, 75, 30])
+CELL_MODE_JOIN = _qcolor("cells", "mode_join", [40, 55, 100])
+CELL_MODE_BASE = _qcolor("cells", "mode_base", [50, 50, 60])
+CELL_DIME_QTY = _qcolor("cells", "dime_qty", [80, 80, 50])
+CELL_SEPARATOR = _qcolor("cells", "separator", [60, 60, 60])
+CELL_SIM_BUTTON = _qcolor("cells", "sim_button", [40, 70, 90])
+CELL_BULK_ROW = _qcolor("cells", "bulk_row", [100, 70, 30])
+CELL_TYPING = _qcolor("cells", "typing", [255, 255, 150])
 
 
 # ═══════════════════════════════════════════════════════════════════
 # CONDITIONAL / SIGNAL COLORS (option window highlights)
 # ═══════════════════════════════════════════════════════════════════
-SIGNAL_HIGHLIGHT = QColor(0, 120, 0)
-SIGNAL_POSITION_LONG = QColor(0, 100, 0)
-SIGNAL_POSITION_SHORT = QColor(120, 30, 30)
+SIGNAL_HIGHLIGHT = _qcolor("signals", "highlight", [0, 120, 0])
+SIGNAL_POSITION_LONG = _qcolor("signals", "position_long", [0, 100, 0])
+SIGNAL_POSITION_SHORT = _qcolor("signals", "position_short", [120, 30, 30])
 
 
 # ═══════════════════════════════════════════════════════════════════
 # TEXT COLORS (for TextColor enum in field_types.py)
 # ═══════════════════════════════════════════════════════════════════
-TEXT_DARK_GREEN = QColor(0, 180, 0)
-TEXT_DARK_RED = QColor(200, 60, 60)
-TEXT_ORANGE = QColor(255, 165, 0)
-TEXT_LIGHT_BLUE = QColor(100, 160, 200)
-TEXT_DARK_BLUE = QColor(80, 80, 220)
+TEXT_DARK_GREEN = _qcolor("text", "dark_green", [0, 180, 0])
+TEXT_DARK_RED = _qcolor("text", "dark_red", [200, 60, 60])
+TEXT_ORANGE = _qcolor("text", "orange", [255, 165, 0])
+TEXT_LIGHT_BLUE = _qcolor("text", "light_blue", [100, 160, 200])
+TEXT_DARK_BLUE = _qcolor("text", "dark_blue", [80, 80, 220])
 
 
 # ═══════════════════════════════════════════════════════════════════
 # STATUS / INDICATOR COLORS (hex strings for CSS)
 # ═══════════════════════════════════════════════════════════════════
-STATUS_QUOTER_ON = "#2d6b2d"
-STATUS_QUOTER_OFF = "#8b2d3a"
-STATUS_MODE_NORMAL = "#4CAF50"
-STATUS_MODE_INCREMENT = "#FF9800"
+STATUS_QUOTER_ON = _hex("status", "quoter_on", "#2d6b2d")
+STATUS_QUOTER_OFF = _hex("status", "quoter_off", "#8b2d3a")
+STATUS_MODE_NORMAL = _hex("status", "mode_normal", "#4CAF50")
+STATUS_MODE_INCREMENT = _hex("status", "mode_increment", "#FF9800")
 
 
 # ═══════════════════════════════════════════════════════════════════
 # SPINBOX / WIDGET CSS COLORS (hex strings)
 # ═══════════════════════════════════════════════════════════════════
-SPINBOX_BULK_BG = "#3d3520"
-SPINBOX_BULK_BORDER = "#8b6914"
-SPINBOX_INCREMENT_BORDER = "#FF9800"
-SPINBOX_INCREMENT_FOCUS = "#F57C00"
+SPINBOX_BULK_BG = _hex("spinbox", "bulk_bg", "#3d3520")
+SPINBOX_BULK_BORDER = _hex("spinbox", "bulk_border", "#8b6914")
+SPINBOX_INCREMENT_BORDER = _hex("spinbox", "increment_border", "#FF9800")
+SPINBOX_INCREMENT_FOCUS = _hex("spinbox", "increment_focus", "#F57C00")
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -90,8 +113,8 @@ SPINBOX_INCREMENT_FOCUS = "#F57C00"
 # ═══════════════════════════════════════════════════════════════════
 PLOT_BACKGROUND = THEME_SURFACE
 PLOT_FOREGROUND = THEME_TEXT
-PLOT_GRID = "#585b70"
-PLOT_TOOLTIP_FILL = (49, 50, 68, 200)
-PLOT_RETREAT_LABEL = "#8B008B"
-PLOT_RETREAT_BAR = "#FD9AFD"
-PLOT_LEGEND_BRUSH = (125, 125, 25, 90)
+PLOT_GRID = _hex("plot", "grid", "#585b70")
+PLOT_TOOLTIP_FILL = _tuple("plot", "tooltip_fill", [49, 50, 68, 200])
+PLOT_RETREAT_LABEL = _hex("plot", "retreat_label", "#8B008B")
+PLOT_RETREAT_BAR = _hex("plot", "retreat_bar", "#FD9AFD")
+PLOT_LEGEND_BRUSH = _tuple("plot", "legend_brush", [125, 125, 25, 90])
