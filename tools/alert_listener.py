@@ -1,10 +1,16 @@
-"""Run on your LOCAL machine. Listens for alert packets and speaks alerts."""
+"""Run on your LOCAL machine. Listens for alert packets and speaks alerts.
+
+Usage:
+    python alert_listener.py          # default port 5982 (sim)
+    python alert_listener.py 5981     # prod
+"""
 
 import socket
 import subprocess
 import platform
+import sys
 
-ALERT_PORT = 5982
+DEFAULT_PORT = 5982
 
 VOICE_MESSAGES = {
     "quoter_on":   "Quoter On",
@@ -23,21 +29,21 @@ def speak(alert_type: str) -> None:
     elif os_name == "Linux":
         subprocess.Popen(["espeak", text])
     else:
-        # Windows
         subprocess.Popen(["powershell", "-Command",
                           f'Add-Type -AssemblyName System.Speech; '
                           f'(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak("{text}")'])
 
 
 def main() -> None:
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PORT
+
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(("127.0.0.1", ALERT_PORT))
+    server.bind(("127.0.0.1", port))
     server.listen(5)
-    print(f"Listening for alerts on localhost:{ALERT_PORT} (TCP)...")
-    print("SSH tunnel: ssh -L 5902:localhost:5902 -R 5982:localhost:5982 ...")
+    print(f"Listening for alerts on localhost:{port} (TCP)...")
     print()
-    print("Alert types: quoter_on, quoter_off, dms_timeout, trade")
+    print("Alert types: quoter_on, quoter_off, dms_warning, dms_timeout, trade")
 
     while True:
         conn, addr = server.accept()

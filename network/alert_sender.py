@@ -1,9 +1,21 @@
 """Sends TCP alert messages to the local viewer via SSH reverse tunnel."""
 
+import json
 import socket
 import threading
 
-ALERT_PORT = 5982
+DEFAULT_ALERT_PORT = 5982
+
+
+def _load_alert_port() -> int:
+    try:
+        with open("network_config.json", "r") as f:
+            return json.load(f).get("ALERT_PORT", DEFAULT_ALERT_PORT)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return DEFAULT_ALERT_PORT
+
+
+ALERT_PORT = _load_alert_port()
 
 
 def send_alert(alert_type: str) -> None:
