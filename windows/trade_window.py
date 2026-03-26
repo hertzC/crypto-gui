@@ -95,13 +95,15 @@ class TradeWindow(BaseTableWindow):
         symbol_str = trade.mSymbol.decode('utf-8').rstrip('\x00') if isinstance(trade.mSymbol, bytes) else str(trade.mSymbol)
         side_text = "Buy" if trade.mIsBuySide else "Sell"
 
-        time_item = self.table_widget.create_styled_item(dt_str, "time", decimals=0)
-        instrument_item = self.table_widget.create_styled_item(symbol_str, "instrument", decimals=0)
-        side_item = self.table_widget.create_styled_item(side_text, "side", decimals=0)
+        # Use decimals from TRADE_COLUMN_CONFIG so visual_config.json overrides work
+        _dec = {col.name: col.decimals or 0 for col in TRADE_COLUMN_CONFIG}
+        time_item = self.table_widget.create_styled_item(dt_str, "time", decimals=_dec["Time"])
+        instrument_item = self.table_widget.create_styled_item(symbol_str, "instrument", decimals=_dec["Instrument"])
+        side_item = self.table_widget.create_styled_item(side_text, "side", decimals=_dec["Side"])
         side_item.setForeground(QColor(0, 180, 0) if trade.mIsBuySide else QColor(200, 60, 60))
-        qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty", decimals=0)
-        price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price", decimals=4)
-        position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position", decimals=0)
+        qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty", decimals=_dec["Qty"])
+        price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price", decimals=_dec["Price"])
+        position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position", decimals=_dec["Current Position"])
 
         for item in (time_item, instrument_item, side_item, qty_item, price_item, position_item):
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
