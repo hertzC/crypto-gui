@@ -3,7 +3,7 @@
 import socket
 import threading
 
-ALERT_PORT = 5980
+ALERT_PORT = 5982
 
 
 def send_alert(alert_type: str) -> None:

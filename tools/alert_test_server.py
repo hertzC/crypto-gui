@@ -5,7 +5,7 @@ import sys
 
 from PyQt6.QtWidgets import QApplication, QPushButton, QWidget, QVBoxLayout, QLabel
 
-ALERT_PORT = 5980
+ALERT_PORT = 5982
 
 
 class AlertTestWindow(QWidget):

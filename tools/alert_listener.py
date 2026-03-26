@@ -4,7 +4,7 @@ import socket
 import subprocess
 import platform
 
-ALERT_PORT = 5980
+ALERT_PORT = 5982
 
 VOICE_MESSAGES = {
     "quoter_on":   "Quoter On",
@@ -35,7 +35,7 @@ def main() -> None:
     server.bind(("127.0.0.1", ALERT_PORT))
     server.listen(5)
     print(f"Listening for alerts on localhost:{ALERT_PORT} (TCP)...")
-    print("SSH tunnel: ssh -L 5902:localhost:5902 -R 5980:localhost:5980 ...")
+    print("SSH tunnel: ssh -L 5902:localhost:5902 -R 5982:localhost:5982 ...")
     print()
     print("Alert types: quoter_on, quoter_off, dms_timeout, trade")
 
