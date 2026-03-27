@@ -109,7 +109,7 @@ class ExecutionWindow(BaseTableWindow):
         self._update_quoter_color(False)
         self.table_widget.setCellWidget(0, 0, self.quoter_checkbox)
 
-        self.dms_enabled_checkbox = QCheckBox("On")
+        self.dms_enabled_checkbox = QCheckBox("ON")
         self.dms_enabled_checkbox.setChecked(True)
         self.dms_enabled_checkbox.stateChanged.connect(self._on_dms_enabled_changed)
         self.table_widget.setCellWidget(0, 1, self.dms_enabled_checkbox)
@@ -210,6 +210,7 @@ class ExecutionWindow(BaseTableWindow):
 
     def _on_dms_enabled_changed(self, state):
         enabled = state == Qt.CheckState.Checked.value
+        self.dms_enabled_checkbox.setText("ON" if enabled else "OFF")
         if not enabled:
             self._remaining_seconds = self._timeout_seconds
             self._safety_lock_active = False
