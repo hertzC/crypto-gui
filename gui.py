@@ -376,13 +376,10 @@ class MultiWindowGUI(QMainWindow):
             print(f"Save column widths for parameter tables: {e}")
 
     def _on_reload_config(self):
-        """Reload gui_config.json and re-apply everything: positions, widths, fonts, colors."""
+        """Reload gui_config.json and re-apply everything: fonts, then saved state (widths, order, positions)."""
         self.config_manager.reload()
 
-        # ── Restore window positions ──────────────────────────────────
-        self._restore_all_window_states()
-
-        # ── Re-apply column widths ────────────────────────────────────
+        # ── Re-apply column widths from Python defaults (base layer) ──
         from config.gui_config_manager import apply_width_overrides
 
         _window_configs = [
@@ -443,6 +440,9 @@ class MultiWindowGUI(QMainWindow):
                 )
         except Exception as e:
             print(f"Reload fonts for parameter tables: {e}")
+
+        # ── Restore saved state (widths, order, positions) on top ─────
+        self._restore_all_window_states()
 
         self._log_window_event("Config reloaded from gui_config.json")
 
