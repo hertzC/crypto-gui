@@ -23,7 +23,7 @@ from config.execution_window_config import (
     CONTROL_FIELD_TYPES,
     CONTROL_COLUMN_CONFIG
 )
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
 
@@ -57,6 +57,7 @@ class ExecutionWindow(BaseTableWindow):
     quoter_toggled = pyqtSignal(bool)
     countdown_updated = pyqtSignal(str)
     timeout_triggered = pyqtSignal()
+    dms_warning = pyqtSignal()
     cancel_quotes_requested = pyqtSignal()
 
     def __init__(self, default_timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS, log_window=None):
@@ -102,13 +103,13 @@ class ExecutionWindow(BaseTableWindow):
         self.table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table_widget.horizontalHeader().setStretchLastSection(False)
 
-        self.quoter_checkbox = QCheckBox("On")
+        self.quoter_checkbox = QCheckBox("OFF")
         self.quoter_checkbox.setChecked(False)
         self.quoter_checkbox.stateChanged.connect(self._on_quoter_checkbox_changed)
         self._update_quoter_color(False)
         self.table_widget.setCellWidget(0, 0, self.quoter_checkbox)
 
-        self.dms_enabled_checkbox = QCheckBox("On")
+        self.dms_enabled_checkbox = QCheckBox("ON")
         self.dms_enabled_checkbox.setChecked(True)
         self.dms_enabled_checkbox.stateChanged.connect(self._on_dms_enabled_changed)
         self.table_widget.setCellWidget(0, 1, self.dms_enabled_checkbox)
@@ -147,6 +148,8 @@ class ExecutionWindow(BaseTableWindow):
             self._remaining_seconds = 0
             self._trigger_timeout()
             return
+        if self._remaining_seconds == 30:
+            self.dms_warning.emit()
         self._update_status_labels()
 
     def _trigger_timeout(self):
@@ -181,6 +184,7 @@ class ExecutionWindow(BaseTableWindow):
         self._update_status_labels()
 
     def update_quoter_state(self, is_on: bool):
+        was_on = self.quoter_checkbox.isChecked()
         self.quoter_checkbox.blockSignals(True)
         self.quoter_checkbox.setChecked(is_on)
         self._update_quoter_color(is_on)
@@ -188,17 +192,25 @@ class ExecutionWindow(BaseTableWindow):
         self._sync_dms_with_quoter(is_on, log=False)
         if not self._safety_lock_active:
             self.quoter_checkbox.setEnabled(True)
+        # Log state changes from server (mGlobalTradingOn)
+        if was_on and not is_on:
+            self._append_log("Quoter OFF (from server: mGlobalTradingOn=0)")
+            _logger.warning("Quoter OFF from server (mGlobalTradingOn=0)")
+        elif not was_on and is_on:
+            self._append_log("Quoter ON (from server: mGlobalTradingOn=1)")
+            _logger.info("Quoter ON from server (mGlobalTradingOn=1)")
 
     def _on_quoter_checkbox_changed(self, state):
         is_on = state == Qt.CheckState.Checked.value
         self._update_quoter_color(is_on)
         self._sync_dms_with_quoter(is_on)
         self.quoter_toggled.emit(is_on)
-        self._append_log(f"Quoter {'enabled' if is_on else 'disabled'} by user")
-        _logger.info("Quoter toggled to %s", "ON" if is_on else "OFF")
+        self._append_log(f"Quoter {'enabled' if is_on else 'disabled'} by user click")
+        _logger.info("Quoter toggled to %s by user click", "ON" if is_on else "OFF")
 
     def _on_dms_enabled_changed(self, state):
         enabled = state == Qt.CheckState.Checked.value
+        self.dms_enabled_checkbox.setText("ON" if enabled else "OFF")
         if not enabled:
             self._remaining_seconds = self._timeout_seconds
             self._safety_lock_active = False
@@ -258,6 +270,7 @@ class ExecutionWindow(BaseTableWindow):
 
     def _update_quoter_color(self, is_on: bool):
         color = QUOTER_ON_COLOR if is_on else QUOTER_OFF_COLOR
+        self.quoter_checkbox.setText("ON" if is_on else "OFF")
         self.quoter_checkbox.setStyleSheet(f"QCheckBox {{ background-color: {color}; padding: 2px; }}")
 
     def _set_quoter_enabled(self, enabled: bool):

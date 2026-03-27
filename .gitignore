@@ -15,7 +15,9 @@ HANDOVER.md
 
 test/
 
+config/gui_config.json
 config/gui_state.json
-network_config.json
+config/visual_config.json
+config/*.json.bak
 
 docs/*.md

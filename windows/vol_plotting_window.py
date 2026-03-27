@@ -4,7 +4,7 @@ from cpp_structs import VolFittingUI
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtCore import pyqtSignal, Qt
 from widgets.dropdown_selector import MultiSelectComboBox
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from config.palette import (
     PLOT_BACKGROUND, PLOT_FOREGROUND, PLOT_GRID, PLOT_TOOLTIP_FILL,
     PLOT_RETREAT_LABEL, PLOT_RETREAT_BAR, PLOT_LEGEND_BRUSH,

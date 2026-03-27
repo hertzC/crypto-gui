@@ -8,7 +8,7 @@ falling back to hardcoded defaults below.
 Based on Catppuccin Mocha theme.
 """
 from PyQt6.QtGui import QColor
-from config.visual_config_loader import get_color
+from config.gui_config_manager import get_color
 
 
 def _qcolor(section: str, key: str, default: list | str) -> QColor:

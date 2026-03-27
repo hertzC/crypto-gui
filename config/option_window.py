@@ -7,7 +7,7 @@ from PyQt6.QtCore import Qt
 from config.occ_option_code import OCC_MONTH_CODE
 from widgets.field_types import TextColor, ValueType, FontStyle
 from config.column_config import option_column
-from config.visual_config_loader import apply_width_overrides
+from config.gui_config_manager import apply_width_overrides
 from config.palette import (
     COL_THEORETICAL, COL_COMPUTED, COL_EXPIRY, COL_GREEK,
     COL_SENSITIVITY, COL_IV_FIT, COL_IV_FAIR,

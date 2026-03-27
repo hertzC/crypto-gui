@@ -15,7 +15,7 @@ from config.palette import (
     CELL_MODE_DIME, CELL_MODE_JOIN, CELL_MODE_BASE, CELL_DIME_QTY,
     CELL_SEPARATOR, CELL_SIM_BUTTON,
 )
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from cpp_structs import InstrumentInfoExpiryUI
 
 _logger = logging.getLogger(__name__)
@@ -281,12 +281,18 @@ class OptionTradingWindow(BaseTableWindow):
         self.pending_changes = {}
         # Track recently timed-out changes
         self.recently_timed_out = {}
+        # Track previous tradeable state per token for change logging
+        self._prev_tradeable_state = {}
+        self._prev_global_trading_on = None
 
         self.instrument_info_layout = QVBoxLayout(self)
 
         self.expiry_layout = QHBoxLayout()
+        from config.gui_config_manager import get_font
+        dropdown_font_size = get_font("size_dropdown", 9)
         self.expiry_dropdown = MultiSelectComboBox()
         self.expiry_dropdown.setFixedWidth(100)
+        self.expiry_dropdown.setStyleSheet(f"font-size: {dropdown_font_size}pt;")
         # Connect to handle selection changes
         self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -354,6 +360,12 @@ class OptionTradingWindow(BaseTableWindow):
         expiry = instruments_info.mExpiryDate
 
         is_trading_on = instruments_info.mGlobalTradingOn == 1
+        # Log global trading state changes
+        prev_trading = getattr(self, '_prev_global_trading_on', None)
+        if prev_trading is not None and prev_trading != is_trading_on:
+            _logger.warning("mGlobalTradingOn changed: %s -> %s (expiry=%s)",
+                            prev_trading, is_trading_on, expiry)
+        self._prev_global_trading_on = is_trading_on
         self.quoter_state_updated.emit(is_trading_on)
 
         # Only process if this expiry is selected
@@ -401,7 +413,18 @@ class OptionTradingWindow(BaseTableWindow):
                     # Server data is stale, restore our pending value
                     pending_value = self.pending_changes[(token, 'mIsTradeable')]['pending']
                     instrument_info.mIsTradeable = pending_value
-            
+
+            # Track Q-flag state changes per instrument
+            prev_tradeable = self._prev_tradeable_state.get(token)
+            curr_tradeable = bool(instrument_info.mIsTradeable)
+            if prev_tradeable is not None and prev_tradeable != curr_tradeable:
+                side = "Call" if is_call else "Put"
+                _logger.warning("Q-flag %s->%s: expiry=%s strike=%.0f %s token=%s",
+                                "T" if prev_tradeable else "X",
+                                "T" if curr_tradeable else "X",
+                                expiry, instrument_info.mStrikePrice, side, token)
+            self._prev_tradeable_state[token] = curr_tradeable
+
             # update filtered data (only process call side for filtering)
             if is_call == 1:
                 call_info = instrument_info

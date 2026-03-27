@@ -7,7 +7,7 @@ falling back to hardcoded defaults below.
 """
 
 from PyQt6.QtGui import QFont
-from config.visual_config_loader import get_font
+from config.gui_config_manager import get_font
 
 # Font families
 FONT_FAMILY = get_font("family", "DejaVu Sans Mono")

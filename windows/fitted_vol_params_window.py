@@ -336,6 +336,8 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
 
                 checkbox = QCheckBox()
                 checkbox.setChecked(False)
+                checkbox.setStyleSheet("QCheckBox::indicator { border: 1px solid #888; background: #2a2a3a; }"
+                                       "QCheckBox::indicator:checked { background: #4CAF50; }")
                 checkbox.stateChanged.connect(lambda state, e=expiry: self._toggle_manual_fitting(e, state))
                 checkbox_layout.addWidget(checkbox)
 
