@@ -103,7 +103,7 @@ class ExecutionWindow(BaseTableWindow):
         self.table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table_widget.horizontalHeader().setStretchLastSection(False)
 
-        self.quoter_checkbox = QCheckBox("On")
+        self.quoter_checkbox = QCheckBox("OFF")
         self.quoter_checkbox.setChecked(False)
         self.quoter_checkbox.stateChanged.connect(self._on_quoter_checkbox_changed)
         self._update_quoter_color(False)
@@ -269,6 +269,7 @@ class ExecutionWindow(BaseTableWindow):
 
     def _update_quoter_color(self, is_on: bool):
         color = QUOTER_ON_COLOR if is_on else QUOTER_OFF_COLOR
+        self.quoter_checkbox.setText("ON" if is_on else "OFF")
         self.quoter_checkbox.setStyleSheet(f"QCheckBox {{ background-color: {color}; padding: 2px; }}")
 
     def _set_quoter_enabled(self, enabled: bool):
