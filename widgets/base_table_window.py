@@ -183,6 +183,7 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
         try:
             table = self.get_table_widget()
             state["column_widths"] = table.save_column_widths()
+            state["column_order"] = table.save_column_order()
         except (NotImplementedError, AttributeError):
             pass
         return state
@@ -196,6 +197,12 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             try:
                 table = self.get_table_widget()
                 table.restore_column_widths(state["column_widths"])
+            except (NotImplementedError, AttributeError):
+                pass
+        if "column_order" in state:
+            try:
+                table = self.get_table_widget()
+                table.restore_column_order(state["column_order"])
             except (NotImplementedError, AttributeError):
                 pass
         if "settings" in state:
