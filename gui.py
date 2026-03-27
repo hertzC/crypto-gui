@@ -74,6 +74,7 @@ class MultiWindowGUI(QMainWindow):
         self.execution_window.dms_warning.connect(self._on_dms_warning)
         self.execution_window.cancel_quotes_requested.connect(self._cancel_pending_quotes)
         self.instruments_info_window.quoter_state_updated.connect(self.execution_window.update_quoter_state)
+        self.instruments_info_window.quoter_state_updated.connect(self._on_server_quoter_state)
         self.instruments_info_window.tab_change_signal.connect(
             lambda _: self.execution_window.register_activity("option-action")
         )
@@ -131,15 +132,16 @@ class MultiWindowGUI(QMainWindow):
         self._dms_status_label.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
         status_layout.addWidget(self._dms_status_label)
 
+        status_layout.addStretch()
+        layout.addLayout(status_layout)
+
+        # Perf row (separate line)
         self._perf_label = QLabel("")
         self._perf_label.setStyleSheet(f"color: #666; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
-        status_layout.addWidget(self._perf_label)
+        layout.addWidget(self._perf_label)
         self._perf_render_times = []  # rolling window of (timestamp, render_ms)
         self._perf_parse_times = []
         self._perf_inst_counts = []  # rolling window of (timestamp, count)
-        status_layout.addStretch()
-
-        layout.addLayout(status_layout)
         layout.addStretch()
         self.setCentralWidget(central_widget)
         self.move(0, 0)
@@ -494,6 +496,13 @@ class MultiWindowGUI(QMainWindow):
 
     def _on_dms_updated(self, countdown_text: str):
         self._dms_status_label.setText(f"DMS: {countdown_text}")
+
+    def _on_server_quoter_state(self, is_on: bool):
+        """Handle quoter state changes from server (mGlobalTradingOn)."""
+        prev = getattr(self, '_prev_server_quoter_on', None)
+        self._prev_server_quoter_on = is_on
+        if prev is not None and prev != is_on:
+            send_alert("quoter_on" if is_on else "quoter_off")
 
     def _on_quoter_toggled(self, is_on: bool):
         send_alert("quoter_on" if is_on else "quoter_off")
