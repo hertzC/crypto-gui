@@ -225,12 +225,19 @@ class MultiWindowGUI(QMainWindow):
         }
 
     def _setup_view_menu(self):
-        save_action = self.menuBar().addAction("Save Layout")
+        # Config menu
+        config_menu = self.menuBar().addMenu("Config")
+        save_action = QAction("Save Layout", self)
         save_action.triggered.connect(self._on_save_layout)
-        reload_action = self.menuBar().addAction("Reload Config")
+        config_menu.addAction(save_action)
+        reload_action = QAction("Reload Config", self)
         reload_action.triggered.connect(self._on_reload_config)
-        preview_action = self.menuBar().addAction("View Defaults")
+        config_menu.addAction(reload_action)
+        preview_action = QAction("View Defaults", self)
         preview_action.triggered.connect(self._on_view_defaults)
+        config_menu.addAction(preview_action)
+
+        # View menu
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
