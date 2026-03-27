@@ -429,9 +429,10 @@ class OptionTradingWindow(BaseTableWindow):
                 call_info = instrument_info
                 call_delta = call_info.mDelta
                 deltas.append((abs(call_delta - 0.50), strike))
-                # Add to filtered data if within delta range
-                if self.delta_min <= call_delta <= self.delta_max:
-                    # Get or create strike entry in filtered data
+                # Add/keep in filtered data with hysteresis to prevent flickering
+                already_visible = strike in self.filtered_data.get(expiry, {})
+                margin = 0.005 if already_visible else 0.0
+                if (self.delta_min - margin) <= call_delta <= (self.delta_max + margin):
                     if strike not in self.filtered_data[expiry]:
                         self.filtered_data[expiry][strike] = self.data[expiry][strike]
         
@@ -667,8 +668,10 @@ class OptionTradingWindow(BaseTableWindow):
             if call_info and hasattr(call_info, 'mDelta'):
                 call_delta = call_info.mDelta
                 deltas.append((abs(call_delta - 0.50), strike_price))
-                # Only include strikes within delta range
-                if self.delta_min <= call_delta <= self.delta_max:
+                # Only include strikes within delta range (with hysteresis)
+                already_visible = strike_price in self.filtered_data.get(expiry_date, {})
+                margin = 0.005 if already_visible else 0.0
+                if (self.delta_min - margin) <= call_delta <= (self.delta_max + margin):
                     self.filtered_data[expiry_date][strike_price] = strike_data
         
         # Find ATM strike for this expiry (closest to delta 0.50)
