@@ -155,16 +155,21 @@ class BaseVolParamsWindow(QWidget):
             self.expiry_to_row[expiry] = row
             self._setup_expiry_row(row, expiry)
     
-    def update_params(self, expiry, vol_params):
+    def update_params(self, expiry: int, vol_params, *, error_fit: float | None = None):
         """
         Update the parameters for a specific expiry.
 
         Args:
             expiry: Expiry date (integer)
             vol_params: VolParamsUI object with mVolRef, mSlope, etc.
+            error_fit: Vol fitting error value (from VolFittingExpiryUI.mErrorFit)
         """
         # Store the params
         self.vol_params_data[expiry] = vol_params
+        if error_fit is not None:
+            if not hasattr(self, '_error_fit_data'):
+                self._error_fit_data: dict[int, float] = {}
+            self._error_fit_data[expiry] = error_fit
 
         # Add expiry if not present
         if expiry not in self.expiry_dates:
@@ -198,7 +203,15 @@ class BaseVolParamsWindow(QWidget):
             if col_name == "Expiry":
                 continue
 
-            if field_name:
+            if col_name == "Err":
+                item = self.table_widget.item(row_idx, col_idx)
+                if item and hasattr(self, '_error_fit_data'):
+                    expiry = self.expiry_dates[row_idx - self._get_row_offset()]
+                    error_val = self._error_fit_data.get(expiry)
+                    if error_val is not None:
+                        decimals = col_config.decimals or 5
+                        item.setText(f"{error_val:.{decimals}f}")
+            elif field_name:
                 try:
                     value = getattr(vol_params, field_name)
                     item = self.table_widget.item(row_idx, col_idx)
@@ -206,7 +219,6 @@ class BaseVolParamsWindow(QWidget):
                         decimals = col_config.decimals or 0
                         item.setText(f"{value:.{decimals}f}")
                 except (AttributeError, KeyError):
-                    # Field not supported yet in VolParamsUI struct, leave empty
                     pass
 
     # ─── State Persistence ────────────────────────────────────────────

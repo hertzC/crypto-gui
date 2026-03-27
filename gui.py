@@ -638,8 +638,9 @@ class MultiWindowGUI(QMainWindow):
                 for index in range(int(vol_fitting.mCount)):
                     vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]
                     expiry = vol_fitting_expiry.mExpiryDate
-                    self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted)
-                    self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair)
+                    error_fit = float(vol_fitting_expiry.mErrorFit)
+                    self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted, error_fit=error_fit)
+                    self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair, error_fit=error_fit)
         except Exception as e:
             print("Error in UIHeader.from_bytes or data unpacking:")
             traceback.print_exc()

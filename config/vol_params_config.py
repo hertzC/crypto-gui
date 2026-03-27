@@ -20,6 +20,7 @@ FIELD_TYPES = {
     "swimming":         (ValueType.FLOAT,    FontStyle.NONE,      TextColor.BLUE),
     "ref_price":        (ValueType.FLOAT,    FontStyle.THOUSANDS, None),
     "last_updated":     (ValueType.STRING,   FontStyle.NONE,      TextColor.GRAY),
+    "error_fit":        (ValueType.FLOAT,    FontStyle.NONE,      None),
 }
 
 # Column configuration for vol params table using ColumnConfig dataclass
@@ -83,6 +84,10 @@ COLUMN_CONFIG = [
     display_column(
         name="Last Updated", field_type="last_updated", field_name=None,
         width=110, decimals=0, color=COL_COMPUTED, tooltip="Last update timestamp"
+    ),
+    display_column(
+        name="Err", field_type="error_fit", field_name=None,
+        width=55, decimals=5, color=COL_COMPUTED, tooltip="Vol fitting error (lower = better)"
     ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "vol_params")
