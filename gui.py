@@ -28,8 +28,7 @@ from windows.risk_window import RiskWindow
 from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
 from windows.execution_window import ExecutionWindow, ActivityEventFilter
-from config.gui_state_manager import GUIStateManager
-from config.visual_config_loader import reload as reload_visual_config
+from config.gui_config_manager import get_manager as get_config_manager
 from network.tcp_client import TCPClient
 from network.alert_sender import send_alert
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
@@ -97,7 +96,7 @@ class MultiWindowGUI(QMainWindow):
         self._msg_throttle = {}
         self._last_server_ts = 0
 
-        self.state_manager = GUIStateManager()
+        self.config_manager = get_config_manager()
 
         self._setup_main_window()
         self._register_windows()
@@ -228,8 +227,10 @@ class MultiWindowGUI(QMainWindow):
     def _setup_view_menu(self):
         save_action = self.menuBar().addAction("Save Layout")
         save_action.triggered.connect(self._on_save_layout)
-        reload_action = self.menuBar().addAction("Reload Visual Config")
-        reload_action.triggered.connect(self._on_reload_visual_config)
+        reload_action = self.menuBar().addAction("Reload Config")
+        reload_action.triggered.connect(self._on_reload_config)
+        reset_action = self.menuBar().addAction("Reset to Defaults")
+        reset_action.triggered.connect(self._on_reset_to_defaults)
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
@@ -316,33 +317,13 @@ class MultiWindowGUI(QMainWindow):
 
     def _on_save_layout(self):
         self._save_all_window_states()
-        self.state_manager.save()
-        self._save_visual_config()
-        self._log_window_event("Layout saved (gui_state.json + visual_config.json)")
+        self._save_column_widths()
+        self.config_manager.save()
+        self._log_window_event("Layout saved (gui_config.json)")
 
-    def _save_visual_config(self):
-        """Write current window positions and column widths back to visual_config.json."""
-        from config.visual_config_loader import _load, save
-        from config.window_layout_config import LAYOUT_KEY_TO_REGISTRY_NAME
-
-        data = _load()
-
-        # ── Save window positions ──────────────────────────────────────
-        if "window_layouts" not in data:
-            data["window_layouts"] = {}
-
-        # Save main window is not in layout config, skip it
-        # Save all registered windows by their layout key
-        for layout_key, registry_name in LAYOUT_KEY_TO_REGISTRY_NAME.items():
-            entry = self._window_registry.get(registry_name)
-            if entry:
-                geo = entry["window"].geometry()
-                data["window_layouts"][layout_key] = {
-                    "x": geo.x(), "y": geo.y(),
-                    "width": geo.width(), "height": geo.height(),
-                }
-
-        # ── Save column widths ─────────────────────────────────────────
+    def _save_column_widths(self):
+        """Write current column widths back to gui_config.json columns section."""
+        data = self.config_manager.data
         if "columns" not in data:
             data["columns"] = {}
 
@@ -360,7 +341,6 @@ class MultiWindowGUI(QMainWindow):
             try:
                 table = window.get_table_widget() if hasattr(window, 'get_table_widget') else window.table_widget
                 widths = table.save_column_widths_by_name()
-                # Merge widths into existing column settings (preserve decimals/tooltips)
                 if key not in data["columns"]:
                     data["columns"][key] = {}
                 for col_name, width in widths.items():
@@ -368,9 +348,8 @@ class MultiWindowGUI(QMainWindow):
                         data["columns"][key][col_name] = {}
                     data["columns"][key][col_name]["width"] = width
             except Exception as e:
-                print(f"Save visual config for {key}: {e}")
+                print(f"Save column widths for {key}: {e}")
 
-        # Parameter window has multiple tables
         try:
             for table, key in [
                 (self.parameter_window.table_widget, "parameter_vol_retreat"),
@@ -385,19 +364,18 @@ class MultiWindowGUI(QMainWindow):
                         data["columns"][key][col_name] = {}
                     data["columns"][key][col_name]["width"] = width
         except Exception as e:
-            print(f"Save visual config for parameter tables: {e}")
+            print(f"Save column widths for parameter tables: {e}")
 
-        save(data)
+    def _on_reload_config(self):
+        """Reload gui_config.json and re-apply everything: positions, widths, fonts, colors."""
+        self.config_manager.reload()
 
-    def _on_reload_visual_config(self):
-        """Reload visual_config.json and re-apply column widths + fonts to all windows."""
-        reload_visual_config()
+        # ── Restore window positions ──────────────────────────────────
+        self._restore_all_window_states()
 
-        # Re-import column configs (they read from the loader cache at module level,
-        # so we need to re-run apply_width_overrides for each window's config)
-        from config.visual_config_loader import apply_width_overrides
+        # ── Re-apply column widths ────────────────────────────────────
+        from config.gui_config_manager import apply_width_overrides
 
-        # Map of (window_obj, config_module_attr, window_key) for re-applying widths
         _window_configs = [
             (self.base_price_window, "config.base_price_config", "COLUMN_CONFIG", "base_price"),
             (self.instruments_info_window, "config.option_window", "COLUMN_CONFIG", "option_trading"),
@@ -416,19 +394,17 @@ class MultiWindowGUI(QMainWindow):
                 table = window.get_table_widget() if hasattr(window, 'get_table_widget') else window.table_widget
                 table.apply_column_widths(new_config)
             except Exception as e:
-                print(f"Reload visual config for {window_key}: {e}")
+                print(f"Reload config for {window_key}: {e}")
 
-        # Re-apply fonts by reloading the fonts module
+        # ── Re-apply fonts ────────────────────────────────────────────
         import config.fonts
         importlib.reload(config.fonts)
 
-        # Update app-level font
         from PyQt6.QtGui import QFont
         font = QFont(config.fonts.FONT_FAMILY, config.fonts.FONT_SIZE_TABLE_DEFAULT)
         font.setHintingPreference(config.fonts.HINTING)
         QApplication.instance().setFont(font)
 
-        # Re-apply fonts to each table widget (they have their own font set)
         _font_map = {
             "option_trading": (config.fonts.FONT_SIZE_OPTION_GRID, config.fonts.HEADER_SIZE_OPTION_GRID),
             "base_price": (config.fonts.FONT_SIZE_TABLE_LARGE, config.fonts.HEADER_SIZE_DEFAULT),
@@ -446,7 +422,6 @@ class MultiWindowGUI(QMainWindow):
             except Exception as e:
                 print(f"Reload fonts for {window_key}: {e}")
 
-        # Re-apply fonts to parameter window's multiple tables
         try:
             tbl_size = config.fonts.FONT_SIZE_TABLE_LARGE
             hdr_size = config.fonts.HEADER_SIZE_DEFAULT
@@ -460,15 +435,21 @@ class MultiWindowGUI(QMainWindow):
         except Exception as e:
             print(f"Reload fonts for parameter tables: {e}")
 
-        self._log_window_event("Visual config reloaded from visual_config.json")
+        self._log_window_event("Config reloaded from gui_config.json")
+
+    def _on_reset_to_defaults(self):
+        """Reset config to team defaults and re-apply everything."""
+        self.config_manager.reset_to_defaults()
+        self._on_reload_config()
+        self._log_window_event("Config reset to defaults")
 
     def _restore_all_window_states(self):
         """Restore saved geometry for all registered windows and the main window."""
         for name, entry in self._window_registry.items():
-            state = self.state_manager.get_window_state(name)
+            state = self.config_manager.get_window_state(name)
             if state and hasattr(entry["window"], "restore_state"):
                 entry["window"].restore_state(state)
-        main_state = self.state_manager.get_main_window_state()
+        main_state = self.config_manager.get_main_window_state()
         if main_state and "geometry" in main_state:
             g = main_state["geometry"]
             self.setGeometry(g["x"], g["y"], g["width"], g["height"])
@@ -477,9 +458,9 @@ class MultiWindowGUI(QMainWindow):
         """Save geometry for all registered windows and the main window."""
         for name, entry in self._window_registry.items():
             if hasattr(entry["window"], "save_state"):
-                self.state_manager.set_window_state(name, entry["window"].save_state())
+                self.config_manager.set_window_state(name, entry["window"].save_state())
         geo = self.geometry()
-        self.state_manager.set_main_window_state({
+        self.config_manager.set_main_window_state({
             "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()}
         })
 

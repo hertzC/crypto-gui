@@ -6,7 +6,7 @@ Defines column layout, field types, and formatting rules for retreat multiplier 
 from PyQt6.QtCore import Qt
 from widgets.field_types import ValueType, FontStyle
 from config.column_config import ColumnConfig
-from config.visual_config_loader import apply_width_overrides
+from config.gui_config_manager import apply_width_overrides
 from config.palette import COL_EXPIRY
 
 # Vol retreat multiplier columns (per expiry)

@@ -22,7 +22,7 @@ from config.parameter_window_config import (
     WIDTH_COLUMN_CONFIG,
     FIELD_TYPES
 )
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from config.fonts import FONT_SIZE_TABLE_LARGE, FONT_SIZE_HINT
 
 EDIT_DEFAULT_TEXT = ""

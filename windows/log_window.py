@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QAbstractItemView
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from config.column_config import ColumnConfig
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget

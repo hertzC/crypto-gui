@@ -23,7 +23,7 @@ from config.execution_window_config import (
     CONTROL_FIELD_TYPES,
     CONTROL_COLUMN_CONFIG
 )
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
 

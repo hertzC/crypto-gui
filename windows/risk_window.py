@@ -14,7 +14,7 @@ from config.risk_window_config import (
     RISK_COLUMN_CONFIG,
     FIELD_TYPES
 )
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 
 _logger = logging.getLogger(__name__)
 

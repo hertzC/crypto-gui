@@ -14,7 +14,7 @@ from PyQt6.QtCore import Qt
 
 from widgets.copyable_table_widget import CopyableTableWidget
 from config.vol_params_config import FIELD_TYPES, COLUMN_CONFIG
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 
 _logger = logging.getLogger(__name__)
 

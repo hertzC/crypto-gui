@@ -15,7 +15,7 @@ from config.palette import (
     CELL_MODE_DIME, CELL_MODE_JOIN, CELL_MODE_BASE, CELL_DIME_QTY,
     CELL_SEPARATOR, CELL_SIM_BUTTON,
 )
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from cpp_structs import InstrumentInfoExpiryUI
 
 _logger = logging.getLogger(__name__)

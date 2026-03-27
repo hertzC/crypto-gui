@@ -11,7 +11,7 @@ from widgets.base_table_window import BaseTableWindow
 from widgets.render_throttler import RenderThrottler
 from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
-from config.window_layout_config import get_window_position
+from config.gui_config_manager import get_window_position
 from config.palette import PLOT_BACKGROUND, PLOT_FOREGROUND
 
 

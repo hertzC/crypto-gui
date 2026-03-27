@@ -5,7 +5,7 @@ Defines column layout, field types, and formatting rules for fitted and fair vol
 
 from widgets.field_types import TextColor, ValueType, FontStyle
 from config.column_config import ColumnConfig, display_column, spinbox_column
-from config.visual_config_loader import apply_width_overrides
+from config.gui_config_manager import apply_width_overrides
 from config.palette import COL_EXPIRY, COL_SWIMMING, COL_COMPUTED
 
 # Field type definitions: (value_type, style, text_color)

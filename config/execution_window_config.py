@@ -1,5 +1,5 @@
 from config.column_config import ColumnConfig
-from config.visual_config_loader import apply_width_overrides
+from config.gui_config_manager import apply_width_overrides
 from widgets.field_types import ValueType, FontStyle
 from config.palette import STATUS_QUOTER_ON, STATUS_QUOTER_OFF
 
