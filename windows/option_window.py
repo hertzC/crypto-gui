@@ -43,7 +43,6 @@ class OptionTradingWindow(BaseTableWindow):
             pending_info = self.pending_changes[key]
             original_value = pending_info['original']
             pending_value = pending_info['pending']
-            print(f"Q-FLAG TIMEOUT: token={token} field={field} reverting from {pending_value} to {original_value}")
             _logger.warning("Pending change timeout for token %s field %s, reverting to %s", token, field, original_value)
 
             # Track this timed-out change to see if it arrives later
@@ -409,15 +408,10 @@ class OptionTradingWindow(BaseTableWindow):
 
             # Check for pending tradeable status change
             if self._is_pending(token, 'mIsTradeable'):
-                server_val = instrument_info.mIsTradeable
-                pending_val = self.pending_changes[(token, 'mIsTradeable')]['pending']
-                print(f"Q-FLAG PENDING: token={token} server={server_val} pending={pending_val}")
-                confirmed = self._confirm_pending_change(token, 'mIsTradeable', server_val)
-                if confirmed:
-                    print(f"Q-FLAG CONFIRMED: token={token} server accepted {server_val}")
-                else:
-                    print(f"Q-FLAG REJECTED: token={token} server sent {server_val}, keeping pending {pending_val}")
-                    instrument_info.mIsTradeable = pending_val
+                confirmed = self._confirm_pending_change(token, 'mIsTradeable', instrument_info.mIsTradeable)
+                if not confirmed:
+                    pending_value = self.pending_changes[(token, 'mIsTradeable')]['pending']
+                    instrument_info.mIsTradeable = pending_value
 
             # Track Q-flag state changes per instrument
             prev_tradeable = self._prev_tradeable_state.get(token)
