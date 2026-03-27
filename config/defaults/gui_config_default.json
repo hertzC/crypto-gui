@@ -11,7 +11,8 @@
     "size_status_time": 14,
     "size_hint": 9,
     "header_size_option_grid": 8,
-    "header_size_default": 8
+    "header_size_default": 8,
+    "size_dropdown": 9
   },
   "colors": {
     "theme": {

@@ -288,8 +288,11 @@ class OptionTradingWindow(BaseTableWindow):
         self.instrument_info_layout = QVBoxLayout(self)
 
         self.expiry_layout = QHBoxLayout()
+        from config.gui_config_manager import get_font
+        dropdown_font_size = get_font("size_dropdown", 9)
         self.expiry_dropdown = MultiSelectComboBox()
         self.expiry_dropdown.setFixedWidth(100)
+        self.expiry_dropdown.setStyleSheet(f"font-size: {dropdown_font_size}pt;")
         # Connect to handle selection changes
         self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
