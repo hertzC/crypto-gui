@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Any
 
-from PyQt6.QtWidgets import QVBoxLayout, QHeaderView, QTableWidgetItem, QToolTip
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QVBoxLayout, QSplitter, QHeaderView, QTableWidgetItem, QToolTip
 import pyqtgraph as pg
 from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
 from PyQt6.QtGui import QFont, QCursor, QColor, QBrush
@@ -25,11 +26,15 @@ class BasePriceWindow(BaseTableWindow):
         self._render_throttler = RenderThrottler(interval=1.0)
 
         self.base_price_layout = QVBoxLayout(self)
+        self.base_price_layout.setContentsMargins(0, 0, 0, 0)
+
+        # Splitter: table (top) | plot (bottom) — draggable divider
+        self._splitter = QSplitter(Qt.Orientation.Vertical)
         self.table_widget = self.create_table_widget()
-        self.base_price_layout.addWidget(self.table_widget)
+        self._splitter.addWidget(self.table_widget)
 
         self.rate_plot = self.create_rate_plot()
-        
+
         # Curves: annualized (blue) and actual (red) — lines only
         self.annualized_curve = self.rate_plot.plot([], [], pen={'color': 'b', 'width': 2}, name='Annualized Rate')
         self.actual_curve = self.rate_plot.plot([], [], pen={'color': 'r', 'width': 2}, name='Actual Rate')
@@ -44,7 +49,9 @@ class BasePriceWindow(BaseTableWindow):
         self._actual_rates = []
         # Hover handler
         self.rate_plot.scene().sigMouseMoved.connect(self._on_rate_plot_mouse_moved)
-        self.base_price_layout.addWidget(self.rate_plot)
+        self._splitter.addWidget(self.rate_plot)
+
+        self.base_price_layout.addWidget(self._splitter)
     
     def create_rate_plot(self) -> PlotWidget:
         # Plot showing term structure of interest rates (Actual vs Annualized) across expiries
@@ -113,6 +120,13 @@ class BasePriceWindow(BaseTableWindow):
     def get_table_widget(self) -> CopyableTableWidget:
         """Return the base price table widget."""
         return self.table_widget
+
+    def _save_settings(self) -> dict:
+        return {"splitter_sizes": self._splitter.sizes()}
+
+    def _restore_settings(self, settings: dict):
+        if "splitter_sizes" in settings:
+            self._splitter.setSizes(settings["splitter_sizes"])
 
     def update_base_price(self, base_price: BasePriceUI):
         if not self._render_throttler.should_render():
