@@ -232,6 +232,7 @@ class BaseVolParamsWindow(QWidget):
         }
         if hasattr(self, 'table_widget'):
             state["column_widths"] = self.table_widget.save_column_widths()
+            state["column_order"] = self.table_widget.save_column_order()
         return state
 
     def restore_state(self, state: dict):
@@ -240,6 +241,8 @@ class BaseVolParamsWindow(QWidget):
             self.setGeometry(g["x"], g["y"], g["width"], g["height"])
         if "column_widths" in state and hasattr(self, 'table_widget'):
             self.table_widget.restore_column_widths(state["column_widths"])
+        if "column_order" in state and hasattr(self, 'table_widget'):
+            self.table_widget.restore_column_order(state["column_order"])
         if "settings" in state:
             self._restore_settings(state["settings"])
 

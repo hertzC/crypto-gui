@@ -319,6 +319,21 @@ class CopyableTableWidget(QTableWidget):
             if 0 <= col_idx < self.columnCount():
                 self.setColumnWidth(col_idx, width)
 
+    def save_column_order(self) -> list[int]:
+        """Return visual column order as list of logical indices."""
+        header = self.horizontalHeader()
+        return [header.logicalIndex(visual) for visual in range(header.count())]
+
+    def restore_column_order(self, order: list[int]):
+        """Restore column order from saved list of logical indices."""
+        header = self.horizontalHeader()
+        if len(order) != header.count():
+            return
+        for visual_target, logical_idx in enumerate(order):
+            current_visual = header.visualIndex(logical_idx)
+            if current_visual != visual_target:
+                header.moveSection(current_visual, visual_target)
+
     def show_column_visibility_dialog(self):
         """
         Show dialog to select which columns to display.
