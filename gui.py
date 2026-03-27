@@ -229,8 +229,8 @@ class MultiWindowGUI(QMainWindow):
         save_action.triggered.connect(self._on_save_layout)
         reload_action = self.menuBar().addAction("Reload Config")
         reload_action.triggered.connect(self._on_reload_config)
-        reset_action = self.menuBar().addAction("Reset to Defaults")
-        reset_action.triggered.connect(self._on_reset_to_defaults)
+        preview_action = self.menuBar().addAction("View Defaults")
+        preview_action.triggered.connect(self._on_view_defaults)
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
@@ -437,11 +437,11 @@ class MultiWindowGUI(QMainWindow):
 
         self._log_window_event("Config reloaded from gui_config.json")
 
-    def _on_reset_to_defaults(self):
-        """Reset config to team defaults and re-apply everything."""
-        self.config_manager.reset_to_defaults()
+    def _on_view_defaults(self):
+        """Preview team defaults without saving. Use Save Layout to keep, Reload Config to revert."""
+        self.config_manager.preview_defaults()
         self._on_reload_config()
-        self._log_window_event("Config reset to defaults")
+        self._log_window_event("Previewing defaults (not saved — use Save Layout to keep, Reload Config to revert)")
 
     def _restore_all_window_states(self):
         """Restore saved geometry for all registered windows and the main window."""

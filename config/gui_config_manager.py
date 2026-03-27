@@ -158,6 +158,14 @@ class GUIConfigManager:
     def reset_to_defaults(self) -> None:
         self._seed_from_defaults()
 
+    def preview_defaults(self) -> None:
+        """Load defaults into memory without writing to disk.
+        Use reload() to revert back to the saved gui_config.json."""
+        if os.path.exists(self._defaults_file):
+            self._data = self._read_json(self._defaults_file)
+        else:
+            self._data = {"version": 2, "fonts": {}, "colors": {}, "columns": {}, "windows": {}, "main_window": {}}
+
     @property
     def data(self) -> dict:
         return self._data
