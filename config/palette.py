@@ -114,7 +114,15 @@ SPINBOX_INCREMENT_FOCUS = _hex("spinbox", "increment_focus", "#F57C00")
 PLOT_BACKGROUND = THEME_SURFACE
 PLOT_FOREGROUND = THEME_TEXT
 PLOT_GRID = _hex("plot", "grid", "#585b70")
-PLOT_TOOLTIP_FILL = _tuple("plot", "tooltip_fill", [49, 50, 68, 200])
-PLOT_RETREAT_LABEL = _hex("plot", "retreat_label", "#8B008B")
-PLOT_RETREAT_BAR = _hex("plot", "retreat_bar", "#FD9AFD")
-PLOT_LEGEND_BRUSH = _tuple("plot", "legend_brush", [125, 125, 25, 90])
+PLOT_GRID_ALPHA = 0.5
+PLOT_TOOLTIP_FILL = _tuple("plot", "tooltip_fill", [49, 50, 68, 220])
+PLOT_RETREAT_LABEL = _hex("plot", "retreat_label", "#CBA6F7")   # soft lavender
+PLOT_RETREAT_BAR = _hex("plot", "retreat_bar", "#CBA6F7")       # matching lavender
+PLOT_LEGEND_BRUSH = _tuple("plot", "legend_brush", [49, 50, 68, 180])
+
+# Series colors — named for semantic role, not raw hue
+PLOT_BID_ASK = _hex("plot", "bid_ask", "#F38BA8")       # soft red (Catppuccin red)
+PLOT_FITTED = _hex("plot", "fitted", "#89B4FA")          # soft blue (Catppuccin blue)
+PLOT_FAIR = _hex("plot", "fair", "#A6E3A1")              # soft green (Catppuccin green)
+PLOT_ANNUALIZED = _hex("plot", "annualized", "#89B4FA")  # soft blue
+PLOT_ACTUAL = _hex("plot", "actual", "#F38BA8")          # soft red

@@ -6,8 +6,10 @@ from PyQt6.QtCore import pyqtSignal, Qt
 from widgets.dropdown_selector import MultiSelectComboBox
 from config.gui_config_manager import get_window_position
 from config.palette import (
-    PLOT_BACKGROUND, PLOT_FOREGROUND, PLOT_GRID, PLOT_TOOLTIP_FILL,
-    PLOT_RETREAT_LABEL, PLOT_RETREAT_BAR, PLOT_LEGEND_BRUSH,
+    PLOT_BACKGROUND, PLOT_FOREGROUND, PLOT_GRID, PLOT_GRID_ALPHA,
+    PLOT_TOOLTIP_FILL, PLOT_RETREAT_LABEL, PLOT_RETREAT_BAR,
+    PLOT_LEGEND_BRUSH, PLOT_BID_ASK, PLOT_FITTED, PLOT_FAIR,
+    THEME_OVERLAY, THEME_TEXT,
 )
 
 pg.setConfigOption('background', PLOT_BACKGROUND)
@@ -29,7 +31,11 @@ class VolPlottingWindow(QWidget):
         self.expiry_layout = QHBoxLayout()
         
         self.error_label = QLabel("Error: 0.0000")
-        self.error_label.setFixedWidth(150)
+        self.error_label.setFixedWidth(160)
+        self.error_label.setStyleSheet(
+            f"background-color: {THEME_OVERLAY}; color: {THEME_TEXT}; "
+            f"padding: 2px 6px; border-radius: 3px; font-weight: bold;"
+        )
         self.expiry_layout.addWidget(self.error_label, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.expiry_dropdown = MultiSelectComboBox(None, True)
@@ -52,6 +58,13 @@ class VolPlottingWindow(QWidget):
     def create_vol_fitting_plot(self) -> pg.PlotWidget:
         plot_widget = pg.PlotWidget()
         plot_widget.setBackground(PLOT_BACKGROUND)
+
+        # Style all axes with theme foreground
+        for axis_name in ('left', 'bottom'):
+            ax = plot_widget.getAxis(axis_name)
+            ax.setPen(PLOT_FOREGROUND)
+            ax.setTextPen(PLOT_FOREGROUND)
+
         y_axis = plot_widget.getAxis('left')
         y_axis.enableAutoSIPrefix(False)
         y_axis.setLabel(text='Volatility')
@@ -59,8 +72,8 @@ class VolPlottingWindow(QWidget):
 
         x_axis = plot_widget.getAxis('bottom')
         x_axis.setLabel(text="Strike (1'000)", units='k')
-        x_axis.setTickSpacing(major=5000, minor=1000) 
-        plot_widget.showGrid(x=True, y=True)
+        x_axis.setTickSpacing(major=5000, minor=1000)
+        plot_widget.showGrid(x=True, y=True, alpha=PLOT_GRID_ALPHA)
         plot_widget.addLegend(offset=(10, 10), brush=PLOT_LEGEND_BRUSH, horSpacing=1, verSpacing=1)
         
         # Create secondary y-axis for vol retreat
@@ -70,6 +83,8 @@ class VolPlottingWindow(QWidget):
         # Create right axis for vol retreat
         self.retreat_axis = pg.AxisItem('right')
         self.retreat_axis.setLabel(text='Vol Retreat', color=PLOT_RETREAT_LABEL)
+        self.retreat_axis.setPen(PLOT_RETREAT_LABEL)
+        self.retreat_axis.setTextPen(PLOT_RETREAT_LABEL)
         self.retreat_axis.enableAutoSIPrefix(False)
         plot_widget.plotItem.layout.addItem(self.retreat_axis, 2, 3)
         self.retreat_axis.linkToView(self.retreat_viewbox)
@@ -118,7 +133,7 @@ class VolPlottingWindow(QWidget):
         upper_y = round(math.ceil(highest_vol / 0.05) * 0.05, 2)
         self.vol_fitting_plot.setYRange(lower_y, upper_y)
         
-        self.vol_fitting_plot.setTitle(f"Expiry Date: {vol_fitting.mExpiryDate}", color='k', size='12pt')
+        self.vol_fitting_plot.setTitle(f"Expiry Date: {vol_fitting.mExpiryDate}", color=PLOT_FOREGROUND, size='12pt')
         # Store data for tooltip
         strikes = vol_fitting.mStrikes[:vol_fitting.mCount]
         
@@ -144,7 +159,7 @@ class VolPlottingWindow(QWidget):
             line = pg.PlotCurveItem(
                 x=[strike, strike],
                 y=[bid_iv, ask_iv],
-                pen=pg.mkPen(color='r', width=1, style=pg.QtCore.Qt.PenStyle.DashLine)
+                pen=pg.mkPen(color=PLOT_BID_ASK, width=1, style=pg.QtCore.Qt.PenStyle.DashLine)
             )
             self.vol_fitting_plot.addItem(line)
         
@@ -153,9 +168,9 @@ class VolPlottingWindow(QWidget):
             vol_fitting.mTargetIvBid[:vol_fitting.mCount],
             pen=None,
             symbol='t1',  # triangle up
-            symbolPen='r',
-            symbolBrush='r',
-            symbolSize=4,
+            symbolPen=PLOT_BID_ASK,
+            symbolBrush=PLOT_BID_ASK,
+            symbolSize=5,
             name='IV Bid'
         )
         self.vol_fitting_plot.plot(
@@ -163,27 +178,27 @@ class VolPlottingWindow(QWidget):
             vol_fitting.mTargetIvAsk[:vol_fitting.mCount],
             pen=None,
             symbol='t',  # triangle down
-            symbolPen='r',
-            symbolBrush='r',
-            symbolSize=4,
+            symbolPen=PLOT_BID_ASK,
+            symbolBrush=PLOT_BID_ASK,
+            symbolSize=5,
             name='IV Ask'
         )
         self.vol_fitting_plot.plot(
             strikes,
             vol_fitting.mFittedIv[:vol_fitting.mCount],
-            pen='b',
-            symbolPen='b',
-            symbolBrush='b',
-            symbolSize=4,
+            pen=pg.mkPen(color=PLOT_FITTED, width=2),
+            symbolPen=PLOT_FITTED,
+            symbolBrush=PLOT_FITTED,
+            symbolSize=5,
             name='Fitted IV'
         )
         self.vol_fitting_plot.plot(
             strikes,
             vol_fitting.mFairIv[:vol_fitting.mCount],
-            pen='g',
-            symbolPen='g',
-            symbolBrush='g',
-            symbolSize=4,
+            pen=pg.mkPen(color=PLOT_FAIR, width=2),
+            symbolPen=PLOT_FAIR,
+            symbolBrush=PLOT_FAIR,
+            symbolSize=5,
             name='Fair IV'
         )
         

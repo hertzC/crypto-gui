@@ -13,7 +13,10 @@ from widgets.render_throttler import RenderThrottler
 from cpp_structs import BasePriceUI
 from config.base_price_config import FIELD_TYPES, COLUMN_CONFIG
 from config.gui_config_manager import get_window_position
-from config.palette import PLOT_BACKGROUND, PLOT_FOREGROUND
+from config.palette import (
+    PLOT_BACKGROUND, PLOT_FOREGROUND, PLOT_GRID_ALPHA, PLOT_LEGEND_BRUSH,
+    PLOT_ANNUALIZED, PLOT_ACTUAL,
+)
 
 
 class BasePriceWindow(BaseTableWindow):
@@ -36,11 +39,11 @@ class BasePriceWindow(BaseTableWindow):
         self.rate_plot = self.create_rate_plot()
 
         # Curves: annualized (blue) and actual (red) — lines only
-        self.annualized_curve = self.rate_plot.plot([], [], pen={'color': 'b', 'width': 2}, name='Annualized Rate')
-        self.actual_curve = self.rate_plot.plot([], [], pen={'color': 'r', 'width': 2}, name='Actual Rate')
+        self.annualized_curve = self.rate_plot.plot([], [], pen={'color': PLOT_ANNUALIZED, 'width': 2}, name='Annualized Rate')
+        self.actual_curve = self.rate_plot.plot([], [], pen={'color': PLOT_ACTUAL, 'width': 2}, name='Actual Rate')
         # Scatter overlays for hover tooltips
-        self.annualized_scatter = ScatterPlotItem(size=8, pen={'color': 'b', 'width': 1}, brush='w')
-        self.actual_scatter = ScatterPlotItem(size=8, pen={'color': 'r', 'width': 1}, brush='w')
+        self.annualized_scatter = ScatterPlotItem(size=8, pen={'color': PLOT_ANNUALIZED, 'width': 1}, brush=PLOT_ANNUALIZED)
+        self.actual_scatter = ScatterPlotItem(size=8, pen={'color': PLOT_ACTUAL, 'width': 1}, brush=PLOT_ACTUAL)
         self.rate_plot.addItem(self.annualized_scatter)
         self.rate_plot.addItem(self.actual_scatter)
         # Data caches for hover
@@ -71,14 +74,14 @@ class BasePriceWindow(BaseTableWindow):
         for axis in ['bottom', 'left']:
             rate_plot.getPlotItem().getAxis(axis).setPen(PLOT_FOREGROUND)
             rate_plot.getPlotItem().getAxis(axis).setTextPen(PLOT_FOREGROUND)
-        rate_plot.showGrid(x=True, y=True, alpha=0.3)
+        rate_plot.showGrid(x=True, y=True, alpha=PLOT_GRID_ALPHA)
         # Axis labels and disable auto SI prefix scaling on axes
         rate_plot.setLabel('bottom', 'Expiry Date')
         rate_plot.setLabel('left', 'Rate (%)')
         plot_item = rate_plot.getPlotItem()
         plot_item.getAxis('bottom').enableAutoSIPrefix(False)
         plot_item.getAxis('left').enableAutoSIPrefix(False)
-        rate_plot.addLegend(offset=(1000, 50))
+        rate_plot.addLegend(offset=(10, 10), brush=PLOT_LEGEND_BRUSH)
         return rate_plot
 
     def create_table_widget(self) -> CopyableTableWidget:

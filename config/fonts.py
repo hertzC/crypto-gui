@@ -24,8 +24,8 @@ FONT_SIZE_STATUS_TIME = get_font("size_status_time", 14)
 FONT_SIZE_HINT = get_font("size_hint", 9)
 
 # Header font sizes
-HEADER_SIZE_OPTION_GRID = get_font("header_size_option_grid", 7)
-HEADER_SIZE_DEFAULT = get_font("header_size_default", 7)
+HEADER_SIZE_OPTION_GRID = get_font("header_size_option_grid", 8)
+HEADER_SIZE_DEFAULT = get_font("header_size_default", 9)
 
 # Hinting: PreferFullHinting produces the sharpest rendering over VNC
 HINTING = QFont.HintingPreference.PreferFullHinting

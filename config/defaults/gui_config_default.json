@@ -11,7 +11,7 @@
     "size_status_time": 14,
     "size_hint": 9,
     "header_size_option_grid": 8,
-    "header_size_default": 8,
+    "header_size_default": 9,
     "size_dropdown": 9
   },
   "colors": {
@@ -197,16 +197,21 @@
         49,
         50,
         68,
-        200
+        220
       ],
-      "retreat_label": "#8B008B",
-      "retreat_bar": "#FD9AFD",
+      "retreat_label": "#CBA6F7",
+      "retreat_bar": "#CBA6F7",
       "legend_brush": [
-        125,
-        125,
-        25,
-        90
-      ]
+        49,
+        50,
+        68,
+        180
+      ],
+      "bid_ask": "#F38BA8",
+      "fitted": "#89B4FA",
+      "fair": "#A6E3A1",
+      "annualized": "#89B4FA",
+      "actual": "#F38BA8"
     }
   },
   "columns": {
