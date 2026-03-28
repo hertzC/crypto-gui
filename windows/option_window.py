@@ -269,6 +269,7 @@ class OptionTradingWindow(BaseTableWindow):
         self.data = {}  # Raw data from server
         self.filtered_data = {}  # Cached filtered data (by delta range)
         self.atm_strikes = {}  # Cached ATM strikes per expiry
+        self.futures_info = {}  # Same-expiry future instrument per expiry
         self.selected_expiry_dates = set()
         self._pending_expiry_selection = None  # Set by _restore_settings, consumed by add_expiry_dropdown
         self.last_render_updated = 0  # Track last render time separately
@@ -375,11 +376,15 @@ class OptionTradingWindow(BaseTableWindow):
             return False
 
         self.filtered_data[expiry] = {}
+        self.futures_info.pop(expiry, None)
         deltas = []
 
         # Single loop: parse server data AND filter simultaneously
         for i in range(instruments_info.mCount):
             instrument_info = instruments_info.mInstrumentInfo[i]
+            if instrument_info.mIsOption == 0:
+                self.futures_info[expiry] = instrument_info
+                continue
             if instrument_info.mIsOption != 1:
                 continue
             
@@ -711,6 +716,7 @@ class OptionTradingWindow(BaseTableWindow):
                 num_expiries = len(self.filtered_data)
                 num_separator_rows = max(0, num_expiries - 1)  # Separators between expiries (not after last)
                 total_rows = sum(len(expiry_data) for expiry_data in self.filtered_data.values()) + num_separator_rows
+                total_rows += sum(1 for expiry_date in self.filtered_data if expiry_date in self.futures_info)
 
                 if self.table_widget.rowCount() != total_rows:
                     self.table_widget.setRowCount(total_rows)
@@ -721,6 +727,66 @@ class OptionTradingWindow(BaseTableWindow):
 
                 expiry_list = sorted(self.filtered_data.keys())  # Sort expiries for consistent ordering
                 for expiry_idx, expiry_date in enumerate(expiry_list):
+                    future_info = self.futures_info.get(expiry_date)
+                    if future_info is not None:
+                        for col_idx in range(self.table_widget.columnCount()):
+                            self.table_widget.takeItem(index, col_idx)
+                        call_info = future_info
+                        put_info = future_info
+                        strike_price = 0
+                        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
+                        qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
+                        is_atm_strike = False
+
+                        for col_idx, col_config in visible_columns:
+                            col_name = col_config.name
+                            field_type = col_config.field_type
+                            source = col_config.source
+                            field_name = col_config.field_name
+                            apply_multiplier = col_config.apply_multiplier
+                            color = col_config.color
+
+                            if source in ("put", "putTrade"):
+                                continue
+                            if source == "strike" and col_name not in ("Base", "Forward", "Divider"):
+                                continue
+
+                            if field_type == "button":
+                                continue
+
+                            if field_type == "drop":
+                                continue
+
+                            if field_type == "fill":
+                                continue
+
+                            value = "FUT" if col_name == "Divider" else self._get_cell_value(
+                                col_name, field_type, field_name, source, apply_multiplier,
+                                call_info, put_info, strike_price, price_multiplier, qty_multiplier
+                            )
+
+                            if value is None or (field_name == "mStrikePrice" and value == 0):
+                                continue
+
+                            cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
+
+                            col_decimals = col_config.decimals or 0
+                            item = self.table_widget.item(index, col_idx)
+                            if item is None:
+                                item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name, decimals=col_decimals)
+                                self.table_widget.setItem(index, col_idx, item)
+                            else:
+                                self.table_widget.update_styled_item(item, value, field_type, decimals=col_decimals)
+
+                            if cell_color is not None:
+                                item.setBackground(cell_color)
+                            else:
+                                item.setBackground(QBrush())
+
+                            item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+
+                        index += 1
+
                     for strike_price in sorted(self.filtered_data[expiry_date].keys()):
                         call_info = self.filtered_data[expiry_date][strike_price][0]
                         put_info = self.filtered_data[expiry_date][strike_price][1]
