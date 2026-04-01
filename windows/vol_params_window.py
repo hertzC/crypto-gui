@@ -61,7 +61,8 @@ class BaseVolParamsWindow(QWidget):
         
         # Row index mapping: {expiry: row_index}
         self.expiry_to_row = {}
-        
+        self._error_fit_data: dict[int, float] = {}
+
         # Setup UI
         self._setup_ui()
 
@@ -167,8 +168,6 @@ class BaseVolParamsWindow(QWidget):
         # Store the params
         self.vol_params_data[expiry] = vol_params
         if error_fit is not None:
-            if not hasattr(self, '_error_fit_data'):
-                self._error_fit_data: dict[int, float] = {}
             self._error_fit_data[expiry] = error_fit
 
         # Add expiry if not present

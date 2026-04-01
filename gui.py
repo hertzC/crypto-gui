@@ -527,8 +527,7 @@ class MultiWindowGUI(QMainWindow):
             p.cpu_affinity(cpus_to_use)
             print(f"Process {pid} affinity set to CPUs: {p.cpu_affinity()}")
         except Exception as e:
-            print(f"Could not set CPU affinity: {e}")
-            sys.exit(1)
+            print(f"Warning: Could not set CPU affinity: {e}")
 
     def _should_process(self, msg_type, interval=1.0):
         """Throttle processing per message type. Returns True if enough time has passed."""

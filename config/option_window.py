@@ -3,7 +3,6 @@ Configuration for Instruments Info Window
 Defines column layout, field types, and formatting rules
 """
 
-from PyQt6.QtCore import Qt
 from config.occ_option_code import OCC_MONTH_CODE
 from widgets.field_types import TextColor, ValueType, FontStyle
 from config.column_config import option_column

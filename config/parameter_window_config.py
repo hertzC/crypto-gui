@@ -3,7 +3,6 @@ Configuration for Parameter Window
 Defines column layout, field types, and formatting rules for retreat multiplier tables
 """
 
-from PyQt6.QtCore import Qt
 from widgets.field_types import ValueType, FontStyle
 from config.column_config import ColumnConfig
 from config.gui_config_manager import apply_width_overrides

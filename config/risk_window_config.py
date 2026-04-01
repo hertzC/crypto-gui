@@ -3,7 +3,6 @@ Configuration for Risk Window
 Defines column layout, field types, and formatting rules for risk display
 """
 
-from PyQt6.QtCore import Qt
 from widgets.field_types import ValueType, FontStyle
 from config.column_config import ColumnConfig, display_column, calculated_column
 from config.gui_config_manager import apply_width_overrides

@@ -1,12 +1,6 @@
 import ctypes
 
 
-def from_buffer(cls, data):
-    """Create a ctypes struct instance from a bytes buffer."""
-    obj = cls()
-    ctypes.memmove(ctypes.addressof(obj), data, min(len(data), ctypes.sizeof(cls)))
-    return obj
-
 
 class UIHeader(ctypes.LittleEndianStructure):
     _fields_ = [
@@ -30,8 +24,8 @@ UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE = 7
 UI_MSG_TYPE_TRADE_UPDATE = 8
 
 QUOTING_TYPE_BASE = 1
-QUOTING_TYPE_JOIN = 1
-QUOTING_TYPE_DIME = 1
+QUOTING_TYPE_JOIN = 2
+QUOTING_TYPE_DIME = 3
 
 
 class BasePriceExpiryUI(ctypes.LittleEndianStructure):
@@ -216,16 +210,6 @@ class InstrumentSymbolMapUI(ctypes.LittleEndianStructure):
     def unpack(self, data):
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
-
-class TradeUI(ctypes.LittleEndianStructure):
-    _fields_ = [
-        ("mSymbol", ctypes.c_char * 24),
-        ("mTradeTime", ctypes.c_uint64),
-        ("mPrice", ctypes.c_double),
-        ("mQuantity", ctypes.c_double),
-        ("mIsBuySide", ctypes.c_uint8),
-        ("mCurrentPosition", ctypes.c_double),
-    ]
 
 
 class Trade(ctypes.LittleEndianStructure):

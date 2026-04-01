@@ -44,11 +44,11 @@ class TradeWindow(BaseTableWindow):
         x_pos, y_pos, width, height = get_window_position(window_name)
         super().__init__(window_title_name=f"{header_name} Window", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
         self._header_name = header_name
-        self.layout = QVBoxLayout(self)
-        self.setLayout(self.layout)
+        self.trade_layout = QVBoxLayout(self)
+        self.setLayout(self.trade_layout)
 
         self.label = QLabel(f"<b>Trades (newest at the top):</b>")
-        self.layout.addWidget(self.label)
+        self.trade_layout.addWidget(self.label)
 
         self.table_widget = self.create_table_widget()
         self.table_widget.verticalHeader().setVisible(False)
@@ -59,7 +59,7 @@ class TradeWindow(BaseTableWindow):
         self.table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table_widget.setSortingEnabled(False)
 
-        self.layout.addWidget(self.table_widget)
+        self.trade_layout.addWidget(self.table_widget)
 
         # Trade storage (optional)
         self.trade_data = []

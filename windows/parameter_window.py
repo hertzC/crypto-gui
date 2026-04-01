@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 from typing import Any
 
@@ -166,7 +167,7 @@ class ParameterWindow(BaseTableWindow):
             put_curve_risk_per_point_{expiry}  -> col: put_curve
         Returns (expiry, col_type) or (None, None)
         """
-        import re
+
         
         param_lower = param_name.lower()
         
@@ -310,7 +311,7 @@ class ParameterWindow(BaseTableWindow):
             max_width_{expiry}                 -> col: max_width
         Returns (expiry, col_type) or (None, None)
         """
-        import re
+
         
         param_lower = param_name.lower()
         

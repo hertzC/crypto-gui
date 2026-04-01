@@ -32,6 +32,7 @@ class CopyableTableWidget(QTableWidget):
             usd_price_decimals: Optional decimal places for prices in USD mode.
         """
         super().__init__(parent)
+        self._background_color = background_color
         # Support both ColumnConfig dataclass and legacy tuple format
         columns = [col.name if hasattr(col, 'name') else col[0] for col in column_config]
         
@@ -277,7 +278,7 @@ class CopyableTableWidget(QTableWidget):
         """Re-apply table and header fonts (for hot-reload)."""
         self.setStyleSheet(f"""
             QTableWidget {{
-                background-color: #181825;
+                background-color: {self._background_color};
                 font-family: "{font_family}";
                 font-size: {font_size}pt;
             }}

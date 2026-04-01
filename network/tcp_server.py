@@ -1,6 +1,7 @@
 from PyQt6.QtNetwork import QTcpServer, QTcpSocket
 from PyQt6.QtCore import QObject, pyqtSlot, pyqtSignal
 from PyQt6.QtNetwork import QHostAddress
+import sys
 import logging
 _logger = logging.getLogger(__name__)
 

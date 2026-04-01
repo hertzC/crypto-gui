@@ -7,7 +7,7 @@ they match expected structure and prevent runtime errors.
 
 import json
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any
 
 
 # JSON Schema for vol config files (vol_config_fitted.json, vol_config_fair.json)
@@ -47,7 +47,7 @@ class ConfigValidationError(Exception):
     pass
 
 
-def validate_json_schema(data: Dict[str, Any], schema: Dict[str, Any], config_name: str = "config") -> None:
+def validate_json_schema(data: dict[str, Any], schema: dict[str, Any], config_name: str = "config") -> None:
     """
     Validate JSON data against a schema (simple implementation without jsonschema library).
 
@@ -112,7 +112,7 @@ def validate_json_schema(data: Dict[str, Any], schema: Dict[str, Any], config_na
                             )
 
 
-def validate_vol_config(config_path: Path) -> Dict[str, Any]:
+def validate_vol_config(config_path: Path) -> dict[str, Any]:
     """
     Load and validate a vol config JSON file.
 
@@ -170,7 +170,7 @@ def validate_vol_config(config_path: Path) -> Dict[str, Any]:
     return data
 
 
-def validate_all_configs(config_dir: Path) -> Dict[str, Dict[str, Any]]:
+def validate_all_configs(config_dir: Path) -> dict[str, dict[str, Any]]:
     """
     Validate all vol config files in the config directory.
 

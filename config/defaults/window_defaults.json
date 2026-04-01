@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "windows": {
+    "Execution Log": {
+      "geometry": {"x": 2012, "y": 56, "width": 477, "height": 201}
+    },
+    "Execution Control": {
+      "geometry": {"x": 5, "y": 896, "width": 377, "height": 80}
+    },
+    "Base Price": {
+      "geometry": {"x": 5, "y": 145, "width": 642, "height": 527}
+    },
+    "Option Trading": {
+      "geometry": {"x": 528, "y": 56, "width": 1521, "height": 977}
+    },
+    "Vol Plotting": {
+      "geometry": {"x": 5, "y": 500, "width": 644, "height": 365}
+    },
+    "Parameters": {
+      "geometry": {"x": 2012, "y": 523, "width": 477, "height": 455}
+    },
+    "Risk": {
+      "geometry": {"x": 1974, "y": 289, "width": 515, "height": 210}
+    },
+    "Fitted Vol Params": {
+      "geometry": {"x": 5, "y": 1003, "width": 956, "height": 170}
+    },
+    "Fair Vol Params": {
+      "geometry": {"x": 5, "y": 1188, "width": 957, "height": 152}
+    },
+    "Own Trades": {
+      "geometry": {"x": 975, "y": 996, "width": 772, "height": 344}
+    },
+    "Market Trades": {
+      "geometry": {"x": 1682, "y": 974, "width": 807, "height": 366}
+    }
+  },
+  "main_window": {
+    "geometry": {"x": 5, "y": 56, "width": 616, "height": 72}
+  }
+}

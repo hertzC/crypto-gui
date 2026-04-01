@@ -17,12 +17,12 @@ pg.setConfigOption('foreground', PLOT_FOREGROUND)
 
 
 class VolPlottingWindow(QWidget):
-    selected_expiry_date = 0
-    _pending_expiry_selection = None
     tab_change_signal = pyqtSignal(str)
 
     def __init__(self):
         super().__init__()
+        self.selected_expiry_date: int = 0
+        self._pending_expiry_selection: int | None = None
         self.setWindowTitle("Vol Fitting")
         x_pos, y_pos, width, height = get_window_position("vol_plotting")
         self.setGeometry(x_pos, y_pos, width, height)
@@ -98,11 +98,11 @@ class VolPlottingWindow(QWidget):
         
         return plot_widget
     
-    def _update_retreat_viewbox(self):
+    def _update_retreat_viewbox(self) -> None:
         """Update the secondary viewbox geometry to match the main plot."""
         self.retreat_viewbox.setGeometry(self.vol_fitting_plot.plotItem.vb.sceneBoundingRect())
 
-    def update_vol_fitting(self, vol_fitting_all: VolFittingUI):
+    def update_vol_fitting(self, vol_fitting_all: VolFittingUI) -> None:
         vol_fitting = None
         for vol_fitting_expiry in range(vol_fitting_all.mCount):
             if int(vol_fitting_all.mVolFittingExpiry[vol_fitting_expiry].mExpiryDate) == self.selected_expiry_date:
@@ -224,7 +224,7 @@ class VolPlottingWindow(QWidget):
         # Update the viewbox geometry
         self._update_retreat_viewbox()
 
-    def add_expiry_dropdown(self, expiry_date: str):
+    def add_expiry_dropdown(self, expiry_date: str) -> None:
         if expiry_date not in self.expiry_dropdown.get_all_items():
             self.expiry_dropdown.addItem(expiry_date)
             idx = self.expiry_dropdown.list_view.count() - 1
@@ -239,7 +239,7 @@ class VolPlottingWindow(QWidget):
                 item.setCheckState(Qt.CheckState.Checked)
                 self.selected_expiry_date = int(expiry_date)
 
-    def on_expiry_dropdown_changed(self):
+    def on_expiry_dropdown_changed(self) -> None:
         """
         Slot called when the expiry dropdown selection changes.
         """
@@ -251,7 +251,7 @@ class VolPlottingWindow(QWidget):
             self.vol_fitting_plot.clear()  # Clear the existing plot
             # self.tab_change_signal.emit(f"ui$tab$vol_fitting${self.selected_expiry_date}")
 
-    def on_mouse_moved(self, pos):
+    def on_mouse_moved(self, pos: 'QPointF') -> None:
         """
         Handle mouse move events to show tooltips for data points.
         """
