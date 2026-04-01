@@ -8,12 +8,16 @@ Classes:
 """
 
 import logging
+from typing import Any
 
-from PyQt6.QtWidgets import QWidget, QTableWidgetItem, QVBoxLayout
+from PyQt6.QtWidgets import QTableWidgetItem, QVBoxLayout
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 
 from widgets.copyable_table_widget import CopyableTableWidget
+from widgets.base_table_window import BaseTableWindow
 from config.vol_params_config import FIELD_TYPES, COLUMN_CONFIG
+from config.column_config import ColumnConfig
 from config.gui_config_manager import get_window_position
 
 _logger = logging.getLogger(__name__)
@@ -23,79 +27,50 @@ _logger = logging.getLogger(__name__)
 # Base Class - Read-only display
 # =============================================================================
 
-class BaseVolParamsWindow(QWidget):
+class BaseVolParamsWindow(BaseTableWindow):
     """Base class for vol parameters windows.
-    
+
     Provides read-only display of volatility parameters for all expiries.
     Uses CopyableTableWidget with shared column config.
-    
+
     Subclasses can override:
         - _setup_expiry_row(): To add editable widgets
         - _setup_ui(): To add status bars, shortcuts, etc.
     """
-    
-    def __init__(self, title="Vol Parameters", parent=None, window_name="fair_vol_params"):
-        """
-        Initialize the vol params window.
 
-        Args:
-            title: Window title
-            parent: Parent widget
-            window_name: Key for window layout config (default: "fair_vol_params")
-        """
-        super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Window)
-        self._base_title = title
+    def __init__(self, title: str = "Vol Parameters", parent=None, window_name: str = "fair_vol_params"):
         x_pos, y_pos, width, height = get_window_position(window_name)
-        self.setGeometry(x_pos, y_pos, width, height)
-        
-        # Store expiry dates (will be populated dynamically)
-        self.expiry_dates = []  # List of expiry dates as integers
-        
-        # Store vol params data per expiry
-        self.vol_params_data = {}  # {expiry: VolParamsUI object}
-        # NOTE: No throttling here — update_params() is called in a tight loop
-        # for ALL expiries from a single VOL_FITTING_UPDATE message. Any per-call
-        # throttle would skip all but the first expiry. Throttling happens at the
-        # gui.py level via _should_process() instead.
-        
-        # Row index mapping: {expiry: row_index}
-        self.expiry_to_row = {}
+        super().__init__(window_title_name=title, x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.Window)
+
+        self.expiry_dates: list[int] = []
+        self.vol_params_data: dict[int, Any] = {}
+        self.expiry_to_row: dict[int, int] = {}
         self._error_fit_data: dict[int, float] = {}
 
-        # Setup UI
         self._setup_ui()
-
-    def moveEvent(self, event):
-        """Update window title with position when window is moved."""
-        super().moveEvent(event)
-        self._update_title_with_geometry()
-
-    def resizeEvent(self, event):
-        """Update window title with size when window is resized."""
-        super().resizeEvent(event)
-        self._update_title_with_geometry()
-
-    def _update_title_with_geometry(self):
-        """Update window title to show current geometry."""
-        geo = self.geometry()
-        self.setWindowTitle(f"{self._base_title} [{geo.x()}, {geo.y()}, {geo.width()}x{geo.height()}]")
     
-    def _setup_ui(self):
+    # ─── BaseTableWindow abstract method implementations ─────────────
+
+    def create_table_widget(self) -> CopyableTableWidget:
+        return CopyableTableWidget(column_config=COLUMN_CONFIG, field_types=FIELD_TYPES, row_size=22)
+
+    def get_cell_value(self, col_config: ColumnConfig, data_obj, **context) -> Any:
+        return None  # Vol params updates cells directly, not via this method
+
+    def get_cell_color(self, col_config: ColumnConfig, value, data_obj, **context) -> QColor | None:
+        return col_config.color
+
+    # ─── UI Setup ─────────────────────────────────────────────────────
+
+    def _setup_ui(self) -> None:
         """Setup the main UI layout. Override in subclasses to add extra elements."""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 2, 2, 2)
-        
-        # Create table widget using CopyableTableWidget with config
-        self.table_widget = CopyableTableWidget(
-            column_config=COLUMN_CONFIG,
-            field_types=FIELD_TYPES,
-            row_size=22
-        )
-        
-        # Make table read-only by default
+
+        self.table_widget = self.create_table_widget()
         self.table_widget.setEditTriggers(CopyableTableWidget.EditTrigger.NoEditTriggers)
-        
+
         layout.addWidget(self.table_widget)
     
     def _get_row_offset(self):
@@ -220,36 +195,6 @@ class BaseVolParamsWindow(QWidget):
                 except (AttributeError, KeyError):
                     pass
 
-    # ─── State Persistence ────────────────────────────────────────────
-
-    def save_state(self) -> dict:
-        geo = self.geometry()
-        state = {
-            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
-            "visible": self.isVisible(),
-            "settings": self._save_settings(),
-        }
-        if hasattr(self, 'table_widget'):
-            state["column_widths"] = self.table_widget.save_column_widths()
-            state["column_order"] = self.table_widget.save_column_order()
-        return state
-
-    def restore_state(self, state: dict):
-        if "geometry" in state:
-            g = state["geometry"]
-            self.setGeometry(g["x"], g["y"], g["width"], g["height"])
-        if "column_widths" in state and hasattr(self, 'table_widget'):
-            self.table_widget.restore_column_widths(state["column_widths"])
-        if "column_order" in state and hasattr(self, 'table_widget'):
-            self.table_widget.restore_column_order(state["column_order"])
-        if "settings" in state:
-            self._restore_settings(state["settings"])
-
-    def _save_settings(self) -> dict:
-        return {}
-
-    def _restore_settings(self, settings: dict):
-        pass
 
 
 # =============================================================================
