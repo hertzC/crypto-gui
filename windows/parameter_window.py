@@ -158,142 +158,126 @@ class ParameterWindow(BaseTableWindow):
         """Return the vol retreat table widget."""
         return self.table_widget
     
-    def parse_vol_retreat_param(self, param_name):
-        """Parse vol retreat param name to extract expiry and column type
-        Expected formats:
-            vega_per_vol_{expiry}              -> col: vol
-            slope_risk_per_point_{expiry}      -> col: slope
-            call_curve_risk_per_point_{expiry} -> col: call_curve
-            put_curve_risk_per_point_{expiry}  -> col: put_curve
-        Returns (expiry, col_type) or (None, None)
-        """
+    # ─── Shared param parsing/table helpers ─────────────────────────
 
-        
+    def _parse_expiry_param(self, param_name: str, patterns: dict[str, str]) -> tuple[str | None, str | None]:
+        """Parse a param name with pattern_{expiry} format.
+        Returns (expiry, col_type) or (None, None).
+        """
         param_lower = param_name.lower()
-        
-        # Check each column's pattern
-        for col, pattern in VOL_RETREAT_PARAM_PATTERNS.items():
-            # Match pattern: {pattern}_{expiry} where expiry is 8 digits
+        for col, pattern in patterns.items():
             if param_lower.startswith(pattern.lower() + '_'):
-                # Extract expiry date (8 digits at the end)
                 match = re.search(r'(\d{8})$', param_name)
                 if match:
                     return match.group(1), col
-        
         return None, None
-    
-    def parse_other_retreat_param(self, param_name):
-        """Parse other retreat param name to extract type (roll/delta)
-        Expected format: {param}_risk_per_{param}_point
-        e.g., roll_risk_per_roll_point, delta_risk_per_delta_point
-        """
-        param_lower = param_name.lower()
-        for param in OTHER_RETREAT_PARAMS:
-            # Match pattern: {param}_risk_per_{param}_point (without expiry date)
-            if param_lower == f"{param}_risk_per_{param}_point":
-                return param
-        return None
 
-    def update_table_widget(self):
-        """Update the vol retreat multiplier table"""
-        expiries = sorted(self.vol_retreat_data.keys())
-        self.table_widget.setRowCount(len(expiries))
+    def _populate_param_table(self, table: ParameterTableWidget, column_config: list,
+                              columns: list[str], data: dict) -> None:
+        """Populate a per-expiry parameter table from data dict."""
+        expiries = sorted(data.keys())
+        table.setRowCount(len(expiries))
 
-        # Get expiry column config using named access
-        expiry_col_config = VOL_RETREAT_COLUMN_CONFIG[0]
-        expiry_field_type = expiry_col_config.field_type
-        expiry_color = expiry_col_config.color
-
+        expiry_col_config = column_config[0]
         for row, expiry in enumerate(expiries):
-            # Expiry column (first column, index 0)
-            expiry_item = self.table_widget.create_styled_item(str(expiry), expiry_field_type, decimals=expiry_col_config.decimals or 0)
+            expiry_item = table.create_styled_item(
+                str(expiry), expiry_col_config.field_type, decimals=expiry_col_config.decimals or 0)
             expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            if expiry_color is not None:
-                expiry_item.setBackground(expiry_color)
-            self.table_widget.setItem(row, 0, expiry_item)
+            if expiry_col_config.color is not None:
+                expiry_item.setBackground(expiry_col_config.color)
+            table.setItem(row, 0, expiry_item)
 
-            for col_idx, col in enumerate(VOL_RETREAT_COLUMNS):
-                value = self.vol_retreat_data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
-
-                # Get the field_type and color from column config using named access
-                # Value columns are at positions: 1, 2, 3... (1 + col_idx) - no more edit columns
+            for col_idx, col in enumerate(columns):
+                value = data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
                 value_col_index = 1 + col_idx
-                col_config = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
-                field_type = col_config.field_type
-                color = col_config.color
+                col_config = column_config[value_col_index]
                 col_decimals = col_config.decimals or 0
 
-                # Value cell - now editable via multi-cell selection
                 if value != EDIT_DEFAULT_TEXT:
                     try:
-                        value_item = self.table_widget.create_styled_item(float(value), field_type, decimals=col_decimals)
+                        value_item = table.create_styled_item(float(value), col_config.field_type, decimals=col_decimals)
                     except (ValueError, TypeError):
                         value_item = QTableWidgetItem(str(value))
                 else:
                     value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
-                # Keep cells non-editable by default - ParameterTableWidget enables editing via keyboard
                 value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                if color is not None:
-                    value_item.setBackground(color)
-                self.table_widget.setItem(row, value_col_index, value_item)
-    
-    def update_vol_retreat_cell(self, expiry, col, value):
-        """Update only a specific value cell in the vol retreat table"""
-        expiries = sorted(self.vol_retreat_data.keys())
+                if col_config.color is not None:
+                    value_item.setBackground(col_config.color)
+                table.setItem(row, value_col_index, value_item)
+
+    def _update_param_cell(self, table: ParameterTableWidget, column_config: list,
+                           columns: list[str], data: dict,
+                           expiry: str, col: str, value: str) -> None:
+        """Update a single cell in a per-expiry parameter table."""
+        expiries = sorted(data.keys())
         if expiry not in expiries:
             return
         row = expiries.index(expiry)
-        if col not in VOL_RETREAT_COLUMNS:
+        if col not in columns:
             return
-        col_idx = VOL_RETREAT_COLUMNS.index(col)
-
-        # Get the field_type from column config using named access
-        # Value columns are at positions: 1, 2, 3... (1 + col_idx) - no more edit columns
+        col_idx = columns.index(col)
         value_col_index = 1 + col_idx
-        col_config = VOL_RETREAT_COLUMN_CONFIG[value_col_index]
-        field_type = col_config.field_type
-
-        # Update the value cell
+        col_config = column_config[value_col_index]
         col_decimals = col_config.decimals or 0
-        value_item = self.table_widget.item(row, value_col_index)
+
+        value_item = table.item(row, value_col_index)
         if value_item:
-            # Format the value using format_cell_value
             try:
-                formatted = self.table_widget.format_cell_value(float(value), field_type, decimals=col_decimals)
+                formatted = table.format_cell_value(float(value), col_config.field_type, decimals=col_decimals)
             except (ValueError, TypeError):
                 formatted = str(value)
             value_item.setText(formatted)
         else:
-            # Create new styled item if it doesn't exist
             try:
-                value_item = self.table_widget.create_styled_item(float(value), field_type, decimals=col_decimals)
+                value_item = table.create_styled_item(float(value), col_config.field_type, decimals=col_decimals)
             except (ValueError, TypeError):
                 value_item = QTableWidgetItem(str(value))
             value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            self.table_widget.setItem(row, value_col_index, value_item)
+            table.setItem(row, value_col_index, value_item)
 
-    def handle_vol_retreat_value_changed(self, row: int, col: int, new_value: str):
-        """Handle value change from multi-cell selection in vol retreat table"""
-        expiries = sorted(self.vol_retreat_data.keys())
+    def _handle_param_value_changed(self, data: dict, columns: list[str],
+                                    patterns: dict[str, str], label: str,
+                                    row: int, col: int, new_value: str) -> None:
+        """Handle value change from a per-expiry parameter table."""
+        expiries = sorted(data.keys())
         if row >= len(expiries):
             return
-
         expiry = expiries[row]
-        # Column index maps to VOL_RETREAT_COLUMNS: col 1 -> index 0, col 2 -> index 1, etc.
         col_idx = col - 1
-        if col_idx < 0 or col_idx >= len(VOL_RETREAT_COLUMNS):
+        if col_idx < 0 or col_idx >= len(columns):
             return
-
-        col_name = VOL_RETREAT_COLUMNS[col_idx]
-        # Construct param name using the pattern mapping
-        pattern = VOL_RETREAT_PARAM_PATTERNS.get(col_name, col_name)
+        col_name = columns[col_idx]
+        pattern = patterns.get(col_name, col_name)
         param_name = f"{pattern}_{expiry}"
         message = f"param$set${param_name}${new_value}"
-        _logger.info("Vol retreat update: %s", message)
+        _logger.info("%s update: %s", label, message)
         self.parameter_changed_signal.emit(message)
 
-    def handle_other_retreat_value_changed(self, row: int, col: int, new_value: str):
-        """Handle value change from the other retreat table (roll/delta)"""
+    # ─── Vol Retreat ─────────────────────────────────────────────────
+
+    def parse_vol_retreat_param(self, param_name: str) -> tuple[str | None, str | None]:
+        return self._parse_expiry_param(param_name, VOL_RETREAT_PARAM_PATTERNS)
+
+    def parse_other_retreat_param(self, param_name: str) -> str | None:
+        param_lower = param_name.lower()
+        for param in OTHER_RETREAT_PARAMS:
+            if param_lower == f"{param}_risk_per_{param}_point":
+                return param
+        return None
+
+    def update_table_widget(self) -> None:
+        self._populate_param_table(self.table_widget, VOL_RETREAT_COLUMN_CONFIG,
+                                   VOL_RETREAT_COLUMNS, self.vol_retreat_data)
+
+    def update_vol_retreat_cell(self, expiry: str, col: str, value: str) -> None:
+        self._update_param_cell(self.table_widget, VOL_RETREAT_COLUMN_CONFIG,
+                                VOL_RETREAT_COLUMNS, self.vol_retreat_data, expiry, col, value)
+
+    def handle_vol_retreat_value_changed(self, row: int, col: int, new_value: str) -> None:
+        self._handle_param_value_changed(self.vol_retreat_data, VOL_RETREAT_COLUMNS,
+                                         VOL_RETREAT_PARAM_PATTERNS, "Vol retreat", row, col, new_value)
+
+    def handle_other_retreat_value_changed(self, row: int, col: int, new_value: str) -> None:
         if row >= len(OTHER_RETREAT_PARAMS):
             return
         param_type = OTHER_RETREAT_PARAMS[row]
@@ -302,124 +286,22 @@ class ParameterWindow(BaseTableWindow):
         _logger.info("Other retreat update: %s", message)
         self.parameter_changed_signal.emit(message)
 
-    def parse_width_param(self, param_name):
-        """Parse width param name to extract expiry and column type
-        Expected formats:
-            base_inst_width_mult_{expiry}      -> col: base_inst_width_mult
-            cost_width_{expiry}                -> col: cost_width
-            delta_width_multiplier_{expiry}    -> col: delta_width_multiplier
-            max_width_{expiry}                 -> col: max_width
-        Returns (expiry, col_type) or (None, None)
-        """
+    # ─── Width Parameters ────────────────────────────────────────────
 
-        
-        param_lower = param_name.lower()
-        
-        # Check each column's pattern
-        for col, pattern in WIDTH_PARAM_PATTERNS.items():
-            # Match pattern: {pattern}_{expiry} where expiry is 8 digits
-            if param_lower.startswith(pattern.lower() + '_'):
-                # Extract expiry date (8 digits at the end)
-                match = re.search(r'(\d{8})$', param_name)
-                if match:
-                    return match.group(1), col
-        
-        return None, None
+    def parse_width_param(self, param_name: str) -> tuple[str | None, str | None]:
+        return self._parse_expiry_param(param_name, WIDTH_PARAM_PATTERNS)
 
-    def update_width_table(self):
-        """Update the width parameters table (per expiry)"""
-        expiries = sorted(self.width_data.keys())
-        self.width_table.setRowCount(len(expiries))
+    def update_width_table(self) -> None:
+        self._populate_param_table(self.width_table, WIDTH_COLUMN_CONFIG,
+                                   WIDTH_COLUMNS, self.width_data)
 
-        # Get expiry column config using named access
-        expiry_col_config = WIDTH_COLUMN_CONFIG[0]
-        expiry_field_type = expiry_col_config.field_type
-        expiry_color = expiry_col_config.color
+    def update_width_cell(self, expiry: str, col: str, value: str) -> None:
+        self._update_param_cell(self.width_table, WIDTH_COLUMN_CONFIG,
+                                WIDTH_COLUMNS, self.width_data, expiry, col, value)
 
-        for row, expiry in enumerate(expiries):
-            # Expiry column (first column, index 0)
-            expiry_item = self.width_table.create_styled_item(str(expiry), expiry_field_type, decimals=expiry_col_config.decimals or 0)
-            expiry_item.setFlags(expiry_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            if expiry_color is not None:
-                expiry_item.setBackground(expiry_color)
-            self.width_table.setItem(row, 0, expiry_item)
-
-            for col_idx, col in enumerate(WIDTH_COLUMNS):
-                value = self.width_data.get(expiry, {}).get(col, EDIT_DEFAULT_TEXT)
-
-                # Value columns are at positions: 1, 2, 3... (1 + col_idx) - no more edit columns
-                value_col_index = 1 + col_idx
-                col_config = WIDTH_COLUMN_CONFIG[value_col_index]
-                field_type = col_config.field_type
-                color = col_config.color
-                col_decimals = col_config.decimals or 0
-
-                # Value cell - now editable via multi-cell selection
-                if value != EDIT_DEFAULT_TEXT:
-                    try:
-                        value_item = self.width_table.create_styled_item(float(value), field_type, decimals=col_decimals)
-                    except (ValueError, TypeError):
-                        value_item = QTableWidgetItem(str(value))
-                else:
-                    value_item = QTableWidgetItem(EDIT_DEFAULT_TEXT)
-                # Keep cells non-editable by default - ParameterTableWidget enables editing via keyboard
-                value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                if color is not None:
-                    value_item.setBackground(color)
-                self.width_table.setItem(row, value_col_index, value_item)
-
-    def update_width_cell(self, expiry, col, value):
-        """Update only a specific value cell in the width table"""
-        expiries = sorted(self.width_data.keys())
-        if expiry not in expiries:
-            return
-        row = expiries.index(expiry)
-        if col not in WIDTH_COLUMNS:
-            return
-        col_idx = WIDTH_COLUMNS.index(col)
-
-        # Get the field_type from column config using named access
-        # Value columns are at positions: 1, 2, 3... (1 + col_idx) - no more edit columns
-        value_col_index = 1 + col_idx
-        col_config = WIDTH_COLUMN_CONFIG[value_col_index]
-        field_type = col_config.field_type
-
-        # Update the value cell
-        col_decimals = col_config.decimals or 0
-        value_item = self.width_table.item(row, value_col_index)
-        if value_item:
-            try:
-                formatted = self.width_table.format_cell_value(float(value), field_type, decimals=col_decimals)
-            except (ValueError, TypeError):
-                formatted = str(value)
-            value_item.setText(formatted)
-        else:
-            try:
-                value_item = self.width_table.create_styled_item(float(value), field_type, decimals=col_decimals)
-            except (ValueError, TypeError):
-                value_item = QTableWidgetItem(str(value))
-            value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            self.width_table.setItem(row, value_col_index, value_item)
-
-    def handle_width_value_changed(self, row: int, col: int, new_value: str):
-        """Handle value change from multi-cell selection in width table"""
-        expiries = sorted(self.width_data.keys())
-        if row >= len(expiries):
-            return
-
-        expiry = expiries[row]
-        # Column index maps to WIDTH_COLUMNS: col 1 -> index 0, col 2 -> index 1, etc.
-        col_idx = col - 1
-        if col_idx < 0 or col_idx >= len(WIDTH_COLUMNS):
-            return
-
-        col_name = WIDTH_COLUMNS[col_idx]
-        # Construct param name using the pattern mapping
-        pattern = WIDTH_PARAM_PATTERNS.get(col_name, col_name)
-        param_name = f"{pattern}_{expiry}"
-        message = f"param$set${param_name}${new_value}"
-        _logger.info("Width update: %s", message)
-        self.parameter_changed_signal.emit(message)
+    def handle_width_value_changed(self, row: int, col: int, new_value: str) -> None:
+        self._handle_param_value_changed(self.width_data, WIDTH_COLUMNS,
+                                         WIDTH_PARAM_PATTERNS, "Width", row, col, new_value)
 
     def update_param_list(self, param_list_count, param_list_data):
         _logger.info("Updating param list: %d", param_list_count)

@@ -1,5 +1,6 @@
 import logging
 import time
+from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt, QTimer
@@ -197,63 +198,38 @@ class OptionTradingWindow(BaseTableWindow):
         """Get the current tradeable status for a token."""
         return self._find_option_by_token(token, 'mIsTradeable', default=False)
 
-    def _update_tradeable_status_in_data(self, token, is_tradeable, is_pending=False):
-        """Update the tradeable status in the underlying data structures."""
-        found = False
-        # Convert token to int if it's a string (signals pass strings)
+    def _update_instrument_field(self, token: int | str, field_name: str, value: Any) -> None:
+        """Update a field on the instrument matching token in both data and filtered_data."""
         token_int = int(token) if isinstance(token, str) else token
-        # Update in both raw data and filtered data
+        found = False
         for expiry_data in self.data.values():
             for strike_data in expiry_data.values():
                 call_info, put_info = strike_data[0], strike_data[1]
                 if call_info and call_info.mToken == token_int:
-                    call_info.mIsTradeable = is_tradeable
+                    setattr(call_info, field_name, value)
                     found = True
-                    _logger.debug("Updated call mIsTradeable for %s to %s", token_int, is_tradeable)
+                    _logger.debug("Updated call %s for %s to %s", field_name, token_int, value)
                 if put_info and put_info.mToken == token_int:
-                    put_info.mIsTradeable = is_tradeable
+                    setattr(put_info, field_name, value)
                     found = True
-                    _logger.debug("Updated put mIsTradeable for %s to %s", token_int, is_tradeable)
-        
-        for expiry_data in self.filtered_data.values():
-            for strike_data in expiry_data.values():
-                call_info, put_info = strike_data[0], strike_data[1]
-                if call_info and call_info.mToken == token_int:
-                    call_info.mIsTradeable = is_tradeable
-                if put_info and put_info.mToken == token_int:
-                    put_info.mIsTradeable = is_tradeable
-        
-        if not found:
-            _logger.warning("Token %s not found in data!", token_int)
+                    _logger.debug("Updated put %s for %s to %s", field_name, token_int, value)
 
-    def _update_quoting_type_in_data(self, token, new_mode, is_pending=False):
-        """Update the quoting type in the underlying data structures."""
-        found = False
-        # Convert token to int if it's a string (signals pass strings)
-        token_int = int(token) if isinstance(token, str) else token
-        # Update in both raw data and filtered data
-        for expiry_data in self.data.values():
-            for strike_data in expiry_data.values():
-                call_info, put_info = strike_data[0], strike_data[1]
-                if call_info and call_info.mToken == token_int:
-                    call_info.mQuotingType = new_mode
-                    found = True
-                    _logger.debug("Updated call mQuotingType for %s to %s", token_int, new_mode)
-                if put_info and put_info.mToken == token_int:
-                    put_info.mQuotingType = new_mode
-                    found = True
-                    _logger.debug("Updated put mQuotingType for %s to %s", token_int, new_mode)
-        
         for expiry_data in self.filtered_data.values():
             for strike_data in expiry_data.values():
                 call_info, put_info = strike_data[0], strike_data[1]
                 if call_info and call_info.mToken == token_int:
-                    call_info.mQuotingType = new_mode
+                    setattr(call_info, field_name, value)
                 if put_info and put_info.mToken == token_int:
-                    put_info.mQuotingType = new_mode
-        
+                    setattr(put_info, field_name, value)
+
         if not found:
-            _logger.warning("Token %s not found in data for quoting type update!", token_int)
+            _logger.warning("Token %s not found in data for %s update!", token_int, field_name)
+
+    def _update_tradeable_status_in_data(self, token: int | str, is_tradeable: bool, is_pending: bool = False) -> None:
+        self._update_instrument_field(token, 'mIsTradeable', is_tradeable)
+
+    def _update_quoting_type_in_data(self, token: int | str, new_mode: int, is_pending: bool = False) -> None:
+        self._update_instrument_field(token, 'mQuotingType', new_mode)
         
     def handle_trade_button_clicked(self, row, token, buy):
         # This is the method triggered by the Trade Put button
@@ -623,18 +599,11 @@ class OptionTradingWindow(BaseTableWindow):
             self.table_widget.setItem(row_idx, col_idx, item)
 
     # === BaseTableWindow abstract method implementations ===
-    
-    def get_cell_value(self, col_config, data_obj, **context) -> any:
-        """Implementation of BaseTableWindow.get_cell_value for instruments info."""
-        # ColumnConfig has named attributes
-        call_info = context.get('call_info')
-        put_info = context.get('put_info')
-        strike_price = context.get('strike_price')
-        multiplier = context.get('multiplier', 1)
 
-        return self._get_cell_value(col_config.name, col_config.field_name, col_config.source, col_config.apply_multiplier,
-            call_info, put_info, strike_price, multiplier)
-    
+    def get_cell_value(self, col_config, data_obj, **context) -> Any:
+        """Not used — option_window uses _get_cell_value directly in _render."""
+        return None
+
     def get_cell_color(self, col_config, value, data_obj, **context) -> QColor | None:
         """Implementation of BaseTableWindow.get_cell_color for instruments info."""
         # ColumnConfig has named attributes
