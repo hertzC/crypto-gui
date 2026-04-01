@@ -33,6 +33,7 @@ from network.tcp_client import TCPClient
 from network.alert_sender import send_alert
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
+from widgets.perf_tracker import PerfTracker
 
 class MultiWindowGUI(QMainWindow):
     send_tcp_data_signal = pyqtSignal(str)
@@ -98,6 +99,7 @@ class MultiWindowGUI(QMainWindow):
         self._last_server_ts = 0
 
         self.config_manager = get_config_manager()
+        self._init_msg_handlers()
 
         self._setup_main_window()
         self._register_windows()
@@ -139,9 +141,7 @@ class MultiWindowGUI(QMainWindow):
         self._perf_label = QLabel("")
         self._perf_label.setStyleSheet(f"color: #666; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
         layout.addWidget(self._perf_label)
-        self._perf_render_times = []  # rolling window of (timestamp, render_ms)
-        self._perf_parse_times = []
-        self._perf_inst_counts = []  # rolling window of (timestamp, count)
+        self._perf = PerfTracker()
         layout.addStretch()
         self.setCentralWidget(central_widget)
         self.move(0, 0)
@@ -375,24 +375,34 @@ class MultiWindowGUI(QMainWindow):
         except Exception as e:
             print(f"Save column widths for parameter tables: {e}")
 
-    def _on_reload_config(self):
-        """Reload gui_config.json and re-apply everything: fonts, then saved state (widths, order, positions)."""
+    # Window configs shared between reload column widths and reload fonts
+    _WINDOW_CONFIGS = None  # Lazily initialized
+
+    def _get_window_configs(self) -> list[tuple]:
+        """Return (window, module_name, attr_name, window_key) tuples."""
+        if self._WINDOW_CONFIGS is None:
+            self._WINDOW_CONFIGS = [
+                (self.base_price_window, "config.base_price_config", "COLUMN_CONFIG", "base_price"),
+                (self.instruments_info_window, "config.option_window", "COLUMN_CONFIG", "option_trading"),
+                (self.risk_window, "config.risk_window_config", "RISK_COLUMN_CONFIG", "risk"),
+                (self.fitted_vol_window, "config.vol_params_config", "COLUMN_CONFIG", "vol_params"),
+                (self.fair_vol_window, "config.vol_params_config", "COLUMN_CONFIG", "vol_params"),
+                (self.execution_window, "config.execution_window_config", "CONTROL_COLUMN_CONFIG", "execution"),
+            ]
+        return self._WINDOW_CONFIGS
+
+    def _on_reload_config(self) -> None:
+        """Reload gui_config.json and re-apply everything."""
         self.config_manager.reload()
+        self._reload_column_widths()
+        self._reload_fonts()
+        self._restore_all_window_states()
+        self._log_window_event("Config reloaded from gui_config.json")
 
-        # ── Re-apply column widths from Python defaults (base layer) ──
-        from config.gui_config_manager import apply_width_overrides
-
-        _window_configs = [
-            (self.base_price_window, "config.base_price_config", "COLUMN_CONFIG", "base_price"),
-            (self.instruments_info_window, "config.option_window", "COLUMN_CONFIG", "option_trading"),
-            (self.risk_window, "config.risk_window_config", "RISK_COLUMN_CONFIG", "risk"),
-            (self.fitted_vol_window, "config.vol_params_config", "COLUMN_CONFIG", "vol_params"),
-            (self.fair_vol_window, "config.vol_params_config", "COLUMN_CONFIG", "vol_params"),
-            (self.execution_window, "config.execution_window_config", "CONTROL_COLUMN_CONFIG", "execution"),
-        ]
-
+    def _reload_column_widths(self) -> None:
+        """Re-apply column widths from Python defaults (base layer)."""
         import importlib
-        for window, mod_name, attr_name, window_key in _window_configs:
+        for window, mod_name, attr_name, window_key in self._get_window_configs():
             try:
                 mod = importlib.import_module(mod_name)
                 importlib.reload(mod)
@@ -402,7 +412,9 @@ class MultiWindowGUI(QMainWindow):
             except Exception as e:
                 print(f"Reload config for {window_key}: {e}")
 
-        # ── Re-apply fonts ────────────────────────────────────────────
+    def _reload_fonts(self) -> None:
+        """Re-apply fonts from config to all tables."""
+        import importlib
         import config.fonts
         importlib.reload(config.fonts)
 
@@ -411,20 +423,18 @@ class MultiWindowGUI(QMainWindow):
         font.setHintingPreference(config.fonts.HINTING)
         QApplication.instance().setFont(font)
 
-        _font_map = {
+        font_map = {
             "option_trading": (config.fonts.FONT_SIZE_OPTION_GRID, config.fonts.HEADER_SIZE_OPTION_GRID),
             "base_price": (config.fonts.FONT_SIZE_TABLE_LARGE, config.fonts.HEADER_SIZE_DEFAULT),
         }
-        _default_fonts = (config.fonts.FONT_SIZE_TABLE_DEFAULT, config.fonts.HEADER_SIZE_DEFAULT)
+        default_fonts = (config.fonts.FONT_SIZE_TABLE_DEFAULT, config.fonts.HEADER_SIZE_DEFAULT)
 
-        for window, mod_name, attr_name, window_key in _window_configs:
+        for window, _, _, window_key in self._get_window_configs():
             try:
                 table = window.get_table_widget() if hasattr(window, 'get_table_widget') else window.table_widget
-                tbl_size, hdr_size = _font_map.get(window_key, _default_fonts)
-                table.apply_fonts(
-                    config.fonts.FONT_FAMILY, tbl_size,
-                    config.fonts.FONT_FAMILY_HEADER, hdr_size,
-                )
+                tbl_size, hdr_size = font_map.get(window_key, default_fonts)
+                table.apply_fonts(config.fonts.FONT_FAMILY, tbl_size,
+                                  config.fonts.FONT_FAMILY_HEADER, hdr_size)
             except Exception as e:
                 print(f"Reload fonts for {window_key}: {e}")
 
@@ -434,17 +444,10 @@ class MultiWindowGUI(QMainWindow):
             for table in [self.parameter_window.table_widget,
                           self.parameter_window.width_table,
                           self.parameter_window.other_retreat_table]:
-                table.apply_fonts(
-                    config.fonts.FONT_FAMILY, tbl_size,
-                    config.fonts.FONT_FAMILY_HEADER, hdr_size,
-                )
+                table.apply_fonts(config.fonts.FONT_FAMILY, tbl_size,
+                                  config.fonts.FONT_FAMILY_HEADER, hdr_size)
         except Exception as e:
             print(f"Reload fonts for parameter tables: {e}")
-
-        # ── Restore saved state (widths, order, positions) on top ─────
-        self._restore_all_window_states()
-
-        self._log_window_event("Config reloaded from gui_config.json")
 
     def _on_view_defaults(self):
         """Preview team defaults without saving. Use Save Layout to keep, Reload Config to revert."""
@@ -548,101 +551,108 @@ class MultiWindowGUI(QMainWindow):
         """Commit the throttle timestamp after successful processing."""
         self._msg_throttle[msg_type] = time.time()
 
-    def on_tcp_data_received(self, data):
+    # ─── TCP message dispatch ─────────────────────────────────────────
+
+    def on_tcp_data_received(self, data: bytes) -> None:
         try:
             header_bytes = data[:UIHeader.size]
             ui_header = UIHeader()
             ui_header.unpack(header_bytes)
 
-            # Update server time display (throttled to 1/sec)
+            # Update server time display
             if ui_header.timestamp and ui_header.timestamp != self._last_server_ts:
                 self._last_server_ts = ui_header.timestamp
                 dt = datetime.fromtimestamp(ui_header.timestamp, tz=timezone.utc)
                 self._server_time_label.setText(f"\U0001f552 {dt.strftime('%Y-%m-%d %H:%M:%S')} UTC")
 
-            # Always process metadata (rare, important)
-            if ui_header.message_code == UI_MSG_TYPE_METADATA_UPDATE:
-                metadata = MetadataUI()
-                metadata.unpack(data[UIHeader.size:])
-                self.update_metadata(metadata)
-            elif ui_header.message_code == UI_MSG_TYPE_BASE_PRICE_UPDATE:
-                if not self._should_process(UI_MSG_TYPE_BASE_PRICE_UPDATE):
-                    return
-                base_price = BasePriceUI()
-                base_price.unpack(data[UIHeader.size:])
-                self.base_price_window.update_base_price(base_price)
-            elif ui_header.message_code == UI_MSG_TYPE_RISK_UPDATE:
-                if not self._should_process(UI_MSG_TYPE_RISK_UPDATE):
-                    return
-                risk_update = RiskUpdateUI()
-                risk_update.unpack(data[UIHeader.size:])
-                self.risk_window.update_risk(risk_update)
-            elif ui_header.message_code == UI_MSG_TYPE_PARAM_UPDATE:
-                if not self._should_process(UI_MSG_TYPE_PARAM_UPDATE):
-                    return
-                param_update = ParamUpdateUI()
-                param_update.unpack(data[UIHeader.size:])
-                self.parameter_window.update_param_update(param_update)
-            elif ui_header.message_code == UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE:
-                # Cheap throttle check: read mExpiryDate (first 4 bytes) without full unpack
-                payload = data[UIHeader.size:]
-                expiry_date = struct.unpack_from('<I', payload, 0)[0]
-                expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, expiry_date)
-                if not self._should_process_no_commit(expiry_key):
-                    return
-                t0 = time.perf_counter()
-                instrument_info = InstrumentInfoExpiryUI()
-                instrument_info.unpack(payload)
-                t1 = time.perf_counter()
-                if not self.instruments_info_window.update_instruments_info(instrument_info):
-                    return  # Expiry not selected — don't commit throttle so next msg is processed
-                self._commit_throttle(expiry_key)
-                t2 = time.perf_counter()
-                parse_ms = (t1 - t0) * 1000
-                render_ms = (t2 - t1) * 1000
-                now = time.time()
-                self._perf_parse_times.append((now, parse_ms))
-                self._perf_render_times.append((now, render_ms))
-                # Keep 2-second rolling window
-                self._perf_parse_times = [(t, v) for t, v in self._perf_parse_times if now - t < 2.0]
-                self._perf_render_times = [(t, v) for t, v in self._perf_render_times if now - t < 2.0]
-                # Update perf label (throttled to ~1/sec by render throttler)
-                fps = len(self._perf_render_times) / 2.0
-                avg_render = sum(v for _, v in self._perf_render_times) / len(self._perf_render_times) if self._perf_render_times else 0
-                avg_parse = sum(v for _, v in self._perf_parse_times) / len(self._perf_parse_times) if self._perf_parse_times else 0
-                n_inst = int(instrument_info.mCount)
-                self._perf_inst_counts.append((now, n_inst))
-                self._perf_inst_counts = [(t, v) for t, v in self._perf_inst_counts if now - t < 2.0]
-                counts = [v for _, v in self._perf_inst_counts]
-                self._perf_label.setText(f"Parse:{avg_parse:.1f}ms Render:{avg_render:.1f}ms N:{min(counts)}-{max(counts)} FPS:{fps:.0f}")
-            elif ui_header.message_code == UI_MSG_TYPE_TRADE_UPDATE:
-                # Always process trades (important, not high frequency)
-                trade_list = TradeListUI()
-                payload = data[UIHeader.size:]
-                trade_list.unpack(payload)
-                for index in range(int(trade_list.mCount)):
-                    trade = trade_list.mTrades[index]
-                    if trade.mIsOurOrder == 1:
-                        self.trade_window.add_trade(trade)
-                    else:
-                        self.market_trade_window.add_trade(trade)
-            elif ui_header.message_code == UI_MSG_TYPE_VOL_FITTING_UPDATE:
-                if not self._should_process(UI_MSG_TYPE_VOL_FITTING_UPDATE):
-                    return
-                vol_fitting = VolFittingUI()
-                vol_fitting.unpack(data[UIHeader.size:])
-                self.vol_fitting_window.update_vol_fitting(vol_fitting)
-
-                # Update vol params windows for all expiries
-                for index in range(int(vol_fitting.mCount)):
-                    vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]
-                    expiry = vol_fitting_expiry.mExpiryDate
-                    error_fit = float(vol_fitting_expiry.mErrorFit)
-                    self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted, error_fit=error_fit)
-                    self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair, error_fit=error_fit)
-        except Exception as e:
+            payload = data[UIHeader.size:]
+            handler = self._msg_handlers.get(ui_header.message_code)
+            if handler:
+                handler(payload)
+        except Exception:
             print("Error in UIHeader.from_bytes or data unpacking:")
             traceback.print_exc()
+
+    def _init_msg_handlers(self) -> None:
+        """Build message-code → handler lookup table."""
+        self._msg_handlers = {
+            UI_MSG_TYPE_METADATA_UPDATE: self._handle_metadata,
+            UI_MSG_TYPE_BASE_PRICE_UPDATE: self._handle_base_price,
+            UI_MSG_TYPE_RISK_UPDATE: self._handle_risk_update,
+            UI_MSG_TYPE_PARAM_UPDATE: self._handle_param_update,
+            UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE: self._handle_instrument_info,
+            UI_MSG_TYPE_TRADE_UPDATE: self._handle_trade_update,
+            UI_MSG_TYPE_VOL_FITTING_UPDATE: self._handle_vol_fitting,
+        }
+
+    def _handle_metadata(self, payload: bytes) -> None:
+        metadata = MetadataUI()
+        metadata.unpack(payload)
+        self.update_metadata(metadata)
+
+    def _handle_base_price(self, payload: bytes) -> None:
+        if not self._should_process(UI_MSG_TYPE_BASE_PRICE_UPDATE):
+            return
+        base_price = BasePriceUI()
+        base_price.unpack(payload)
+        self.base_price_window.update_base_price(base_price)
+
+    def _handle_risk_update(self, payload: bytes) -> None:
+        if not self._should_process(UI_MSG_TYPE_RISK_UPDATE):
+            return
+        risk_update = RiskUpdateUI()
+        risk_update.unpack(payload)
+        self.risk_window.update_risk(risk_update)
+
+    def _handle_param_update(self, payload: bytes) -> None:
+        if not self._should_process(UI_MSG_TYPE_PARAM_UPDATE):
+            return
+        param_update = ParamUpdateUI()
+        param_update.unpack(payload)
+        self.parameter_window.update_param_update(param_update)
+
+    def _handle_instrument_info(self, payload: bytes) -> None:
+        expiry_date = struct.unpack_from('<I', payload, 0)[0]
+        expiry_key = (UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, expiry_date)
+        if not self._should_process_no_commit(expiry_key):
+            return
+        t0 = time.perf_counter()
+        instrument_info = InstrumentInfoExpiryUI()
+        instrument_info.unpack(payload)
+        t1 = time.perf_counter()
+        if not self.instruments_info_window.update_instruments_info(instrument_info):
+            return  # Expiry not selected — don't commit throttle
+        self._commit_throttle(expiry_key)
+        t2 = time.perf_counter()
+        self._perf.record(
+            parse_ms=(t1 - t0) * 1000,
+            render_ms=(t2 - t1) * 1000,
+            inst_count=int(instrument_info.mCount),
+        )
+        self._perf_label.setText(self._perf.summary())
+
+    def _handle_trade_update(self, payload: bytes) -> None:
+        trade_list = TradeListUI()
+        trade_list.unpack(payload)
+        for index in range(int(trade_list.mCount)):
+            trade = trade_list.mTrades[index]
+            if trade.mIsOurOrder == 1:
+                self.trade_window.add_trade(trade)
+            else:
+                self.market_trade_window.add_trade(trade)
+
+    def _handle_vol_fitting(self, payload: bytes) -> None:
+        if not self._should_process(UI_MSG_TYPE_VOL_FITTING_UPDATE):
+            return
+        vol_fitting = VolFittingUI()
+        vol_fitting.unpack(payload)
+        self.vol_fitting_window.update_vol_fitting(vol_fitting)
+        for index in range(int(vol_fitting.mCount)):
+            vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]
+            expiry = vol_fitting_expiry.mExpiryDate
+            error_fit = float(vol_fitting_expiry.mErrorFit)
+            self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted, error_fit=error_fit)
+            self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair, error_fit=error_fit)
 
     def update_metadata(self, metadata: MetadataUI):
         if metadata.mIsSimulation == 1:
