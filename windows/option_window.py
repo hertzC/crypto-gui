@@ -3,7 +3,7 @@ import time
 from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
-from PyQt6.QtCore import pyqtSignal, Qt, QTimer
+from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor, QBrush
 
 from widgets.dropdown_selector import MultiSelectComboBox
@@ -16,92 +16,20 @@ from config.palette import (
     CELL_MODE_DIME, CELL_MODE_JOIN, CELL_MODE_BASE, CELL_DIME_QTY,
     CELL_SEPARATOR, CELL_SIM_BUTTON,
 )
+from widgets.pending_change_tracker import PendingChangeTracker
 from config.gui_config_manager import get_window_position
 from cpp_structs import InstrumentInfoExpiryUI
 
 _logger = logging.getLogger(__name__)
 
-# Timeout for pending changes (in milliseconds)
-PENDING_TIMEOUT_MS = 5000
-
 
 class OptionTradingWindow(BaseTableWindow):
-    # Class-level signal definition (must be at class level for PyQt6)
     tab_change_signal = pyqtSignal(str)
     quoter_state_updated = pyqtSignal(bool)
 
-    def _create_pending_timer(self, token, field):
-        """Create a timer that will revert the pending change on timeout."""
-        timer = QTimer(self)
-        timer.setSingleShot(True)
-        timer.timeout.connect(lambda: self._handle_pending_timeout(token, field))
-        return timer
-
-    def _handle_pending_timeout(self, token, field):
-        """Handle timeout - revert to original value."""
-        key = (token, field)
-        if key in self.pending_changes:
-            pending_info = self.pending_changes[key]
-            original_value = pending_info['original']
-            pending_value = pending_info['pending']
-            _logger.warning("Pending change timeout for token %s field %s, reverting to %s", token, field, original_value)
-
-            # Track this timed-out change to see if it arrives later
-            self.recently_timed_out[key] = {
-                'timestamp': time.time(),
-                'pending_value': pending_value
-            }
-
-            # Revert in data structures
-            if field == 'mQuotingType':
-                self._update_quoting_type_in_data(token, original_value, is_pending=False)
-            elif field == 'mIsTradeable':
-                self._update_tradeable_status_in_data(token, original_value, is_pending=False)
-
-            # Clean up pending state
-            del self.pending_changes[key]
-            self._render(force=True)
-
-    def _set_pending_change(self, token, field, original_value, pending_value):
-        """Register a pending change with timeout."""
-        key = (token, field)
-
-        # If there's already a pending change for this token/field, stop the old timer
-        if key in self.pending_changes:
-            self.pending_changes[key]['timer'].stop()
-
-        # Create new pending entry
-        timer = self._create_pending_timer(token, field)
-        self.pending_changes[key] = {
-            'original': original_value,
-            'pending': pending_value,
-            'timer': timer,
-            'timestamp': time.time(),
-            'seen_in_update': False  # Track if token appears in any server update
-        }
-        timer.start(PENDING_TIMEOUT_MS)
-
-    def _confirm_pending_change(self, token, field, confirmed_value):
-        """Server confirmed the change - clear pending state. Returns True if confirmed, False otherwise."""
-        key = (token, field)
-        if key in self.pending_changes:
-            pending_info = self.pending_changes[key]
-
-            if pending_info['pending'] == confirmed_value:
-                # Server value matches our pending value - confirm the change
-                pending_info['timer'].stop()
-                _logger.debug("Server confirmed change for token %s field %s: %s", token, field, confirmed_value)
-                del self.pending_changes[key]
-                return True
-            else:
-                # Server hasn't processed the change yet - keep pending
-                _logger.debug("Server returned stale value for token %s field %s: expected %s, got %s, keeping pending", token, field, pending_info['pending'], confirmed_value)
-                return False
-        return True  # No pending change, so accept server value
-
-    def _is_pending(self, token, field):
-        """Check if a token/field has a pending change."""
-        return (token, field) in self.pending_changes
+    def _revert_pending_change(self, token: int, field: str, original_value: Any) -> None:
+        """Called by PendingChangeTracker on timeout to revert a field."""
+        self._update_instrument_field(token, field, original_value)
 
     def handle_mode_toggled(self, token, new_mode):
         """Handle mode toggle from table interaction."""
@@ -113,7 +41,7 @@ class OptionTradingWindow(BaseTableWindow):
         original_mode = self._get_quoting_type_for_token(token)
 
         # Set pending state and emit signal to server
-        self._set_pending_change(token, 'mQuotingType', original_mode, new_mode)
+        self._pending.set_pending(token, 'mQuotingType', original_mode, new_mode)
 
         # Convert numeric mode to string for server (server expects "BASE", "JOIN", "DIME")
         mode_map = {1: "BASE", 2: "JOIN", 3: "DIME"}
@@ -141,7 +69,7 @@ class OptionTradingWindow(BaseTableWindow):
         original_tradeable = self._get_tradeable_for_token(token)
 
         # Set pending state and emit signal to server
-        self._set_pending_change(token, 'mIsTradeable', original_tradeable, is_tradeable)
+        self._pending.set_pending(token, 'mIsTradeable', original_tradeable, is_tradeable)
         signal_message = f"trade-status${token}${str(is_tradeable).lower()}"
         self.tab_change_signal.emit(signal_message)
 
@@ -255,9 +183,11 @@ class OptionTradingWindow(BaseTableWindow):
         self.usd_price_mode = True  # DEFAULT to USD mode for prices (normalized)
         self.coin_quantity_mode = True  # DEFAULT to not show coin quantity, otherwise raw quantity
         # Pending changes tracking
-        self.pending_changes = {}
-        # Track recently timed-out changes
-        self.recently_timed_out = {}
+        self._pending = PendingChangeTracker(
+            revert_callback=self._revert_pending_change,
+            render_callback=lambda: self._render(force=True),
+            parent=self,
+        )
         # Track previous tradeable state per token for change logging
         self._prev_tradeable_state = {}
         self._prev_global_trading_on = None
@@ -369,29 +299,25 @@ class OptionTradingWindow(BaseTableWindow):
             token = instrument_info.mToken
 
             # Check if this token recently timed out and clean up
-            if self.recently_timed_out:
-                for field in ['mQuotingType', 'mIsTradeable']:
-                    key = (token, field)
-                    if key in self.recently_timed_out:
-                        del self.recently_timed_out[key]
+            self._pending.clear_timed_out(token)
 
             # Store in raw data first
             self.data.setdefault(expiry, {}).setdefault(strike, {0: None, 1: None})[1 - is_call] = instrument_info
 
             # Handle pending changes - check if server confirmed our changes
             # Check for pending quoting type change
-            if self._is_pending(token, 'mQuotingType'):
-                confirmed = self._confirm_pending_change(token, 'mQuotingType', instrument_info.mQuotingType)
+            if self._pending.is_pending(token, 'mQuotingType'):
+                confirmed = self._pending.confirm(token, 'mQuotingType', instrument_info.mQuotingType)
                 if not confirmed:
                     # Server data is stale, restore our pending value
-                    pending_value = self.pending_changes[(token, 'mQuotingType')]['pending']
+                    pending_value = self._pending.get_pending_value(token, 'mQuotingType')
                     instrument_info.mQuotingType = pending_value
 
             # Check for pending tradeable status change
-            if self._is_pending(token, 'mIsTradeable'):
-                confirmed = self._confirm_pending_change(token, 'mIsTradeable', instrument_info.mIsTradeable)
+            if self._pending.is_pending(token, 'mIsTradeable'):
+                confirmed = self._pending.confirm(token, 'mIsTradeable', instrument_info.mIsTradeable)
                 if not confirmed:
-                    pending_value = self.pending_changes[(token, 'mIsTradeable')]['pending']
+                    pending_value = self._pending.get_pending_value(token, 'mIsTradeable')
                     instrument_info.mIsTradeable = pending_value
 
             # Track Q-flag state changes per instrument
@@ -576,7 +502,7 @@ class OptionTradingWindow(BaseTableWindow):
         item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        if self._is_pending(info_obj.mToken, 'mIsTradeable'):
+        if self._pending.is_pending(info_obj.mToken, 'mIsTradeable'):
             item.setBackground(CELL_PENDING)
         else:
             cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, info_obj.mIsTradeable, is_atm_strike)
@@ -665,95 +591,213 @@ class OptionTradingWindow(BaseTableWindow):
         self._render(force=True)
 
 
-    def _render(self, force=False):
-        """Render the cached filtered data to the table. No filtering here."""
+    # ─── Per-cell render helpers ─────────────────────────────────────
+
+    def _render_mode_cell(self, index: int, col_idx: int, source: str,
+                          call_info, put_info) -> None:
+        """Render a quoting mode (B/J/D) cell."""
+        token = call_info.mToken if source == "call" else put_info.mToken
+        quoting_type = call_info.mQuotingType if source == "call" else put_info.mQuotingType
+        mode_text = ["B", "J", "D"][quoting_type - 1] if 1 <= quoting_type <= 3 else "B"
+
+        item = self.table_widget.item(index, col_idx)
+        if item is None:
+            item = QTableWidgetItem(mode_text)
+            self.table_widget.setItem(index, col_idx, item)
+        else:
+            item.setText(mode_text)
+        item.setData(Qt.ItemDataRole.UserRole, token)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        if self._pending.is_pending(token, 'mQuotingType'):
+            item.setBackground(CELL_PENDING)
+        else:
+            mode_colors = {"D": CELL_MODE_DIME, "J": CELL_MODE_JOIN}
+            item.setBackground(mode_colors.get(mode_text, CELL_MODE_BASE))
+        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+
+    def _render_dime_cell(self, index: int, col_idx: int, source: str,
+                          call_info, put_info) -> None:
+        """Render a dime quantity input cell."""
+        token = call_info.mToken if source == "call" else put_info.mToken
+        value = call_info.mMinDimeQuantity if source == "call" else put_info.mMinDimeQuantity
+
+        item = self.table_widget.item(index, col_idx)
+        if item is None:
+            item = QTableWidgetItem(f"{value:.1f}")
+            self.table_widget.setItem(index, col_idx, item)
+        else:
+            item.setText(f"{value:.1f}")
+        item.setData(Qt.ItemDataRole.UserRole, token)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignRight)
+        item.setBackground(CELL_DIME_QTY)
+        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsEditable)
+
+    def _render_sim_button(self, index: int, col_idx: int, col_name: str,
+                           source: str, call_info, put_info) -> None:
+        """Render a simulation buy/sell button cell."""
+        item = self.table_widget.item(index, col_idx)
+        if item is None:
+            item = QTableWidgetItem(col_name[0])
+            self.table_widget.setItem(index, col_idx, item)
+        else:
+            item.setText(col_name[0])
+        token = call_info.mToken if source == "call" else put_info.mToken
+        item.setData(Qt.ItemDataRole.UserRole, token)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        item.setBackground(CELL_SIM_BUTTON)
+        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+
+    def _render_data_cell(self, index: int, col_idx: int, col_config,
+                          call_info, put_info, strike_price: int,
+                          price_multiplier: float, qty_multiplier: float,
+                          is_atm_strike: bool) -> None:
+        """Render a regular data cell (price, greek, position, etc.)."""
+        col_name = col_config.name
+        field_type = col_config.field_type
+        field_name = col_config.field_name
+        source = col_config.source
+        color = col_config.color
+
+        value = self._get_cell_value(
+            col_name, field_type, field_name, source, col_config.apply_multiplier,
+            call_info, put_info, strike_price, price_multiplier, qty_multiplier
+        )
+        if value is None:
+            return
+
+        cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
+        col_decimals = col_config.decimals or 0
+
+        item = self.table_widget.item(index, col_idx)
+        if item is None:
+            item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name, decimals=col_decimals)
+            self.table_widget.setItem(index, col_idx, item)
+        else:
+            self.table_widget.update_styled_item(item, value, field_type, decimals=col_decimals)
+            if field_name == "mPositionSize" and value == 0:
+                item.setText("")
+                item.setForeground(QBrush())
+            elif col_name == "Divider":
+                font = item.font()
+                font.setBold(is_atm_strike)
+                item.setFont(font)
+                item.setForeground(QColor(0, 0, 0) if is_atm_strike else QBrush())
+
+        if cell_color is not None:
+            item.setBackground(cell_color)
+        else:
+            item.setBackground(QBrush())
+        item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+
+    # ─── Per-row render helpers ───────────────────────────────────────
+
+    def _render_future_row(self, index: int, future_info, visible_columns: list) -> None:
+        """Render a futures instrument row."""
+        for col_idx in range(self.table_widget.columnCount()):
+            self.table_widget.takeItem(index, col_idx)
+
+        call_info = put_info = future_info
+        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
+        qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
+
+        for col_idx, col_config in visible_columns:
+            if col_config.source in ("put", "putTrade"):
+                continue
+            if col_config.source == "strike" and col_config.name not in ("Base", "Forward", "Divider"):
+                continue
+            if col_config.field_type in ("button", "drop", "fill"):
+                continue
+
+            value = "FUT" if col_config.name == "Divider" else self._get_cell_value(
+                col_config.name, col_config.field_type, col_config.field_name,
+                col_config.source, col_config.apply_multiplier,
+                call_info, put_info, 0, price_multiplier, qty_multiplier
+            )
+            if value is None or (col_config.field_name == "mStrikePrice" and value == 0):
+                continue
+
+            cell_color = self._get_cell_color(col_config.name, col_config.source, col_config.color,
+                                               call_info, put_info, value, False)
+            col_decimals = col_config.decimals or 0
+            item = self.table_widget.item(index, col_idx)
+            if item is None:
+                item = self._create_cell_item(value, col_config.field_type, col_config.field_name,
+                                              cell_color, False, col_config.name, decimals=col_decimals)
+                self.table_widget.setItem(index, col_idx, item)
+            else:
+                self.table_widget.update_styled_item(item, value, col_config.field_type, decimals=col_decimals)
+
+            if cell_color is not None:
+                item.setBackground(cell_color)
+            else:
+                item.setBackground(QBrush())
+            item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+
+    def _render_option_row(self, index: int, call_info, put_info, strike_price: int,
+                           expiry_date: int, visible_columns: list) -> None:
+        """Render an option strike row (call + put columns)."""
+        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
+        qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
+        is_atm_strike = strike_price == self.atm_strikes.get(expiry_date)
+
+        for col_idx, col_config in visible_columns:
+            col_name = col_config.name
+            field_type = col_config.field_type
+            source = col_config.source
+
+            if field_type == "button":
+                if source in ("callTrade", "putTrade"):
+                    info_obj = call_info if source == "callTrade" else put_info
+                    self._render_trade_button(index, col_idx, col_name, source, col_config.color,
+                                              info_obj, call_info, put_info, is_atm_strike)
+                elif self.is_simulation:
+                    self._render_sim_button(index, col_idx, col_name, source, call_info, put_info)
+                continue
+
+            if field_type == "drop":
+                self._render_mode_cell(index, col_idx, source, call_info, put_info)
+                continue
+
+            if field_type == "fill":
+                self._render_dime_cell(index, col_idx, source, call_info, put_info)
+                continue
+
+            self._render_data_cell(index, col_idx, col_config, call_info, put_info,
+                                   strike_price, price_multiplier, qty_multiplier, is_atm_strike)
+
+    # ─── Main render ──────────────────────────────────────────────────
+
+    def _render(self, force: bool = False) -> None:
+        """Render the cached filtered data to the table."""
         if time.time() - self.last_render_updated < REFRESH_INTERVAL and not force:
             return
         self.last_render_updated = time.time()
 
-        # Block itemChanged signals during rendering to prevent spurious dime quantity updates
         self.table_widget.blockSignals(True)
         try:
             with self.batch_table_updates():
-                if len(self.selected_expiry_dates) == 0 or len(self.filtered_data) == 0:
+                if not self.selected_expiry_dates or not self.filtered_data:
                     self.table_widget.setRowCount(0)
                     return
 
-                index = 0
-
-                # Calculate total rows including separator rows between expiries
                 num_expiries = len(self.filtered_data)
-                num_separator_rows = max(0, num_expiries - 1)  # Separators between expiries (not after last)
-                total_rows = sum(len(expiry_data) for expiry_data in self.filtered_data.values()) + num_separator_rows
-                total_rows += sum(1 for expiry_date in self.filtered_data if expiry_date in self.futures_info)
+                num_separator_rows = max(0, num_expiries - 1)
+                total_rows = sum(len(ed) for ed in self.filtered_data.values()) + num_separator_rows
+                total_rows += sum(1 for e in self.filtered_data if e in self.futures_info)
 
                 if self.table_widget.rowCount() != total_rows:
                     self.table_widget.setRowCount(total_rows)
 
-                # Pre-compute visible columns to skip hidden ones
-                visible_columns = [(col_idx, col_config) for col_idx, col_config in enumerate(COLUMN_CONFIG)
-                                   if not self.table_widget.isColumnHidden(col_idx)]
+                visible_columns = [(i, c) for i, c in enumerate(COLUMN_CONFIG)
+                                   if not self.table_widget.isColumnHidden(i)]
 
-                expiry_list = sorted(self.filtered_data.keys())  # Sort expiries for consistent ordering
+                index = 0
+                expiry_list = sorted(self.filtered_data.keys())
                 for expiry_idx, expiry_date in enumerate(expiry_list):
                     future_info = self.futures_info.get(expiry_date)
                     if future_info is not None:
-                        for col_idx in range(self.table_widget.columnCount()):
-                            self.table_widget.takeItem(index, col_idx)
-                        call_info = future_info
-                        put_info = future_info
-                        strike_price = 0
-                        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
-                        qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
-                        is_atm_strike = False
-
-                        for col_idx, col_config in visible_columns:
-                            col_name = col_config.name
-                            field_type = col_config.field_type
-                            source = col_config.source
-                            field_name = col_config.field_name
-                            apply_multiplier = col_config.apply_multiplier
-                            color = col_config.color
-
-                            if source in ("put", "putTrade"):
-                                continue
-                            if source == "strike" and col_name not in ("Base", "Forward", "Divider"):
-                                continue
-
-                            if field_type == "button":
-                                continue
-
-                            if field_type == "drop":
-                                continue
-
-                            if field_type == "fill":
-                                continue
-
-                            value = "FUT" if col_name == "Divider" else self._get_cell_value(
-                                col_name, field_type, field_name, source, apply_multiplier,
-                                call_info, put_info, strike_price, price_multiplier, qty_multiplier
-                            )
-
-                            if value is None or (field_name == "mStrikePrice" and value == 0):
-                                continue
-
-                            cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
-
-                            col_decimals = col_config.decimals or 0
-                            item = self.table_widget.item(index, col_idx)
-                            if item is None:
-                                item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name, decimals=col_decimals)
-                                self.table_widget.setItem(index, col_idx, item)
-                            else:
-                                self.table_widget.update_styled_item(item, value, field_type, decimals=col_decimals)
-
-                            if cell_color is not None:
-                                item.setBackground(cell_color)
-                            else:
-                                item.setBackground(QBrush())
-
-                            item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-
+                        self._render_future_row(index, future_info, visible_columns)
                         index += 1
 
                     for strike_price in sorted(self.filtered_data[expiry_date].keys()):
@@ -761,129 +805,14 @@ class OptionTradingWindow(BaseTableWindow):
                         put_info = self.filtered_data[expiry_date][strike_price][1]
                         if call_info is None or put_info is None:
                             continue
-
-                        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
-                        # Quantity multiplier: 1/price to convert USD qty to coin, or 1 for raw
-                        qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
-                        is_atm_strike = strike_price == self.atm_strikes.get(expiry_date)
-
-                        # Iterate through visible columns only
-                        for col_idx, col_config in visible_columns:
-                            # Extract attributes from ColumnConfig for readability
-                            col_name = col_config.name
-                            field_type = col_config.field_type
-                            source = col_config.source
-                            field_name = col_config.field_name
-                            apply_multiplier = col_config.apply_multiplier
-                            color = col_config.color
-                            # Handle button columns (trade toggle)
-                            if field_type == "button":
-                                if source in ("callTrade", "putTrade"):
-                                    info_obj = call_info if source == "callTrade" else put_info
-                                    self._render_trade_button(index, col_idx, col_name, source, color, info_obj, call_info, put_info, is_atm_strike)
-                                    continue
-                                # Skip simulation trade buttons if not in simulation mode
-                                if not self.is_simulation:
-                                    continue
-                                item = self.table_widget.item(index, col_idx)
-                                if item is None:
-                                    item = QTableWidgetItem(col_name[0])
-                                    self.table_widget.setItem(index, col_idx, item)
-                                else:
-                                    item.setText(col_name[0])
-                                token = call_info.mToken if source == "call" else put_info.mToken
-                                item.setData(Qt.ItemDataRole.UserRole, token)
-                                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                                item.setBackground(CELL_SIM_BUTTON)
-                                item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                                continue
-
-                            # Handle mode dropdown
-                            if field_type == "drop":
-                                token = call_info.mToken if source == "call" else put_info.mToken
-                                quoting_type = call_info.mQuotingType if source == "call" else put_info.mQuotingType
-                                mode_text = ["B", "J", "D"][quoting_type - 1] if 1 <= quoting_type <= 3 else "B"
-
-                                item = self.table_widget.item(index, col_idx)
-                                if item is None:
-                                    item = QTableWidgetItem(mode_text)
-                                    self.table_widget.setItem(index, col_idx, item)
-                                else:
-                                    item.setText(mode_text)
-                                item.setData(Qt.ItemDataRole.UserRole, token)
-                                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-
-                                if self._is_pending(token, 'mQuotingType'):
-                                    item.setBackground(CELL_PENDING)
-                                else:
-                                    mode_colors = {"D": CELL_MODE_DIME, "J": CELL_MODE_JOIN}
-                                    item.setBackground(mode_colors.get(mode_text, CELL_MODE_BASE))
-
-                                item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                                continue
-
-                            # Handle dime quantity input
-                            if field_type == "fill":
-                                token = call_info.mToken if source == "call" else put_info.mToken
-                                value = call_info.mMinDimeQuantity if source == "call" else put_info.mMinDimeQuantity
-
-                                item = self.table_widget.item(index, col_idx)
-                                if item is None:
-                                    item = QTableWidgetItem(f"{value:.1f}")
-                                    self.table_widget.setItem(index, col_idx, item)
-                                else:
-                                    item.setText(f"{value:.1f}")
-                                item.setData(Qt.ItemDataRole.UserRole, token)
-                                item.setTextAlignment(Qt.AlignmentFlag.AlignRight)
-                                item.setBackground(CELL_DIME_QTY)
-                                item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsEditable)
-                                continue
-                            # Get cell value
-                            value = self._get_cell_value(
-                                col_name, field_type, field_name, source, apply_multiplier,
-                                call_info, put_info, strike_price, price_multiplier, qty_multiplier
-                            )
-
-                            if value is None:
-                                continue
-
-                            # Determine cell color
-                            cell_color = self._get_cell_color(col_name, source, color, call_info, put_info, value, is_atm_strike)
-
-                            # Create and set the cell item (make non-editable for display-only columns)
-                            col_decimals = col_config.decimals or 0
-                            item = self.table_widget.item(index, col_idx)
-                            if item is None:
-                                item = self._create_cell_item(value, field_type, field_name, cell_color, is_atm_strike, col_name, decimals=col_decimals)
-                                self.table_widget.setItem(index, col_idx, item)
-                            else:
-                                self.table_widget.update_styled_item(item, value, field_type, decimals=col_decimals)
-                                if field_name == "mPositionSize" and value == 0:
-                                    item.setText("")
-                                    item.setForeground(QBrush())
-                                elif col_name == "Divider":
-                                    font = item.font()
-                                    font.setBold(is_atm_strike)
-                                    item.setFont(font)
-                                    item.setForeground(QColor(0, 0, 0) if is_atm_strike else QBrush())
-
-                            if cell_color is not None:
-                                item.setBackground(cell_color)
-                            else:
-                                item.setBackground(QBrush())
-
-                            # Make all regular data columns non-editable (only interactive columns are editable)
-                            item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-
+                        self._render_option_row(index, call_info, put_info, strike_price,
+                                                expiry_date, visible_columns)
                         index += 1
 
-                    # Add separator row after this expiry (except for the last expiry)
                     if expiry_idx < len(expiry_list) - 1:
                         self._create_separator_row(index)
                         index += 1
-
         finally:
-            # Unblock signals after rendering is complete
             self.table_widget.blockSignals(False)
 
     def apply_column_preset(self, preset_key: str):
