@@ -196,15 +196,15 @@ class MultiWindowGUI(QMainWindow):
                 "safety_critical": False,
                 "show_on_start": True
             },
-            "Parameters": {
+            "Retreat Parameters": {
                 "window": self.parameter_window,
-                "menu_label": "Retreat Param",
+                "menu_label": "Retreat Parameters",
                 "safety_critical": False,
                 "show_on_start": True
             },
             "Width Parameters": {
                 "window": self.width_parameter_window,
-                "menu_label": "Width Param",
+                "menu_label": "Width Parameters",
                 "safety_critical": False,
                 "show_on_start": True
             },

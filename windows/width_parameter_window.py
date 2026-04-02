@@ -31,7 +31,7 @@ class WidthParameterWindow(BaseTableWindow):
 
     def __init__(self):
         x_pos, y_pos, width, height = get_window_position("width_parameter")
-        super().__init__(window_title_name="Width Param", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+        super().__init__(window_title_name="Width Parameters", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
 
         self._render_throttler = RenderThrottler(interval=1.0)
         self.width_data: dict = {}

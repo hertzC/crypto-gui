@@ -32,7 +32,7 @@ class ParameterWindow(BaseTableWindow):
 
     def __init__(self):
         x_pos, y_pos, width, height = get_window_position("parameter")
-        super().__init__(window_title_name="Retreat Param", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+        super().__init__(window_title_name="Retreat Parameters", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
 
         # Initialize instance-level data storage (avoid mutable class-level defaults)
         self._render_throttler = RenderThrottler(interval=1.0)

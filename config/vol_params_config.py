@@ -27,67 +27,67 @@ FIELD_TYPES = {
 COLUMN_CONFIG = [
     display_column(
         name="Expiry", field_type="expiry", field_name=None,
-        width=65, decimals=0, color=COL_EXPIRY, tooltip="Expiry date"
+        width=65, decimals=0, color=COL_EXPIRY, tooltip="Expiry date (YYYYMMDD)"
     ),
     display_column(
         name="Manual", field_type="manual_fitting", field_name=None,
-        width=45, decimals=0, tooltip="Enable/disable manual fitting for this expiry"
+        width=45, decimals=0, tooltip="Enable/disable manual vol fitting for this expiry"
     ),
     spinbox_column(
         name="Vol Ref", field_type="vol_ref", field_name="mVolRef",
-        width=70, decimals=4, tooltip="Reference volatility level"
+        width=70, decimals=4, tooltip="ATM reference volatility (decimal, e.g., 0.65 = 65%)"
     ),
     spinbox_column(
         name="Slope", field_type="slope", field_name="mSlope",
-        width=65, decimals=4, tooltip="Volatility smile slope"
+        width=65, decimals=4, tooltip="Vol smile skew slope (negative=put skew, positive=call skew)"
     ),
     spinbox_column(
         name="PC", field_type="curve", field_name="mPutCurve",
-        width=67, decimals=4, tooltip="Put side curvature"
+        width=67, decimals=4, tooltip="Put wing curvature/convexity (range: 0-2)"
     ),
     spinbox_column(
         name="CC", field_type="curve", field_name="mCallCurve",
-        width=67, decimals=4, tooltip="Call side curvature"
+        width=67, decimals=4, tooltip="Call wing curvature/convexity (range: 0-2)"
     ),
     spinbox_column(
         name="DCO", field_type="cutoff", field_name="mDownCutoff",
-        width=60, decimals=3, tooltip="Lower cutoff point"
+        width=60, decimals=3, tooltip="Lower moneyness cutoff: strikes beyond are extrapolated flat (range: -5 to 0)"
     ),
     spinbox_column(
         name="UCO", field_type="cutoff", field_name="mUpCutoff",
-        width=60, decimals=3, tooltip="Upper cutoff point"
+        width=60, decimals=3, tooltip="Upper moneyness cutoff: strikes beyond are extrapolated flat (range: 0 to 5)"
     ),
     spinbox_column(
         name="DSm", field_type="smoothing", field_name="mDownSmoothing",
-        width=55, decimals=2, tooltip="Lower smoothing factor"
+        width=55, decimals=2, tooltip="Smoothing at lower cutoff boundary (higher=smoother transition)"
     ),
     spinbox_column(
         name="USm", field_type="smoothing", field_name="mUpSmoothing",
-        width=55, decimals=2, tooltip="Upper smoothing factor"
+        width=55, decimals=2, tooltip="Smoothing at upper cutoff boundary (higher=smoother transition)"
     ),
     spinbox_column(
         name="VCR", field_type="swimming", field_name=None,
-        width=55, decimals=1, color=COL_SWIMMING, tooltip="Vol Change Rate"
+        width=55, decimals=1, color=COL_SWIMMING, tooltip="Vol swimming speed: how fast vol ref tracks market (0=manual, higher=faster)"
     ),
     spinbox_column(
         name="SCR", field_type="swimming", field_name=None,
-        width=55, decimals=1, color=COL_SWIMMING, tooltip="Slope Change Rate"
+        width=55, decimals=1, color=COL_SWIMMING, tooltip="Slope swimming speed: how fast slope tracks market (0=manual, higher=faster)"
     ),
     spinbox_column(
         name="SSR", field_type="swimming", field_name=None,
-        width=55, decimals=1, color=COL_SWIMMING, tooltip="Smile Shape Rate"
+        width=55, decimals=1, color=COL_SWIMMING, tooltip="Smile swimming speed: how fast PC/CC track market (0=manual, higher=faster)"
     ),
     display_column(
         name="Ref Price", field_type="ref_price", field_name=None,
-        width=60, decimals=1, color=COL_COMPUTED, tooltip="Reference price for this expiry"
+        width=60, decimals=1, color=COL_COMPUTED, tooltip="Spot price at which the vol surface was last anchored (USD)"
     ),
     display_column(
         name="Last Updated", field_type="last_updated", field_name=None,
-        width=110, decimals=0, color=COL_COMPUTED, tooltip="Last update timestamp"
+        width=110, decimals=0, color=COL_COMPUTED, tooltip="Timestamp of last vol surface update"
     ),
     display_column(
         name="Err", field_type="error_fit", field_name=None,
-        width=55, decimals=5, color=COL_COMPUTED, tooltip="Vol fitting error (lower = better)"
+        width=55, decimals=5, color=COL_COMPUTED, tooltip="Vol fitting error: sum of squared IV residuals (lower=better fit)"
     ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "vol_params")

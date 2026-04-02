@@ -24,37 +24,37 @@ FIELD_TYPES = {
 COLUMN_CONFIG = [
     display_column(
         name="Expiry Date", field_type="date", field_name="mExpiryDate",
-        width=75, decimals=0, color=COL_EXPIRY, tooltip="Option expiry date"
+        width=75, decimals=0, color=COL_EXPIRY, tooltip="Option expiry date (YYYYMMDD)"
     ),
     display_column(
         name="Spot Price", field_type="price", field_name="mSpotPrice",
-        width=100, decimals=1, tooltip="Current spot price of the underlying"
+        width=100, decimals=1, tooltip="Current spot price of the underlying (USD)"
     ),
     display_column(
         name="Forward Price", field_type="price", field_name="mForwardPrice",
-        width=100, decimals=1, tooltip="Forward price for this expiry"
+        width=100, decimals=1, tooltip="Forward price at this expiry, reflecting funding/carry (USD)"
     ),
     calculated_column(
         name="Basis", field_type="basis",
         calculator=lambda obj: obj.mForwardPrice - obj.mSpotPrice,
-        width=100, decimals=2, tooltip="Difference between forward and spot price"
+        width=100, decimals=2, tooltip="Forward minus spot: reflects funding/carry cost (USD)"
     ),
     display_column(
         name="Discount Factor", field_type="discount_factor", field_name="mDiscountFactor",
-        width=120, decimals=4, tooltip="Present value discount factor"
+        width=120, decimals=4, tooltip="PV discount factor (e.g., 0.9950 = 0.50% discount to present value)"
     ),
     calculated_column(
         name="Actual Rate", field_type="actual_rate",
         calculator=lambda obj: (obj.mForwardPrice - obj.mSpotPrice) / obj.mSpotPrice if obj.mSpotPrice != 0 else 0,
-        width=110, decimals=2, tooltip="Actual implied interest rate"
+        width=110, decimals=2, tooltip="Implied rate for this tenor: (Forward - Spot) / Spot (%)"
     ),
     display_column(
         name="Annualized Rate", field_type="annualized_rate", field_name="mInterestRate",
-        width=110, decimals=2, tooltip="Annualized implied interest rate"
+        width=110, decimals=2, tooltip="Implied interest rate annualized to 365-day basis (%)"
     ),
     display_column(
         name="Time to Expiry", field_type="time", field_name="mTimeToExpiry",
-        width=120, decimals=4, tooltip="Time remaining until expiry (years)"
+        width=120, decimals=4, tooltip="Time remaining until expiry (years, e.g., 0.0833 = ~1 month)"
     ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "base_price")

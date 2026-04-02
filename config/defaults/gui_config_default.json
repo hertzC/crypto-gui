@@ -219,149 +219,149 @@
       "Expiry Date": {
         "width": 75,
         "decimals": 0,
-        "tooltip": "Option expiry date"
+        "tooltip": "Option expiry date (YYYYMMDD)"
       },
       "Spot Price": {
         "width": 81,
         "decimals": 1,
-        "tooltip": "Current spot price of the underlying"
+        "tooltip": "Current spot price of the underlying (USD)"
       },
       "Forward Price": {
         "width": 100,
         "decimals": 1,
-        "tooltip": "Forward price for this expiry"
+        "tooltip": "Forward price at this expiry, reflecting funding/carry (USD)"
       },
       "Basis": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Difference between forward and spot price"
+        "tooltip": "Forward minus spot: reflects funding/carry cost (USD)"
       },
       "Discount Factor": {
         "width": 120,
         "decimals": 4,
-        "tooltip": "Present value discount factor"
+        "tooltip": "PV discount factor (e.g., 0.9950 = 0.50% discount to present value)"
       },
       "Actual Rate": {
         "width": 96,
         "decimals": 2,
-        "tooltip": "Actual implied interest rate"
+        "tooltip": "Implied rate for this tenor: (Forward - Spot) / Spot (%)"
       },
       "Annualized Rate": {
         "width": 110,
         "decimals": 2,
-        "tooltip": "Annualized implied interest rate"
+        "tooltip": "Implied interest rate annualized to 365-day basis (%)"
       },
       "Time to Expiry": {
         "width": 120,
         "decimals": 4,
-        "tooltip": "Time remaining until expiry (years)"
+        "tooltip": "Time remaining until expiry (years, e.g., 0.0833 = ~1 month)"
       }
     },
     "option_trading": {
       "B": {
         "width": 0,
         "decimals": 0,
-        "tooltip": "Buy option"
+        "tooltip": "Sim buy call (simulation mode only)"
       },
       "S": {
         "width": 0,
         "decimals": 0,
-        "tooltip": "Sell option"
+        "tooltip": "Sim sell call (simulation mode only)"
       },
       "Mode": {
         "width": 28,
         "decimals": 0,
-        "tooltip": "Quote mode (B: Base, J: Join, D: Dime)"
+        "tooltip": "Call quote mode: B=Base, J=Join best bid/ask, D=Dime inside best"
       },
       "DimeQ": {
         "width": 37,
         "decimals": 0,
-        "tooltip": "Dime quantity"
+        "tooltip": "Quantity to quote in Dime mode for calls"
       },
       "Expiry": {
         "width": 0,
         "decimals": 0,
-        "tooltip": "Option expiry date"
+        "tooltip": "Option expiry date (YYYYMMDD)"
       },
       "Strike": {
         "width": 0,
         "decimals": 0,
-        "tooltip": "Strike price"
+        "tooltip": "Option strike price (USD)"
       },
       "Base": {
         "width": 0,
         "decimals": 0,
-        "tooltip": "Underlying base spot price"
+        "tooltip": "Current spot price of the underlying (USD)"
       },
       "Forward": {
         "width": 0,
         "decimals": 0,
-        "tooltip": "Underlying forward price at expiry"
+        "tooltip": "Forward price at this expiry, reflecting funding/carry (USD)"
       },
       "Gamma": {
         "width": 0,
         "decimals": 4,
-        "tooltip": "Gamma: rate of change of delta"
+        "tooltip": "Call gamma: delta change per 1 USD move in underlying"
       },
       "Theta": {
         "width": 0,
         "decimals": 1,
-        "tooltip": "Theta: time decay per day"
+        "tooltip": "Call theta: daily time decay (USD, negative = paying theta)"
       },
       "Credit": {
         "width": 49,
         "decimals": 4,
-        "tooltip": "Offset added on top to the TVBid/TVAsk"
+        "tooltip": "Credit spread added to TvBid/TvAsk to widen the quoted market (USD)"
       },
       "TvBid": {
         "width": 0,
         "decimals": 4,
-        "tooltip": "Theoretical value (fair bid price)"
+        "tooltip": "Target bid: TvFair minus half credit spread (USD)"
       },
       "TvAsk": {
         "width": 0,
         "decimals": 4,
-        "tooltip": "Theoretical value (fair ask price)"
+        "tooltip": "Target ask: TvFair plus half credit spread (USD)"
       },
       "Adj": {
         "width": 45,
         "decimals": 4,
-        "tooltip": "Adjustment (from vol retreat and delta retreat)"
+        "tooltip": "Price adjustment from vol retreat + delta retreat (USD)"
       },
       "TvFit": {
         "width": 45,
         "decimals": 4,
-        "tooltip": "Theoretical value (without retreats)"
+        "tooltip": "Theo from fitted vol surface, before retreat adjustments (USD)"
       },
       "BidQ": {
         "width": 38,
         "decimals": 1,
-        "tooltip": "Bid quantity"
+        "tooltip": "Best bid quantity on exchange"
       },
       "BidP": {
         "width": 53,
         "decimals": 4,
-        "tooltip": "Bid price (green if TV < bid)"
+        "tooltip": "Best bid price on exchange (green = edge: TV < bid)"
       },
       "TvFair": {
         "width": 59,
         "decimals": 4,
-        "tooltip": "Theoretical value (fair price)"
+        "tooltip": "Mid fair value after all retreat adjustments (USD)"
       },
       "AskP": {
         "width": 45,
         "decimals": 4,
-        "tooltip": "Ask price (red if TV > ask)"
+        "tooltip": "Best ask price on exchange (red = edge: TV > ask)"
       },
       "AskQ": {
         "width": 38,
         "decimals": 1,
-        "tooltip": "Ask quantity"
+        "tooltip": "Best ask quantity on exchange"
       },
       "Vega": {
         "width": 38,
         "decimals": 1,
-        "tooltip": "Vega: sensitivity to volatility"
+        "tooltip": "Vega: USD P&L per 1 percentage point IV change"
       },
       "Delta": {
         "width": 40,
@@ -371,294 +371,294 @@
       "Pos": {
         "width": 30,
         "decimals": 1,
-        "tooltip": "Position (green=long, red=short)"
+        "tooltip": "Position in contracts (green=long, red=short)"
       },
       "Q": {
         "width": 28,
         "decimals": 0,
-        "tooltip": "Q-Flag quote button"
+        "tooltip": "Toggle quoting on/off for this strike"
       },
       "Divider": {
         "width": 79,
         "decimals": 0,
-        "tooltip": "Strike Divider (ATM strikes highlighted)"
+        "tooltip": "Expiry-Strike identifier. ATM strikes are highlighted."
       },
       "StrikePos": {
         "width": 48,
         "decimals": 1,
-        "tooltip": "Call + Put position at this strike"
+        "tooltip": "Net position at this strike: call + put contracts combined"
       },
       "BidIV": {
         "width": 0,
         "decimals": 1,
-        "tooltip": "Target implied volatility at bid price"
+        "tooltip": "IV level corresponding to the target bid price (%)"
       },
       "FitIV": {
         "width": 52,
         "decimals": 1,
-        "tooltip": "Fitted implied volatility"
+        "tooltip": "Fitted IV from the vol surface model (%)"
       },
       "FairIV": {
         "width": 50,
         "decimals": 1,
-        "tooltip": "Fair implied volatility"
+        "tooltip": "Fair IV after retreat adjustments (%)"
       },
       "VolRetreat": {
         "width": 45,
         "decimals": 2,
-        "tooltip": "Volatility retreat amount"
+        "tooltip": "Vol retreat: FairIV minus FittedIV at this strike (percentage points)"
       },
       "AskIV": {
         "width": 0,
         "decimals": 1,
-        "tooltip": "Target implied volatility at ask price"
+        "tooltip": "IV level corresponding to the target ask price (%)"
       },
       "STS": {
         "width": 0,
         "decimals": 1,
-        "tooltip": "Sensitivity to slope (for 0.01 slope change)"
+        "tooltip": "P&L impact per 0.01 change in vol slope parameter (USD)"
       },
       "STPC": {
         "width": 0,
         "decimals": 1,
-        "tooltip": "Sensitivity to put curve (for 0.01 PC change)"
+        "tooltip": "P&L impact per 0.01 change in put curvature parameter (USD)"
       },
       "STCC": {
         "width": 0,
         "decimals": 1,
-        "tooltip": "Sensitivity to call curve (for 0.01 CC change)"
+        "tooltip": "P&L impact per 0.01 change in call curvature parameter (USD)"
       }
     },
     "risk": {
       "Expiry": {
         "width": 68,
         "decimals": 0,
-        "tooltip": "Expiry date"
+        "tooltip": "Expiry date (YYYYMMDD)"
       },
       "Delta": {
         "width": 45,
         "decimals": 2,
-        "tooltip": "Delta exposure"
+        "tooltip": "Net delta in coin units (positive=long underlying)"
       },
       "C. Delta": {
         "width": 56,
         "decimals": 0,
-        "tooltip": "Cash delta exposure"
+        "tooltip": "Cash delta: net delta exposure in USD"
       },
       "C. Gamma": {
         "width": 60,
         "decimals": 0,
-        "tooltip": "Gamma exposure"
+        "tooltip": "Cash gamma: estimated USD P&L for a 1% move in spot"
       },
       "Theta": {
         "width": 45,
         "decimals": 0,
-        "tooltip": "Theta (time decay)"
+        "tooltip": "Daily time decay in USD (negative=paying theta)"
       },
       "Vega": {
         "width": 45,
         "decimals": 0,
-        "tooltip": "Vega (volatility sensitivity)"
+        "tooltip": "Vega: USD P&L per 1 percentage point change in IV"
       },
       "Slope Risk": {
         "width": 55,
         "decimals": 2,
-        "tooltip": "Volatility slope risk"
+        "tooltip": "P&L exposure per 0.01 change in vol slope (USD)"
       },
       "CC Risk": {
         "width": 55,
         "decimals": 2,
-        "tooltip": "Call curvature risk"
+        "tooltip": "P&L exposure per 0.01 change in call curvature (USD)"
       },
       "PC Risk": {
         "width": 55,
         "decimals": 2,
-        "tooltip": "Put curvature risk"
+        "tooltip": "P&L exposure per 0.01 change in put curvature (USD)"
       }
     },
     "vol_params": {
       "Expiry": {
         "width": 65,
         "decimals": 0,
-        "tooltip": "Expiry date"
+        "tooltip": "Expiry date (YYYYMMDD)"
       },
       "Manual": {
         "width": 45,
         "decimals": 0,
-        "tooltip": "Enable/disable manual fitting for this expiry"
+        "tooltip": "Enable/disable manual vol fitting for this expiry"
       },
       "Vol Ref": {
         "width": 70,
         "decimals": 4,
-        "tooltip": "Reference volatility level"
+        "tooltip": "ATM reference volatility (decimal, e.g., 0.65 = 65%)"
       },
       "Slope": {
         "width": 65,
         "decimals": 4,
-        "tooltip": "Volatility smile slope"
+        "tooltip": "Vol smile skew slope (negative=put skew, positive=call skew)"
       },
       "PC": {
         "width": 67,
         "decimals": 4,
-        "tooltip": "Put side curvature"
+        "tooltip": "Put wing curvature/convexity (range: 0-2)"
       },
       "CC": {
         "width": 67,
         "decimals": 4,
-        "tooltip": "Call side curvature"
+        "tooltip": "Call wing curvature/convexity (range: 0-2)"
       },
       "DCO": {
         "width": 60,
         "decimals": 3,
-        "tooltip": "Lower cutoff point"
+        "tooltip": "Lower moneyness cutoff: strikes beyond are extrapolated flat (range: -5 to 0)"
       },
       "UCO": {
         "width": 60,
         "decimals": 3,
-        "tooltip": "Upper cutoff point"
+        "tooltip": "Upper moneyness cutoff: strikes beyond are extrapolated flat (range: 0 to 5)"
       },
       "DSm": {
         "width": 55,
         "decimals": 2,
-        "tooltip": "Lower smoothing factor"
+        "tooltip": "Smoothing at lower cutoff boundary (higher=smoother transition)"
       },
       "USm": {
         "width": 55,
         "decimals": 2,
-        "tooltip": "Upper smoothing factor"
+        "tooltip": "Smoothing at upper cutoff boundary (higher=smoother transition)"
       },
       "VCR": {
         "width": 55,
         "decimals": 1,
-        "tooltip": "Vol Change Rate"
+        "tooltip": "Vol swimming speed: how fast vol ref tracks market (0=manual, higher=faster)"
       },
       "SCR": {
         "width": 55,
         "decimals": 1,
-        "tooltip": "Slope Change Rate"
+        "tooltip": "Slope swimming speed: how fast slope tracks market (0=manual, higher=faster)"
       },
       "SSR": {
         "width": 55,
         "decimals": 1,
-        "tooltip": "Smile Shape Rate"
+        "tooltip": "Smile swimming speed: how fast PC/CC track market (0=manual, higher=faster)"
       },
       "Ref Price": {
         "width": 60,
         "decimals": 1,
-        "tooltip": "Reference price for this expiry"
+        "tooltip": "Spot price at which the vol surface was last anchored (USD)"
       },
       "Last Updated": {
         "width": 110,
         "decimals": 0,
-        "tooltip": "Last update timestamp"
+        "tooltip": "Timestamp of last vol surface update"
       }
     },
     "parameter_vol_retreat": {
       "Expiry": {
         "width": 75,
         "decimals": 0,
-        "tooltip": "Expiry date"
+        "tooltip": "Expiry date (YYYYMMDD)"
       },
       "vega": {
         "width": 65,
         "decimals": 0,
-        "tooltip": "Vega Risk for 1 unit of vol point adjustment (0.01 vol => 1 point)"
+        "tooltip": "Vega risk ref size: position size (in vega) that triggers full retreat per 0.01 vol change"
       },
       "slope": {
         "width": 65,
         "decimals": 0,
-        "tooltip": "Slope Risk for 1 unit (0.01) of slope point adjustment"
+        "tooltip": "Slope risk ref size: position size that triggers full retreat per 0.01 slope change"
       },
       "PC": {
         "width": 65,
         "decimals": 0,
-        "tooltip": "PC Risk for 1 unit (0.01) of put curve point adjustment"
+        "tooltip": "Put curve risk ref size: position size that triggers full retreat per 0.01 PC change"
       },
       "CC": {
         "width": 65,
         "decimals": 0,
-        "tooltip": "CC Risk for 1 unit (0.01) of call curve point adjustment"
+        "tooltip": "Call curve risk ref size: position size that triggers full retreat per 0.01 CC change"
       },
       "pos_mult": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Position Multiplier"
+        "tooltip": "Position multiplier for retreat calc. Higher=more aggressive retreat per contract."
       },
       "pos_pow": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Position Power"
+        "tooltip": "Position exponent for retreat calc. >1 makes retreat scale non-linearly with size."
       }
     },
     "parameter_width": {
       "Expiry": {
         "width": 75,
         "decimals": 0,
-        "tooltip": "Expiry date"
+        "tooltip": "Expiry date (YYYYMMDD)"
       },
       "base_inst_width": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Base instrument width multiplier"
+        "tooltip": "Base spread width multiplier. Higher=wider quoted spread."
       },
       "cost": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Cost width"
+        "tooltip": "Fixed cost component added to quoted spread width (USD)"
       },
       "delta_width": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Delta width multiplier"
+        "tooltip": "Delta-based width multiplier. Widens quotes on high-delta strikes."
       },
       "vol_width": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Vol width multiplier"
+        "tooltip": "Vol-based width multiplier. Higher vol=wider spreads."
       },
       "max_width": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Max width"
+        "tooltip": "Maximum allowed quoted spread width (hard cap, USD)"
       }
     },
     "parameter_other_retreat": {
       "Param": {
         "width": 75,
         "decimals": 0,
-        "tooltip": "Parameter name"
+        "tooltip": "Retreat parameter name (roll/delta)"
       },
       "Value": {
         "width": 65,
         "decimals": 2,
-        "tooltip": "Current value"
+        "tooltip": "Risk reference size. Shift+Click to select, type value, Enter to apply."
       }
     },
     "execution": {
       "Quoter": {
         "width": 70,
         "decimals": 0,
-        "tooltip": ""
+        "tooltip": "Master switch to enable/disable quoting on all instruments"
       },
       "Dead-man's Switch": {
         "width": 90,
         "decimals": 0,
-        "tooltip": ""
+        "tooltip": "Auto-cancels all quotes if no activity within the countdown period"
       },
       "Status": {
         "width": 70,
         "decimals": 0,
-        "tooltip": ""
+        "tooltip": "Connection status to the exchange execution gateway"
       },
       "Countdown": {
         "width": 70,
         "decimals": 0,
-        "tooltip": ""
+        "tooltip": "Seconds remaining before dead-man's switch triggers and cancels all quotes"
       },
       "Reset": {
         "width": 50,
         "decimals": 0,
-        "tooltip": ""
+        "tooltip": "Reset the dead-man's switch countdown timer"
       }
     },
     "trade": {

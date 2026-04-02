@@ -28,40 +28,40 @@ def calculate_cash_gamma(delta, cash_delta, gamma):
 RISK_COLUMN_CONFIG = [
     display_column(
         name="Expiry", field_type="expiry", field_name=None,
-        width=68, decimals=0, color=COL_EXPIRY, tooltip="Expiry date"
+        width=68, decimals=0, color=COL_EXPIRY, tooltip="Expiry date (YYYYMMDD)"
     ),
     display_column(
         name="Delta", field_type="delta", field_name="mDelta",
-        width=45, decimals=2, tooltip="Delta exposure"
+        width=45, decimals=2, tooltip="Net delta in coin units (positive=long underlying)"
     ),
     display_column(
         name="C. Delta", field_type="cash", field_name="mCashDelta",
-        width=60, decimals=0, color=COL_CASH_DELTA, tooltip="Cash delta exposure"
+        width=60, decimals=0, color=COL_CASH_DELTA, tooltip="Cash delta: net delta exposure in USD"
     ),
     calculated_column(
         name="C. Gamma", field_type="gamma",
         calculator=lambda obj: calculate_cash_gamma(obj.mDelta, obj.mCashDelta, obj.mGamma),
-        width=60, decimals=0, tooltip="Gamma exposure"
+        width=60, decimals=0, tooltip="Cash gamma: estimated USD P&L for a 1% move in spot"
     ),
     display_column(
         name="Theta", field_type="theta", field_name="mTheta",
-        width=45, decimals=0, tooltip="Theta (time decay)"
+        width=45, decimals=0, tooltip="Daily time decay in USD (negative=paying theta)"
     ),
     display_column(
         name="Vega", field_type="vega", field_name="mVega",
-        width=45, decimals=0, tooltip="Vega (volatility sensitivity)"
+        width=45, decimals=0, tooltip="Vega: USD P&L per 1 percentage point change in IV"
     ),
     display_column(
         name="Slope Risk", field_type="risk", field_name="mSlopeRisk",
-        width=55, decimals=2, tooltip="Volatility slope risk"
+        width=55, decimals=2, tooltip="P&L exposure per 0.01 change in vol slope (USD)"
     ),
     display_column(
         name="CC Risk", field_type="risk", field_name="mCallCurvatureRisk",
-        width=55, decimals=2, tooltip="Call curvature risk"
+        width=55, decimals=2, tooltip="P&L exposure per 0.01 change in call curvature (USD)"
     ),
     display_column(
         name="PC Risk", field_type="risk", field_name="mPutCurvatureRisk",
-        width=55, decimals=2, tooltip="Put curvature risk"
+        width=55, decimals=2, tooltip="P&L exposure per 0.01 change in put curvature (USD)"
     ),
 ]
 RISK_COLUMN_CONFIG = apply_width_overrides(RISK_COLUMN_CONFIG, "risk")

@@ -35,7 +35,7 @@ LAYOUT_KEY_TO_REGISTRY_NAME: dict[str, str] = {
     "execution": "Execution Control",
     "log": "Execution Log",
     "risk": "Risk",
-    "parameter": "Parameters",
+    "parameter": "Retreat Parameters",
     "width_parameter": "Width Parameters",
     "vol_plotting": "Vol Plotting",
     "fitted_vol_params": "Fitted Vol Params",

@@ -32,8 +32,8 @@ OTHER_RETREAT_PARAMS = ['roll', 'delta']
 
 # Column configuration for other retreat table
 OTHER_RETREAT_COLUMN_CONFIG = [
-    ColumnConfig(name="Param", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Parameter name"),
-    ColumnConfig(name="Value", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Current value. Select cells and type value to edit."),
+    ColumnConfig(name="Param", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Retreat parameter name (roll/delta)"),
+    ColumnConfig(name="Value", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Risk reference size. Shift+Click to select, type value, Enter to apply."),
 ]
 OTHER_RETREAT_COLUMN_CONFIG = apply_width_overrides(OTHER_RETREAT_COLUMN_CONFIG, "parameter_other_retreat")
 
@@ -48,13 +48,13 @@ FIELD_TYPES = {
 # Column configuration for vol retreat table using ColumnConfig dataclass
 # Value columns are now directly editable - select cells, type value, press Enter to apply
 VOL_RETREAT_COLUMN_CONFIG = [
-    ColumnConfig(name="Expiry", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Expiry date"),
-    ColumnConfig(name="vega", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="Vega Risk for 1 unit of vol point adjustment (0.01 vol => 1 point). Select cells and type value to edit."),
-    ColumnConfig(name="slope", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="Slope Risk for 1 unit (0.01) of slope point adjustment. Select cells and type value to edit."),
-    ColumnConfig(name="PC", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="PC Risk for 1 unit (0.01) of put curve point adjustment. Select cells and type value to edit."),
-    ColumnConfig(name="CC", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="CC Risk for 1 unit (0.01) of call curve point adjustment. Select cells and type value to edit."),
-    ColumnConfig(name="pos_mult", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Position Multiplier. Select cells and type value to edit."),
-    ColumnConfig(name="pos_pow", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Position Power. Select cells and type value to edit."),
+    ColumnConfig(name="Expiry", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Expiry date (YYYYMMDD)"),
+    ColumnConfig(name="vega", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="Vega risk ref size: position size (in vega) that triggers full retreat per 0.01 vol change"),
+    ColumnConfig(name="slope", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="Slope risk ref size: position size that triggers full retreat per 0.01 slope change"),
+    ColumnConfig(name="PC", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="Put curve risk ref size: position size that triggers full retreat per 0.01 PC change"),
+    ColumnConfig(name="CC", field_type="risk_retreat", field_name=None, width=65, decimals=0, editable=True, tooltip="Call curve risk ref size: position size that triggers full retreat per 0.01 CC change"),
+    ColumnConfig(name="pos_mult", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Position multiplier for retreat calc. Higher=more aggressive retreat per contract."),
+    ColumnConfig(name="pos_pow", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Position exponent for retreat calc. >1 makes retreat scale non-linearly with size."),
 ]
 VOL_RETREAT_COLUMN_CONFIG = apply_width_overrides(VOL_RETREAT_COLUMN_CONFIG, "parameter_vol_retreat")
 
@@ -78,11 +78,11 @@ WIDTH_PARAM_PATTERNS = {
 # Column configuration for width table using ColumnConfig dataclass
 # Value columns are now directly editable - select cells, type value, press Enter to apply
 WIDTH_COLUMN_CONFIG = [
-    ColumnConfig(name="Expiry", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Expiry date"),
-    ColumnConfig(name="base_inst_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Base instrument width multiplier. Select cells and type value to edit."),
-    ColumnConfig(name="cost", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Cost width. Select cells and type value to edit."),
-    ColumnConfig(name="delta_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Delta width multiplier. Select cells and type value to edit."),
-    ColumnConfig(name="vol_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Vol width multiplier. Select cells and type value to edit."),
-    ColumnConfig(name="max_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Max width. Select cells and type value to edit."),
+    ColumnConfig(name="Expiry", field_type="expiry", field_name=None, width=75, decimals=0, editable=False, color=COL_EXPIRY, tooltip="Expiry date (YYYYMMDD)"),
+    ColumnConfig(name="base_inst_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Base spread width multiplier. Higher=wider quoted spread."),
+    ColumnConfig(name="cost", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Fixed cost component added to quoted spread width (USD)"),
+    ColumnConfig(name="delta_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Delta-based width multiplier. Widens quotes on high-delta strikes."),
+    ColumnConfig(name="vol_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Vol-based width multiplier. Higher vol=wider spreads."),
+    ColumnConfig(name="max_width", field_type="value", field_name=None, width=65, decimals=2, editable=True, tooltip="Maximum allowed quoted spread width (hard cap, USD)"),
 ]
 WIDTH_COLUMN_CONFIG = apply_width_overrides(WIDTH_COLUMN_CONFIG, "parameter_width")
