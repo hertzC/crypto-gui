@@ -460,17 +460,17 @@
         "decimals": 0,
         "tooltip": "Vega: USD P&L per 1 percentage point change in IV"
       },
-      "Slope Risk": {
+      "Slope": {
         "width": 55,
         "decimals": 2,
         "tooltip": "P&L exposure per 0.01 change in vol slope (USD)"
       },
-      "CC Risk": {
+      "CC": {
         "width": 55,
         "decimals": 2,
         "tooltip": "P&L exposure per 0.01 change in call curvature (USD)"
       },
-      "PC Risk": {
+      "PC": {
         "width": 55,
         "decimals": 2,
         "tooltip": "P&L exposure per 0.01 change in put curvature (USD)"

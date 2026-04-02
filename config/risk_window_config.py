@@ -52,15 +52,15 @@ RISK_COLUMN_CONFIG = [
         width=45, decimals=0, tooltip="Vega: USD P&L per 1 percentage point change in IV"
     ),
     display_column(
-        name="Slope Risk", field_type="risk", field_name="mSlopeRisk",
+        name="Slope", field_type="risk", field_name="mSlopeRisk",
         width=55, decimals=2, tooltip="P&L exposure per 0.01 change in vol slope (USD)"
     ),
     display_column(
-        name="CC Risk", field_type="risk", field_name="mCallCurvatureRisk",
+        name="CC", field_type="risk", field_name="mCallCurvatureRisk",
         width=55, decimals=2, tooltip="P&L exposure per 0.01 change in call curvature (USD)"
     ),
     display_column(
-        name="PC Risk", field_type="risk", field_name="mPutCurvatureRisk",
+        name="PC", field_type="risk", field_name="mPutCurvatureRisk",
         width=55, decimals=2, tooltip="P&L exposure per 0.01 change in put curvature (USD)"
     ),
 ]
