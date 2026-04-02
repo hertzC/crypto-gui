@@ -16,8 +16,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout
 )
-from PyQt6.QtCore import QThread, pyqtSignal, QEvent
+from PyQt6.QtCore import QThread, pyqtSignal, QEvent, Qt
 from PyQt6.QtGui import QAction
+from widgets.tab_group_window import TabGroupWindow
 from windows.base_price_window import BasePriceWindow
 from windows.option_window import OptionTradingWindow
 from windows.vol_params_window import FairVolParamsWindow
@@ -251,7 +252,12 @@ class MultiWindowGUI(QMainWindow):
 
     def _install_window_event_filters(self):
         for entry in self._window_registry.values():
-            entry["window"].installEventFilter(self)
+            win = entry["window"]
+            win.installEventFilter(self)
+            win.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            win.customContextMenuRequested.connect(
+                lambda pos, w=win: self._on_window_context_menu(w, pos)
+            )
 
     def _show_initial_windows(self):
         for name, entry in self._window_registry.items():
@@ -309,6 +315,96 @@ class MultiWindowGUI(QMainWindow):
         if self.log_window is not None:
             self.log_window.append_log(message)
 
+    # ─── Tab Group Management ─────────────────────────────────────
+
+    def _on_window_context_menu(self, window: QWidget, pos) -> None:
+        """Show 'Group with...' context menu on right-click."""
+        from PyQt6.QtWidgets import QMenu
+        source_name = self._window_by_obj.get(window)
+        if not source_name:
+            return
+
+        menu = QMenu(window)
+        group_menu = menu.addMenu("Group with...")
+
+        # List other visible standalone windows (not already in the same group)
+        for name, entry in self._window_registry.items():
+            if name == source_name:
+                continue
+            target_win = entry["window"]
+            if not target_win.isVisible():
+                continue
+            action = QAction(name, group_menu)
+            action.triggered.connect(lambda _, s=source_name, t=name: self._group_windows(s, t))
+            group_menu.addAction(action)
+
+        if group_menu.isEmpty():
+            group_menu.setEnabled(False)
+
+        menu.exec(window.mapToGlobal(pos))
+
+    def _get_live_group(self, widget: QWidget) -> TabGroupWindow | None:
+        """Return the widget's tab group if it still exists, else clear the ref."""
+        group = getattr(widget, '_tab_group', None)
+        if group is None:
+            return None
+        try:
+            group.isVisible()  # Test if C++ object is alive
+            return group
+        except RuntimeError:
+            widget._tab_group = None
+            return None
+
+    def _group_windows(self, name_a: str, name_b: str) -> None:
+        """Group two windows into a TabGroupWindow."""
+        entry_a = self._window_registry.get(name_a)
+        entry_b = self._window_registry.get(name_b)
+        if not entry_a or not entry_b:
+            return
+
+        win_a = entry_a["window"]
+        win_b = entry_b["window"]
+
+        # Check if either is already in a live tab group
+        group_a = self._get_live_group(win_a)
+        group_b = self._get_live_group(win_b)
+        existing_group = group_a or group_b
+
+        if existing_group:
+            # Add the other window to the existing group
+            other_win = win_b if group_a else win_a
+            other_name = name_b if group_a else name_a
+            other_win.hide()
+            existing_group.add_tab(other_win, other_name)
+            other_win._tab_group = existing_group
+            existing_group.raise_()
+        else:
+            # Create new group
+            group = TabGroupWindow()
+            geo_a = win_a.geometry()
+            win_a.hide()
+            win_b.hide()
+            group.add_tab(win_a, name_a)
+            group.add_tab(win_b, name_b)
+            win_a._tab_group = group
+            win_b._tab_group = group
+            group.tab_detached.connect(self._on_tab_detached)
+            group.group_empty.connect(self._on_group_empty)
+            group.setGeometry(geo_a)
+            group.show()
+            self._log_window_event(f"Grouped: {name_a} + {name_b}")
+
+    def _on_tab_detached(self, name: str, widget: QWidget) -> None:
+        """Handle a tab being detached back to standalone."""
+        widget._tab_group = None
+        # Re-install event filter (lost during reparent)
+        widget.installEventFilter(self)
+        self._log_window_event(f"Detached: {name}")
+
+    def _on_group_empty(self, group: TabGroupWindow) -> None:
+        """Clean up when a tab group becomes empty."""
+        group.close()
+
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Close and obj in self._window_by_obj:
             window_name = self._window_by_obj[obj]
@@ -320,8 +416,13 @@ class MultiWindowGUI(QMainWindow):
     def closeEvent(self, event):
         self._disable_quoter_for_safety()
         self._log_window_event("Application closing — Quoter disabled")
+        # Close all standalone windows and any tab groups
         for entry in self._window_registry.values():
-            entry["window"].hide()
+            win = entry["window"]
+            group = self._get_live_group(win)
+            if group:
+                group.close()
+            win.hide()
         event.accept()
 
     def _on_save_layout(self):
@@ -456,7 +557,7 @@ class MultiWindowGUI(QMainWindow):
         self._log_window_event("Previewing defaults (not saved — use Save Layout to keep, Reload Config to revert)")
 
     def _restore_all_window_states(self):
-        """Restore saved geometry for all registered windows and the main window."""
+        """Restore saved geometry and tab groups for all windows."""
         for name, entry in self._window_registry.items():
             state = self.config_manager.get_window_state(name)
             if state and hasattr(entry["window"], "restore_state"):
@@ -466,14 +567,56 @@ class MultiWindowGUI(QMainWindow):
             g = main_state["geometry"]
             self.setGeometry(g["x"], g["y"], g["width"], g["height"])
 
+        # Restore tab groups
+        if main_state and "tab_groups" in main_state:
+            for group_state in main_state["tab_groups"]:
+                tab_names = group_state.get("tabs", [])
+                # Verify all windows exist
+                valid_names = [n for n in tab_names if n in self._window_registry]
+                if len(valid_names) < 2:
+                    continue
+                # Group the first two, then add the rest
+                self._group_windows(valid_names[0], valid_names[1])
+                if len(valid_names) > 2:
+                    # Find the group that was just created
+                    group = self._get_live_group(self._window_registry[valid_names[0]]["window"])
+                    if group:
+                        for extra_name in valid_names[2:]:
+                            win = self._window_registry[extra_name]["window"]
+                            win.hide()
+                            group.add_tab(win, extra_name)
+                            win._tab_group = group
+                # Restore group geometry
+                if "geometry" in group_state:
+                    group = self._get_live_group(self._window_registry[valid_names[0]]["window"])
+                    if group:
+                        g = group_state["geometry"]
+                        group.setGeometry(g["x"], g["y"], g["width"], g["height"])
+                # Restore active tab
+                if "active_tab" in group_state:
+                    group = self._get_live_group(self._window_registry[valid_names[0]]["window"])
+                    if group:
+                        group._tab_widget.setCurrentIndex(group_state["active_tab"])
+
     def _save_all_window_states(self):
-        """Save geometry for all registered windows and the main window."""
+        """Save geometry and tab groups for all windows."""
         for name, entry in self._window_registry.items():
             if hasattr(entry["window"], "save_state"):
                 self.config_manager.set_window_state(name, entry["window"].save_state())
+
+        # Collect tab group states
+        tab_groups = []
+        seen_groups: set[int] = set()
+        for name, entry in self._window_registry.items():
+            group = self._get_live_group(entry["window"])
+            if group and id(group) not in seen_groups:
+                seen_groups.add(id(group))
+                tab_groups.append(group.save_group_state())
+
         geo = self.geometry()
         self.config_manager.set_main_window_state({
-            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()}
+            "geometry": {"x": geo.x(), "y": geo.y(), "width": geo.width(), "height": geo.height()},
+            "tab_groups": tab_groups,
         })
 
     def send_message_to_router(self, message):
