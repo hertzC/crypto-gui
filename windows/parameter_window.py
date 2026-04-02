@@ -18,9 +18,6 @@ from config.parameter_window_config import (
     OTHER_RETREAT_PARAMS,
     OTHER_RETREAT_COLUMN_CONFIG,
     VOL_RETREAT_COLUMN_CONFIG,
-    WIDTH_COLUMNS,
-    WIDTH_PARAM_PATTERNS,
-    WIDTH_COLUMN_CONFIG,
     FIELD_TYPES
 )
 from config.gui_config_manager import get_window_position
@@ -35,37 +32,31 @@ class ParameterWindow(BaseTableWindow):
 
     def __init__(self):
         x_pos, y_pos, width, height = get_window_position("parameter")
-        super().__init__(window_title_name="Parameters", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
+        super().__init__(window_title_name="Retreat Param", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
 
         # Initialize instance-level data storage (avoid mutable class-level defaults)
         self._render_throttler = RenderThrottler(interval=1.0)
         self.params_layout = {}
-        self.width_data = {}  # {expiry: {col: value}}
         self.expiry_list = []
         self.vol_retreat_data = {}  # {expiry: {col: value}}
 
         self.parameter_layout = QVBoxLayout(self)
+        self.parameter_layout.setContentsMargins(2, 2, 2, 2)
+        self.parameter_layout.setSpacing(2)
 
-        # Vol Retreat Multiplier Table (per expiry)
-        vol_retreat_label = QLabel("Risk Reference Size for each parameter (per Expiry).  Larger size => smaller risk adjustment")
+        vol_retreat_label = QLabel("Risk Reference Size (per Expiry). Larger size => smaller risk adjustment")
         vol_retreat_label.setWordWrap(True)
         self.parameter_layout.addWidget(vol_retreat_label)
-        vol_retreat_hint = QLabel("Select cells with Shift+Click, type value, press Enter to apply")
+        vol_retreat_hint = QLabel("Shift+Click cells, type value, Enter to apply")
         vol_retreat_hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
         self.parameter_layout.addWidget(vol_retreat_hint)
 
-        # Create column headers from config - using ParameterTableWidget for multi-cell editing
         self.table_widget = self.create_table_widget()
-        # Hide vertical header since we have an Expiry column
         self.table_widget.verticalHeader().setVisible(False)
-        self.table_widget.setMaximumHeight(300)
-        # Set editable columns (all except Expiry at index 0)
         self.table_widget.set_editable_columns(set(range(1, len(VOL_RETREAT_COLUMN_CONFIG))))
-        # Connect value changed signal
         self.table_widget.value_changed.connect(self.handle_vol_retreat_value_changed)
         self.parameter_layout.addWidget(self.table_widget)
 
-        # Other Retreat Multipliers (roll, delta) - same table format
         other_retreat_label = QLabel("Other Retreat Multipliers:")
         self.parameter_layout.addWidget(other_retreat_label)
 
@@ -75,11 +66,9 @@ class ParameterWindow(BaseTableWindow):
             field_types=FIELD_TYPES
         )
         self.other_retreat_table.verticalHeader().setVisible(False)
-        self.other_retreat_table.setMaximumHeight(100)
-        # Column 1 (Value) is editable
+        self.other_retreat_table.setMaximumHeight(80)
         self.other_retreat_table.set_editable_columns({1})
         self.other_retreat_table.value_changed.connect(self.handle_other_retreat_value_changed)
-        # Populate rows for each param
         self.other_retreat_table.setRowCount(len(OTHER_RETREAT_PARAMS))
         for row, param in enumerate(OTHER_RETREAT_PARAMS):
             name_item = QTableWidgetItem(param)
@@ -89,31 +78,6 @@ class ParameterWindow(BaseTableWindow):
             value_item.setFlags(value_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.other_retreat_table.setItem(row, 1, value_item)
         self.parameter_layout.addWidget(self.other_retreat_table)
-
-        # Separator
-        separator = QLabel("─" * 50)
-        self.parameter_layout.addWidget(separator)
-
-        # Width Parameters table (per expiry, like vol retreat)
-        width_params_label = QLabel("Width Parameters (per Expiry):")
-        width_params_label.setWordWrap(True)
-        self.parameter_layout.addWidget(width_params_label)
-        width_hint = QLabel("Select cells with Shift+Click, type value, press Enter to apply")
-        width_hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
-        self.parameter_layout.addWidget(width_hint)
-
-        self.width_table = ParameterTableWidget(
-            column_config=WIDTH_COLUMN_CONFIG,
-            font_size=FONT_SIZE_TABLE_LARGE,
-            field_types=FIELD_TYPES
-        )
-        self.width_table.verticalHeader().setVisible(False)
-        self.width_table.setMaximumHeight(300)
-        # Set editable columns (all except Expiry at index 0)
-        self.width_table.set_editable_columns(set(range(1, len(WIDTH_COLUMN_CONFIG))))
-        # Connect value changed signal
-        self.width_table.value_changed.connect(self.handle_width_value_changed)
-        self.parameter_layout.addWidget(self.width_table)
 
     # === BaseTableWindow abstract method implementations ===
     
@@ -286,23 +250,6 @@ class ParameterWindow(BaseTableWindow):
         _logger.info("Other retreat update: %s", message)
         self.parameter_changed_signal.emit(message)
 
-    # ─── Width Parameters ────────────────────────────────────────────
-
-    def parse_width_param(self, param_name: str) -> tuple[str | None, str | None]:
-        return self._parse_expiry_param(param_name, WIDTH_PARAM_PATTERNS)
-
-    def update_width_table(self) -> None:
-        self._populate_param_table(self.width_table, WIDTH_COLUMN_CONFIG,
-                                   WIDTH_COLUMNS, self.width_data)
-
-    def update_width_cell(self, expiry: str, col: str, value: str) -> None:
-        self._update_param_cell(self.width_table, WIDTH_COLUMN_CONFIG,
-                                WIDTH_COLUMNS, self.width_data, expiry, col, value)
-
-    def handle_width_value_changed(self, row: int, col: int, new_value: str) -> None:
-        self._handle_param_value_changed(self.width_data, WIDTH_COLUMNS,
-                                         WIDTH_PARAM_PATTERNS, "Width", row, col, new_value)
-
     def update_param_list(self, param_list_count, param_list_data):
         _logger.info("Updating param list: %d", param_list_count)
         params = {}
@@ -357,20 +304,8 @@ class ParameterWindow(BaseTableWindow):
                     value_item.setText(text)
                 continue
 
-            # Check if it's a width param (per expiry)
-            width_expiry, width_col = self.parse_width_param(param_name)
-            if width_expiry and width_col:
-                if width_expiry not in self.width_data:
-                    self.width_data[width_expiry] = {}
-                self.width_data[width_expiry][width_col] = param_value
-                # If not a full rebuild, update just the cell
-                if not full_rebuild:
-                    self.update_width_cell(width_expiry, width_col, param_value)
-                continue
-
             _logger.debug("Unknown parameter: %s", param_name)
-            
-        # Update tables after processing all params
+
+        # Update table after processing all params
         self.update_table_widget()
-        self.update_width_table()
             

@@ -25,6 +25,7 @@ from windows.vol_params_window import FairVolParamsWindow
 from windows.fitted_vol_params_window import FittedVolParamsWindow
 from windows.vol_plotting_window import VolPlottingWindow
 from windows.parameter_window import ParameterWindow
+from windows.width_parameter_window import WidthParameterWindow
 from windows.risk_window import RiskWindow
 from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
@@ -60,6 +61,7 @@ class MultiWindowGUI(QMainWindow):
         self.instruments_info_window = OptionTradingWindow()
         self.vol_fitting_window = VolPlottingWindow()
         self.parameter_window = ParameterWindow()
+        self.width_parameter_window = WidthParameterWindow()
         self.risk_window = RiskWindow()
         self.trade_window = TradeWindow(header_name="Own Trades", window_name="own_trade")
         self.market_trade_window = TradeWindow(header_name="Market Trades", window_name="market_trade")
@@ -92,6 +94,10 @@ class MultiWindowGUI(QMainWindow):
         self.instruments_info_window.tab_change_signal.connect(self.send_message_to_router)
         self.parameter_window.parameter_changed_signal.connect(self.send_message_to_router)
         self.parameter_window.parameter_changed_signal.connect(
+            lambda _: self.execution_window.register_activity("parameter-change")
+        )
+        self.width_parameter_window.parameter_changed_signal.connect(self.send_message_to_router)
+        self.width_parameter_window.parameter_changed_signal.connect(
             lambda _: self.execution_window.register_activity("parameter-change")
         )
 
@@ -188,7 +194,13 @@ class MultiWindowGUI(QMainWindow):
             },
             "Parameters": {
                 "window": self.parameter_window,
-                "menu_label": "Parameters",
+                "menu_label": "Retreat Param",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Width Parameters": {
+                "window": self.width_parameter_window,
+                "menu_label": "Width Param",
                 "safety_critical": False,
                 "show_on_start": True
             },
@@ -463,8 +475,8 @@ class MultiWindowGUI(QMainWindow):
         try:
             for table, key in [
                 (self.parameter_window.table_widget, "parameter_vol_retreat"),
-                (self.parameter_window.width_table, "parameter_width"),
                 (self.parameter_window.other_retreat_table, "parameter_other_retreat"),
+                (self.width_parameter_window.table_widget, "parameter_width"),
             ]:
                 widths = table.save_column_widths_by_name()
                 if key not in data["columns"]:
@@ -543,8 +555,8 @@ class MultiWindowGUI(QMainWindow):
             tbl_size = config.fonts.FONT_SIZE_TABLE_LARGE
             hdr_size = config.fonts.HEADER_SIZE_DEFAULT
             for table in [self.parameter_window.table_widget,
-                          self.parameter_window.width_table,
-                          self.parameter_window.other_retreat_table]:
+                          self.parameter_window.other_retreat_table,
+                          self.width_parameter_window.table_widget]:
                 table.apply_fonts(config.fonts.FONT_FAMILY, tbl_size,
                                   config.fonts.FONT_FAMILY_HEADER, hdr_size)
         except Exception as e:
@@ -753,6 +765,10 @@ class MultiWindowGUI(QMainWindow):
         param_update = ParamUpdateUI()
         param_update.unpack(payload)
         self.parameter_window.update_param_update(param_update)
+        # Route to width window as well
+        param_name = param_update.mParamName.split(b'\x00', 1)[0].decode('utf-8')
+        param_value = param_update.mValue.split(b'\x00', 1)[0].decode('utf-8')
+        self.width_parameter_window.update_param(param_name, param_value)
 
     def _handle_instrument_info(self, payload: bytes) -> None:
         expiry_date = struct.unpack_from('<I', payload, 0)[0]
@@ -802,6 +818,13 @@ class MultiWindowGUI(QMainWindow):
             self.instruments_info_window.set_simulation()
         print(f"Updating metadata: {metadata.mNumExpiries}")
         self.parameter_window.update_param_list(metadata.mParamCount, metadata.mParamNameValue)
+        # Route width params from metadata to width window
+        for i in range(metadata.mParamCount):
+            entry = metadata.mParamNameValue[i].mData.split(b'\x00', 1)[0].decode('utf-8')
+            parts = entry.split('$', 1)
+            if len(parts) == 2:
+                self.width_parameter_window.update_param(parts[0], parts[1], full_rebuild=True)
+        self.width_parameter_window.rebuild()
         for expiry in range(metadata.mNumExpiries):
             self.instruments_info_window.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
             self.vol_fitting_window.add_expiry_dropdown(str(metadata.mExpiries[expiry]))
