@@ -37,8 +37,8 @@ QWidget {{
 
 QTableWidget, QTableView {{
     background-color: {THEME_SURFACE};
-    alternate-background-color: {THEME_BASE};
-    gridline-color: {_CRUST};
+    alternate-background-color: {_SURFACE0};
+    gridline-color: {_SURFACE1};
     border: 1px solid {_SURFACE0};
     selection-background-color: {THEME_SELECTION};
     selection-color: {THEME_TEXT};

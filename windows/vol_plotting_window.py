@@ -125,13 +125,20 @@ class VolPlottingWindow(QWidget):
         # Re-add tooltip after clear
         self.vol_fitting_plot.addItem(self.tooltip_text)
         
-        self.vol_fitting_plot.setXRange(min(vol_fitting.mStrikes[:vol_fitting.mCount]), 
-                                        max(vol_fitting.mStrikes[:vol_fitting.mCount]))
+        new_x_min = min(vol_fitting.mStrikes[:vol_fitting.mCount])
+        new_x_max = max(vol_fitting.mStrikes[:vol_fitting.mCount])
         lowest_vol = min(vol_fitting.mFittedIv[:vol_fitting.mCount])
         highest_vol = max(vol_fitting.mFittedIv[:vol_fitting.mCount])
-        lower_y = round(math.floor(lowest_vol / 0.05) * 0.05, 2)
-        upper_y = round(math.ceil(highest_vol / 0.05) * 0.05, 2)
-        self.vol_fitting_plot.setYRange(lower_y, upper_y)
+        new_y_min = round(math.floor(lowest_vol / 0.05) * 0.05, 2)
+        new_y_max = round(math.ceil(highest_vol / 0.05) * 0.05, 2)
+
+        # Only update range if it changed (snapped to 5% grid prevents small jitter)
+        if (new_x_min, new_x_max) != getattr(self, '_last_x_range', None):
+            self.vol_fitting_plot.setXRange(new_x_min, new_x_max)
+            self._last_x_range = (new_x_min, new_x_max)
+        if (new_y_min, new_y_max) != getattr(self, '_last_y_range', None):
+            self.vol_fitting_plot.setYRange(new_y_min, new_y_max)
+            self._last_y_range = (new_y_min, new_y_max)
         
         self.vol_fitting_plot.setTitle(f"Expiry Date: {vol_fitting.mExpiryDate}", color=PLOT_FOREGROUND, size='12pt')
         # Store data for tooltip
@@ -214,12 +221,15 @@ class VolPlottingWindow(QWidget):
         )
         self.retreat_viewbox.addItem(retreat_bars)
         
-        # Set the range for vol retreat axis (with some padding, ensure 0 is visible)
+        # Set the range for vol retreat axis (only update if changed significantly)
         if vol_retreat:
             min_retreat = min(min(vol_retreat), 0)
             max_retreat = max(max(vol_retreat), 0)
             padding = (max_retreat - min_retreat) * 0.1 if max_retreat != min_retreat else 0.01
-            self.retreat_viewbox.setYRange(min_retreat - padding, max_retreat + padding)
+            new_r_range = (round(min_retreat - padding, 4), round(max_retreat + padding, 4))
+            if new_r_range != getattr(self, '_last_retreat_range', None):
+                self.retreat_viewbox.setYRange(*new_r_range)
+                self._last_retreat_range = new_r_range
         
         # Update the viewbox geometry
         self._update_retreat_viewbox()

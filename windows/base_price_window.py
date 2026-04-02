@@ -82,7 +82,36 @@ class BasePriceWindow(BaseTableWindow):
         plot_item.getAxis('bottom').enableAutoSIPrefix(False)
         plot_item.getAxis('left').enableAutoSIPrefix(False)
         rate_plot.addLegend(offset=(10, 10), brush=PLOT_LEGEND_BRUSH)
+        rate_plot.disableAutoRange()
+        self._plot_x_range = None  # (min, max) of current X range
+        self._plot_y_range = None  # (min, max) of current Y range
         return rate_plot
+
+    def _update_plot_range(self, x_vals: list, y_vals: list) -> None:
+        """Update plot range only when data range changes significantly (>10%)."""
+        if not x_vals or not y_vals:
+            return
+        x_min, x_max = min(x_vals), max(x_vals)
+        y_min, y_max = min(y_vals), max(y_vals)
+        # Add 5% padding
+        y_span = y_max - y_min if y_max != y_min else abs(y_max) * 0.1 or 0.01
+        y_min -= y_span * 0.05
+        y_max += y_span * 0.05
+
+        def _needs_update(old_range, new_min, new_max) -> bool:
+            if old_range is None:
+                return True
+            old_min, old_max = old_range
+            old_span = old_max - old_min if old_max != old_min else 1
+            return (abs(new_min - old_min) / old_span > 0.1 or
+                    abs(new_max - old_max) / old_span > 0.1)
+
+        if _needs_update(self._plot_x_range, x_min, x_max):
+            self.rate_plot.setXRange(x_min, x_max, padding=0.05)
+            self._plot_x_range = (x_min, x_max)
+        if _needs_update(self._plot_y_range, y_min, y_max):
+            self.rate_plot.setYRange(y_min, y_max, padding=0)
+            self._plot_y_range = (y_min, y_max)
 
     def create_table_widget(self) -> CopyableTableWidget:
         from config.fonts import FONT_SIZE_TABLE_LARGE
@@ -193,6 +222,9 @@ class BasePriceWindow(BaseTableWindow):
             self._x_timestamps = x_timestamps
             self._annualized_rates = annualized_rate_list
             self._actual_rates = actual_rate_list
+            # Update plot range with hysteresis to prevent flickering
+            all_y = annualized_rate_list + actual_rate_list
+            self._update_plot_range(x_timestamps, all_y)
 
     def _on_rate_plot_mouse_moved(self, pos):
         # Show tooltip when hovering near a scatter point

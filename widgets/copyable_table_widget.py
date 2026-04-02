@@ -81,6 +81,7 @@ class CopyableTableWidget(QTableWidget):
         # Enable multi-cell selection (keyboard Shift+Arrow for range)
         self.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
         self.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectItems)
+        self.setAlternatingRowColors(True)
 
         # Reduce repaint overhead — only repaint changed cells, not the entire viewport
         self.viewport().setAutoFillBackground(False)
