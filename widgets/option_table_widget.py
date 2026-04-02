@@ -30,6 +30,7 @@ class OptionTableWidget(CopyableTableWidget):
 
     def __init__(self, parent=None, **kwargs):
         super().__init__(parent=parent, **kwargs)
+        self.setAlternatingRowColors(False)
         # Input buffer for direct DimeQ value entry
         self.dimeq_input_buffer = ""
 

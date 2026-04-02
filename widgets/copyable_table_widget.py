@@ -119,7 +119,7 @@ class CopyableTableWidget(QTableWidget):
         value_type, style, text_color = self.get_field_type_info(field_type)
 
         # For price types in USD mode, use configured decimal places
-        if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty', 'adjustment'):
+        if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty', 'bid_price', 'ask_price', 'adjustment'):
             decimals = self.usd_price_decimals
 
         # Check for empty zero

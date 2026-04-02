@@ -87,7 +87,7 @@ TEXT_DARK_GREEN = _qcolor("text", "dark_green", [0, 180, 0])
 TEXT_DARK_RED = _qcolor("text", "dark_red", [200, 60, 60])
 TEXT_ORANGE = _qcolor("text", "orange", [255, 165, 0])
 TEXT_LIGHT_BLUE = _qcolor("text", "light_blue", [100, 160, 200])
-TEXT_DARK_BLUE = _qcolor("text", "dark_blue", [80, 80, 220])
+TEXT_DARK_BLUE = _qcolor("text", "dark_blue", [120, 140, 230])
 
 
 # ═══════════════════════════════════════════════════════════════════

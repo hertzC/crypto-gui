@@ -26,9 +26,11 @@ FIELD_TYPES = {
     "adjustment":   (ValueType.FLOAT,      FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
     "vol_retreat":  (ValueType.PERCENTAGE, FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  TextColor.BLUE),
     "volatility":   (ValueType.PERCENTAGE, FontStyle.RED_NEGATIVE | FontStyle.EMPTY_ZERO,  None),
-    "quantity":     (ValueType.FLOAT,      FontStyle.NONE,                                 TextColor.DARK_BLUE),
+    "quantity":     (ValueType.FLOAT,      FontStyle.NONE,                                 None),
     "uly_price":    (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
     "price":        (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.RED_NEGATIVE,   None),
+    "bid_price":    (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO | FontStyle.RED_NEGATIVE, TextColor.GREEN),
+    "ask_price":    (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO | FontStyle.RED_NEGATIVE, TextColor.RED),
     "price_empty":  (ValueType.FLOAT,      FontStyle.THOUSANDS | FontStyle.EMPTY_ZERO,     None),
     "position":     (ValueType.FLOAT,      FontStyle.EMPTY_ZERO,                           None),
     "strike":       (ValueType.FLOAT,      FontStyle.NONE,                                 None),
@@ -64,9 +66,9 @@ COLUMN_CONFIG = [
 
     # Call market data
     option_column(f"BidQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call bid quantity"),
-    option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "price_empty", "call", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call bid price (green if TV < bid)"),
+    option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "bid_price", "call", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call bid price (green if TV < bid)"),
     option_column(f"TvFair{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Call theoretical value (fair price)"),
-    option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "price_empty", "call", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call ask price (red if TV > ask)"),
+    option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "ask_price", "call", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call ask price (red if TV > ask)"),
     option_column(f"AskQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call ask quantity"),
 
     # Call risk metrics and position
@@ -99,9 +101,9 @@ COLUMN_CONFIG = [
 
     # Put market data
     option_column(f"BidQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put bid quantity"),
-    option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "price_empty", "put", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put bid price (green if TV < bid)"),
+    option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "bid_price", "put", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put bid price (green if TV < bid)"),
     option_column(f"TvFair{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Put theoretical value (fair price)"),
-    option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "price_empty", "put", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put ask price (red if TV > ask)"),
+    option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "ask_price", "put", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put ask price (red if TV > ask)"),
     option_column(f"AskQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put ask quantity"),
 
     # Put pricing details
