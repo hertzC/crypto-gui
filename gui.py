@@ -39,22 +39,25 @@ from widgets.perf_tracker import PerfTracker
 
 class MultiWindowGUI(QMainWindow):
     send_tcp_data_signal = pyqtSignal(str)
-    def __init__(self):
+    def __init__(self, mock_mode: bool = False):
         super().__init__()
-        with open('network_config.json', 'r') as f:
-            config = json.load(f)
-        self.setWindowTitle("GUI")
-        self.set_cpu_affinity(config['CPU_NUM'])
-        TCP_SERVER_IP = config['TCP_SERVER_IP']
-        TCP_SERVER_PORT = config['TCP_SERVER_PORT']
-        self.tcp_client = TCPClient(TCP_SERVER_IP, TCP_SERVER_PORT)
-        self.thread = QThread()
-        self.tcp_client.moveToThread(self.thread)
-        self.thread.started.connect(self.tcp_client.start_connection)
-        self.thread.finished.connect(self.thread.deleteLater)
-        self.tcp_client.tcp_data_received.connect(self.on_tcp_data_received)
-        self.send_tcp_data_signal.connect(self.tcp_client.send)
-        self.thread.start()
+        self._mock_mode = mock_mode
+
+        if not mock_mode:
+            with open('network_config.json', 'r') as f:
+                config = json.load(f)
+            self.set_cpu_affinity(config['CPU_NUM'])
+            self.tcp_client = TCPClient(config['TCP_SERVER_IP'], config['TCP_SERVER_PORT'])
+            self.thread = QThread()
+            self.tcp_client.moveToThread(self.thread)
+            self.thread.started.connect(self.tcp_client.start_connection)
+            self.thread.finished.connect(self.thread.deleteLater)
+            self.tcp_client.tcp_data_received.connect(self.on_tcp_data_received)
+            self.send_tcp_data_signal.connect(self.tcp_client.send)
+            self.thread.start()
+        else:
+            self.tcp_client = None
+            self.thread = None
 
         # Instantiate all sub-windows
         self.base_price_window = BasePriceWindow()
@@ -156,7 +159,8 @@ class MultiWindowGUI(QMainWindow):
         self.show()
 
         # Wire status signals
-        self.tcp_client.connection_status_changed.connect(self._on_tcp_status_changed)
+        if self.tcp_client:
+            self.tcp_client.connection_status_changed.connect(self._on_tcp_status_changed)
         self.execution_window.quoter_toggled.connect(self._on_quoter_status_changed)
         self.execution_window.countdown_updated.connect(self._on_dms_updated)
 
@@ -845,6 +849,8 @@ if __name__ == "__main__":
     from config.theme import DARK_THEME
     from config.fonts import FONT_FAMILY, FONT_SIZE_TABLE_DEFAULT, HINTING
 
+    mock_mode = "--mock" in sys.argv
+
     # Reduce animation/effects overhead for VNC
     os.environ.setdefault("QT_QPA_PLATFORMTHEME", "")
     app = QApplication(sys.argv)
@@ -857,5 +863,11 @@ if __name__ == "__main__":
     font.setHintingPreference(HINTING)
     app.setFont(font)
     app.setStyleSheet(DARK_THEME)
-    gui = MultiWindowGUI()
+    gui = MultiWindowGUI(mock_mode=mock_mode)
+
+    if mock_mode:
+        from mock_data_provider import MockDataProvider
+        mock = MockDataProvider(gui)
+        print("Running in MOCK mode — no server connection")
+
     sys.exit(app.exec())
