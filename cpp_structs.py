@@ -252,6 +252,7 @@ class ExecutorRequestUI(ctypes.LittleEndianStructure):
         ("mOpenQty", ctypes.c_double),
         ("mFilledQty", ctypes.c_double),
         ("mOrderStatus", ctypes.c_uint8),  # Corresponds to OrderStatus enum
+        ("mOrderSide", ctypes.c_uint8),  # Corresponds to side enum
     ]
 
     def unpack(self, data):

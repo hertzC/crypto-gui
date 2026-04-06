@@ -85,6 +85,9 @@ class MultiWindowGUI(QMainWindow):
         self.instruments_info_window.quoter_state_updated.connect(self.execution_window.update_quoter_state)
         self.instruments_info_window.quoter_state_updated.connect(self._on_server_quoter_state)
         self.executor_request_window.cancel_requested.connect(self.send_message_to_router)
+        self.executor_request_window.next_request_id_changed.connect(
+            self.instruments_info_window.set_request_count
+        )
         self.instruments_info_window.tab_change_signal.connect(
             lambda _: self.execution_window.register_activity("option-action")
         )

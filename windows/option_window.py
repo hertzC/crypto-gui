@@ -27,11 +27,13 @@ _logger = logging.getLogger(__name__)
 class OptionTradingWindow(BaseTableWindow):
     tab_change_signal = pyqtSignal(str)
     quoter_state_updated = pyqtSignal(bool)
-    request_count = 0
 
     def _revert_pending_change(self, token: int, field: str, original_value: Any) -> None:
         """Called by PendingChangeTracker on timeout to revert a field."""
         self._update_instrument_field(token, field, original_value)
+
+    def set_request_count(self, request_count: int) -> None:
+        self.request_count = int(request_count)
 
     def handle_mode_toggled(self, token, new_mode):
         """Handle mode toggle from table interaction."""
@@ -134,7 +136,6 @@ class OptionTradingWindow(BaseTableWindow):
             tif,
         )
         self.tab_change_signal.emit(f"executor${"new-order" if tif.lower() == "gtc" else "take-position"}${token_id}${size}${price}${self.request_count}")
-        self.request_count += 1
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
@@ -226,6 +227,7 @@ class OptionTradingWindow(BaseTableWindow):
         self.filtered_data = {}  # Cached filtered data (by delta range)
         self.atm_strikes = {}  # Cached ATM strikes per expiry
         self.futures_info = {}  # Same-expiry future instrument per expiry
+        self.request_count = 0
         self.selected_expiry_dates = set()
         self._pending_expiry_selection = None  # Set by _restore_settings, consumed by add_expiry_dropdown
         self.last_render_updated = 0  # Track last render time separately

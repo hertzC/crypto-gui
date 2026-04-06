@@ -31,6 +31,7 @@ EXECUTOR_REQUEST_FIELD_TYPES = {
     "time": (ValueType.STRING, FontStyle.NONE, None),
     "id": (ValueType.FLOAT, FontStyle.NONE, None),
     "token": (ValueType.FLOAT, FontStyle.NONE, None),
+    "side": (ValueType.STRING, FontStyle.NONE, None),
     "qty": (ValueType.FLOAT, FontStyle.NONE, None),
     "status": (ValueType.STRING, FontStyle.BOLD, None),
     "action": (ValueType.STRING, FontStyle.NONE, None),
@@ -40,6 +41,7 @@ EXECUTOR_REQUEST_COLUMN_CONFIG = [
     ColumnConfig(name="Recv Time", field_type="time", width=100, decimals=0),
     ColumnConfig(name="Request ID", field_type="id", width=90, decimals=0),
     ColumnConfig(name="Token", field_type="token", width=130, decimals=0),
+    ColumnConfig(name="Side", field_type="side", width=80, decimals=0),
     ColumnConfig(name="Open Qty", field_type="qty", width=90, decimals=2),
     ColumnConfig(name="Filled Qty", field_type="qty", width=90, decimals=2),
     ColumnConfig(name="Status", field_type="status", width=180, decimals=0),
@@ -77,6 +79,7 @@ class ExecutorRequestWindow(BaseTableWindow):
     """A window to display the latest executor request state per request id."""
 
     cancel_requested = pyqtSignal(str)
+    next_request_id_changed = pyqtSignal(int)
 
     def __init__(self, parent=None):
         x_pos, y_pos, width, height = get_window_position("executor_request")
@@ -117,8 +120,14 @@ class ExecutorRequestWindow(BaseTableWindow):
     def get_cell_color(self, col_config, value, data_obj, **context):
         return None
 
+    def get_next_request_id(self) -> int:
+        if not self._request_row_by_id:
+            return 0
+        return max(self._request_row_by_id) + 1
+
     def add_request_update(self, request: ExecutorRequestUI) -> None:
         request_id = int(request.mId)
+        side_text = "Buy" if int(request.mOrderSide) == 1 else "Sell"
         recv_time = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
         status_code = int(request.mOrderStatus)
         status_text = _STATUS_TEXT.get(status_code, f"Unknown ({status_code})")
@@ -152,6 +161,11 @@ class ExecutorRequestWindow(BaseTableWindow):
                 int(request.mToken),
                 "token",
                 decimals=decimals_by_name["Token"],
+            ),
+            self.table_widget.create_styled_item(
+                side_text,
+                "side",
+                decimals=decimals_by_name["Side"],
             ),
             self.table_widget.create_styled_item(
                 float(request.mOpenQty),
@@ -197,3 +211,5 @@ class ExecutorRequestWindow(BaseTableWindow):
             last_request_id = self._request_ids_in_order.pop()
             self._request_row_by_id.pop(last_request_id, None)
             self.table_widget.removeRow(self.table_widget.rowCount() - 1)
+
+        self.next_request_id_changed.emit(self.get_next_request_id())
