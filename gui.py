@@ -30,10 +30,11 @@ from windows.risk_window import RiskWindow
 from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
 from windows.execution_window import ExecutionWindow, ActivityEventFilter
+from windows.executor_request_window import ExecutorRequestWindow
 from config.gui_config_manager import get_manager as get_config_manager
 from network.tcp_client import TCPClient
 from network.alert_sender import send_alert
-from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE
+from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE, UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE, ExecutorRequestUI
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
 from widgets.perf_tracker import PerfTracker
 
@@ -68,6 +69,7 @@ class MultiWindowGUI(QMainWindow):
         self.risk_window = RiskWindow()
         self.trade_window = TradeWindow(header_name="Own Trades", window_name="own_trade")
         self.market_trade_window = TradeWindow(header_name="Market Trades", window_name="market_trade")
+        self.executor_request_window = ExecutorRequestWindow()
         self.log_window = LogWindow()
         self.execution_window = ExecutionWindow(
             log_window=self.log_window
@@ -82,6 +84,7 @@ class MultiWindowGUI(QMainWindow):
         self.execution_window.cancel_quotes_requested.connect(self._cancel_pending_quotes)
         self.instruments_info_window.quoter_state_updated.connect(self.execution_window.update_quoter_state)
         self.instruments_info_window.quoter_state_updated.connect(self._on_server_quoter_state)
+        self.executor_request_window.cancel_requested.connect(self.send_message_to_router)
         self.instruments_info_window.tab_change_signal.connect(
             lambda _: self.execution_window.register_activity("option-action")
         )
@@ -235,6 +238,12 @@ class MultiWindowGUI(QMainWindow):
             "Market Trades": {
                 "window": self.market_trade_window,
                 "menu_label": "Market Trades",
+                "safety_critical": False,
+                "show_on_start": True
+            },
+            "Executor Requests": {
+                "window": self.executor_request_window,
+                "menu_label": "Executor Requests",
                 "safety_critical": False,
                 "show_on_start": True
             }
@@ -742,6 +751,7 @@ class MultiWindowGUI(QMainWindow):
             UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE: self._handle_instrument_info,
             UI_MSG_TYPE_TRADE_UPDATE: self._handle_trade_update,
             UI_MSG_TYPE_VOL_FITTING_UPDATE: self._handle_vol_fitting,
+            UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE: self._handle_executor_request,
         }
 
     def _handle_metadata(self, payload: bytes) -> None:
@@ -816,6 +826,11 @@ class MultiWindowGUI(QMainWindow):
             error_fit = float(vol_fitting_expiry.mErrorFit)
             self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted, error_fit=error_fit)
             self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair, error_fit=error_fit)
+
+    def _handle_executor_request(self, payload: bytes) -> None:
+        executor_request = ExecutorRequestUI()
+        executor_request.unpack(payload)
+        self.executor_request_window.add_request_update(executor_request)
 
     def update_metadata(self, metadata: MetadataUI):
         if metadata.mIsSimulation == 1:

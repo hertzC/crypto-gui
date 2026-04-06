@@ -22,6 +22,7 @@ UI_MSG_TYPE_PARAM_UPDATE = 5
 UI_MSG_TYPE_RISK_UPDATE = 6
 UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE = 7
 UI_MSG_TYPE_TRADE_UPDATE = 8
+UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE = 9
 
 QUOTING_TYPE_BASE = 1
 QUOTING_TYPE_JOIN = 2
@@ -233,6 +234,28 @@ class TradeListUI(ctypes.LittleEndianStructure):
     def unpack(self, data):
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
+
+# Enum replacement: OrderStatus
+ORDER_STATUS_ORDER_SENT = 0
+ORDER_STATUS_ORDER_CONFIRMED = 1
+ORDER_STATUS_ORDER_FILLED = 2
+ORDER_STATUS_ORDER_CANCEL_SENT = 3
+ORDER_STATUS_ORDER_CANCEL_CONFIRMED = 4
+ORDER_STATUS_ORDER_REJECTED = 5
+ORDER_STATUS_ORDER_CANCEL_REJECTED = 6
+
+
+class ExecutorRequestUI(ctypes.LittleEndianStructure):
+    _fields_ = [
+        ("mId", ctypes.c_uint32),
+        ("mToken", ctypes.c_uint64),
+        ("mOpenQty", ctypes.c_double),
+        ("mFilledQty", ctypes.c_double),
+        ("mOrderStatus", ctypes.c_uint8),  # Corresponds to OrderStatus enum
+    ]
+
+    def unpack(self, data):
+        ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 # Set UIHeader.size class attribute for backward compatibility
 UIHeader.size = ctypes.sizeof(UIHeader)

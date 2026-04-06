@@ -4,11 +4,12 @@ from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QKeySequence, QShortcut, QColor, QBrush
+from PyQt6.QtGui import QKeySequence, QShortcut, QColor, QBrush, QCursor
 
 from widgets.dropdown_selector import MultiSelectComboBox
 from widgets.range_slider import RangeSlider
 from widgets.option_table_widget import OptionTableWidget
+from widgets.manual_order_sender import ManualOrderSender
 from widgets.base_table_window import BaseTableWindow
 from config.option_window import DEFAULT_COLUMN_PRESET, DERIBIT_COIN_QUANTITY_MULTIPLIERS, FIELD_TYPES, COLUMN_CONFIG, DEFAULT_DELTA_MIN, DEFAULT_DELTA_MAX, USD_MODE_PRICE_DECIMALS, REFRESH_INTERVAL, CONDITIONAL_COLORS, CALCULATED_FIELDS, COLUMN_PRESETS
 from config.palette import (
@@ -26,6 +27,7 @@ _logger = logging.getLogger(__name__)
 class OptionTradingWindow(BaseTableWindow):
     tab_change_signal = pyqtSignal(str)
     quoter_state_updated = pyqtSignal(bool)
+    request_count = 0
 
     def _revert_pending_change(self, token: int, field: str, original_value: Any) -> None:
         """Called by PendingChangeTracker on timeout to revert a field."""
@@ -83,6 +85,56 @@ class OptionTradingWindow(BaseTableWindow):
         action = 'buy' if is_buy else 'sell'
         signal_message = f"ui$trade${action}${token}"
         self.tab_change_signal.emit(signal_message)
+
+    def handle_table_cell_clicked(self, row: int, col: int) -> None:
+        """Open the manual order sender when a position cell is clicked."""
+        header_item = self.table_widget.horizontalHeaderItem(col)
+        if not header_item:
+            return
+
+        col_name = header_item.text()
+        if not col_name.startswith("Pos"):
+            return
+
+        item = self.table_widget.item(row, col)
+        if item is None:
+            return
+
+        token = item.data(Qt.ItemDataRole.UserRole)
+        if token is None:
+            return
+
+        self._show_manual_order_sender(int(token))
+
+    def _show_manual_order_sender(self, token_id: int) -> None:
+        existing_widget = self._manual_order_senders.get(token_id)
+        if existing_widget is not None:
+            existing_widget.show()
+            existing_widget.raise_()
+            existing_widget.activateWindow()
+            return
+
+        sender_widget = ManualOrderSender(token_id=token_id)
+        sender_widget.move(QCursor.pos())
+        sender_widget.send_requested.connect(self.handle_manual_order_send)
+        sender_widget.closed.connect(self._remove_manual_order_sender)
+        self._manual_order_senders[token_id] = sender_widget
+        sender_widget.show()
+
+    def _remove_manual_order_sender(self, token_id: int) -> None:
+        self._manual_order_senders.pop(int(token_id), None)
+
+    def handle_manual_order_send(self, token_id: int, size: float, price: float, tif: str) -> None:
+        """Send the manual order request through the existing UI signal."""
+        _logger.info(
+            "Manual order requested: token=%s size=%s price=%s tif=%s",
+            token_id,
+            size,
+            price,
+            tif,
+        )
+        self.tab_change_signal.emit(f"executor${"new-order" if tif.lower() == "gtc" else "take-position"}${token_id}${size}${price}${self.request_count}")
+        self.request_count += 1
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
@@ -188,6 +240,7 @@ class OptionTradingWindow(BaseTableWindow):
             render_callback=lambda: self._render(force=True),
             parent=self,
         )
+        self._manual_order_senders = {}
         # Track previous tradeable state per token for change logging
         self._prev_tradeable_state = {}
         self._prev_global_trading_on = None
@@ -235,6 +288,7 @@ class OptionTradingWindow(BaseTableWindow):
         self.table_widget.dime_quantity_changed.connect(self.handle_dime_quantity_changed)
         self.table_widget.trade_toggled.connect(self.handle_trade_toggled)
         self.table_widget.trade_action.connect(self.handle_trade_action)
+        self.table_widget.cellClicked.connect(self.handle_table_cell_clicked)
         # Connect itemChanged for direct edits to DimeQ columns
         self.table_widget.itemChanged.connect(self.handle_item_changed)
         self.instrument_info_layout.addWidget(self.table_widget)
@@ -688,6 +742,12 @@ class OptionTradingWindow(BaseTableWindow):
             item.setBackground(cell_color)
         else:
             item.setBackground(QBrush())
+
+        if field_name == "mPositionSize" and source in ("call", "put"):
+            info_obj = call_info if source == "call" else put_info
+            item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
+            item.setToolTip(f"Click to open manual order sender for token {info_obj.mToken}")
+
         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
 
     # ─── Per-row render helpers ───────────────────────────────────────
@@ -733,6 +793,10 @@ class OptionTradingWindow(BaseTableWindow):
             else:
                 item.setBackground(QBrush())
             item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+            if col_config.field_name == "mPositionSize" and col_config.source in ("call", "put"):
+                info_obj = call_info if col_config.source == "call" else put_info
+                item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
+                item.setToolTip(f"Click to open manual order sender for token {info_obj.mToken}")
 
     def _render_option_row(self, index: int, call_info, put_info, strike_price: int,
                            expiry_date: int, visible_columns: list) -> None:
