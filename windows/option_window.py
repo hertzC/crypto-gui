@@ -19,6 +19,7 @@ from config.palette import (
 )
 from widgets.pending_change_tracker import PendingChangeTracker
 from config.gui_config_manager import get_window_position
+from config.instrument_symbol_registry import get_registry as get_symbol_registry
 from cpp_structs import InstrumentInfoExpiryUI
 
 _logger = logging.getLogger(__name__)
@@ -116,7 +117,8 @@ class OptionTradingWindow(BaseTableWindow):
             existing_widget.activateWindow()
             return
 
-        sender_widget = ManualOrderSender(token_id=token_id)
+        sender_widget = ManualOrderSender(token_id=token_id, parent=self)
+        sender_widget.setWindowFlag(Qt.WindowType.Window, True)
         sender_widget.move(QCursor.pos())
         sender_widget.send_requested.connect(self.handle_manual_order_send)
         sender_widget.closed.connect(self._remove_manual_order_sender)
@@ -303,6 +305,18 @@ class OptionTradingWindow(BaseTableWindow):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
         self.apply_column_preset(DEFAULT_COLUMN_PRESET)
+
+        # When the instrument symbol map arrives (once per session), force a
+        # re-render so tooltips pick up the newly available symbols.
+        # NOTE: symbol_map_ready is emitted on the message-parser thread, so
+        # this MUST use QueuedConnection to marshal the render onto the Qt UI
+        # thread. A DirectConnection touches QTableWidget off-thread — which
+        # historically destabilized shutdown badly enough to take the C++
+        # peer down with it.
+        get_symbol_registry().symbol_map_ready.connect(
+            self._on_symbol_map_ready,
+            Qt.ConnectionType.QueuedConnection,
+        )
 
     def create_table_widget(self) -> OptionTableWidget:
         from config.fonts import FONT_SIZE_OPTION_GRID, HEADER_SIZE_OPTION_GRID
@@ -748,7 +762,14 @@ class OptionTradingWindow(BaseTableWindow):
         if field_name == "mPositionSize" and source in ("call", "put"):
             info_obj = call_info if source == "call" else put_info
             item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
-            item.setToolTip(f"Click to open manual order sender for token {info_obj.mToken}")
+            symbol = get_symbol_registry().get(info_obj.mToken)
+            label = symbol if symbol is not None else f"token {info_obj.mToken}"
+            item.setToolTip(f"{label}\nClick to open manual order sender")
+        elif col_name == "Divider":
+            registry = get_symbol_registry()
+            call_sym = registry.get(call_info.mToken) or f"token:{call_info.mToken}"
+            put_sym = registry.get(put_info.mToken) or f"token:{put_info.mToken}"
+            item.setToolTip(f"Call: {call_sym}\nPut:  {put_sym}")
 
         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
 
@@ -798,7 +819,12 @@ class OptionTradingWindow(BaseTableWindow):
             if col_config.field_name == "mPositionSize" and col_config.source in ("call", "put"):
                 info_obj = call_info if col_config.source == "call" else put_info
                 item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
-                item.setToolTip(f"Click to open manual order sender for token {info_obj.mToken}")
+                symbol = get_symbol_registry().get(info_obj.mToken)
+                label = symbol if symbol is not None else f"token {info_obj.mToken}"
+                item.setToolTip(f"{label}\nClick to open manual order sender")
+            elif col_config.name == "Divider":
+                symbol = get_symbol_registry().get(future_info.mToken) or f"token:{future_info.mToken}"
+                item.setToolTip(f"Future: {symbol}")
 
     def _render_option_row(self, index: int, call_info, put_info, strike_price: int,
                            expiry_date: int, visible_columns: list) -> None:
@@ -833,6 +859,10 @@ class OptionTradingWindow(BaseTableWindow):
                                    strike_price, price_multiplier, qty_multiplier, is_atm_strike)
 
     # ─── Main render ──────────────────────────────────────────────────
+
+    def _on_symbol_map_ready(self) -> None:
+        """UI-thread slot: triggered once when the symbol map first arrives."""
+        self._render(force=True)
 
     def _render(self, force: bool = False) -> None:
         """Render the cached filtered data to the table."""

@@ -36,6 +36,8 @@ from network.tcp_client import TCPClient
 from network.alert_sender import send_alert
 from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE, UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE, ExecutorRequestUI
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
+from cpp_structs import UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE, InstrumentSymbolMapUI
+from config.instrument_symbol_registry import get_registry as get_symbol_registry
 from widgets.perf_tracker import PerfTracker
 
 class MultiWindowGUI(QMainWindow):
@@ -755,6 +757,7 @@ class MultiWindowGUI(QMainWindow):
             UI_MSG_TYPE_TRADE_UPDATE: self._handle_trade_update,
             UI_MSG_TYPE_VOL_FITTING_UPDATE: self._handle_vol_fitting,
             UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE: self._handle_executor_request,
+            UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE: self._handle_instrument_symbol_map,
         }
 
     def _handle_metadata(self, payload: bytes) -> None:
@@ -834,6 +837,11 @@ class MultiWindowGUI(QMainWindow):
         executor_request = ExecutorRequestUI()
         executor_request.unpack(payload)
         self.executor_request_window.add_request_update(executor_request)
+
+    def _handle_instrument_symbol_map(self, payload: bytes) -> None:
+        symbol_map = InstrumentSymbolMapUI()
+        symbol_map.unpack(payload)
+        get_symbol_registry().update(symbol_map)
 
     def update_metadata(self, metadata: MetadataUI):
         if metadata.mIsSimulation == 1:
