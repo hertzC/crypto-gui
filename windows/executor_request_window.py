@@ -22,6 +22,7 @@ from cpp_structs import (
     ORDER_STATUS_ORDER_FILLED,
     ORDER_STATUS_ORDER_REJECTED,
     ORDER_STATUS_ORDER_SENT,
+    ORDER_STATUS_TWAP_EXECUTOR_UPDATE,
 )
 from widgets.base_table_window import BaseTableWindow
 from widgets.copyable_table_widget import CopyableTableWidget
@@ -33,6 +34,8 @@ EXECUTOR_REQUEST_FIELD_TYPES = {
     "token": (ValueType.FLOAT, FontStyle.NONE, None),
     "side": (ValueType.STRING, FontStyle.NONE, None),
     "qty": (ValueType.FLOAT, FontStyle.NONE, None),
+    "seconds": (ValueType.FLOAT, FontStyle.NONE, None),
+    "price": (ValueType.FLOAT, FontStyle.NONE, None),
     "status": (ValueType.STRING, FontStyle.BOLD, None),
     "action": (ValueType.STRING, FontStyle.NONE, None),
 }
@@ -52,7 +55,24 @@ EXECUTOR_REQUEST_COLUMN_CONFIG = apply_width_overrides(
     "executor_request",
 )
 
+TWAP_EXECUTOR_COLUMN_CONFIG = [
+    ColumnConfig(name="Recv Time", field_type="time", width=100, decimals=0),
+    ColumnConfig(name="Group ID", field_type="id", width=90, decimals=0),
+    ColumnConfig(name="Token", field_type="token", width=130, decimals=0),
+    ColumnConfig(name="Side", field_type="side", width=80, decimals=0),
+    ColumnConfig(name="Open Qty", field_type="qty", width=90, decimals=2),
+    ColumnConfig(name="Filled Qty", field_type="qty", width=90, decimals=2),
+    ColumnConfig(name="Seconds Remaining", field_type="seconds", width=130, decimals=0),
+    ColumnConfig(name="Average Fill Price", field_type="price", width=130, decimals=4),
+    ColumnConfig(name="Status", field_type="status", width=180, decimals=0),
+]
+
 MAX_EXECUTOR_REQUEST_ROWS = 5000
+TWAP_EXECUTOR_UPDATE_STATUS = int(
+    ORDER_STATUS_TWAP_EXECUTOR_UPDATE[0]
+    if isinstance(ORDER_STATUS_TWAP_EXECUTOR_UPDATE, tuple)
+    else ORDER_STATUS_TWAP_EXECUTOR_UPDATE
+)
 
 _STATUS_TEXT = {
     ORDER_STATUS_ORDER_SENT: "Order Placed",
@@ -62,6 +82,7 @@ _STATUS_TEXT = {
     ORDER_STATUS_ORDER_CANCEL_CONFIRMED: "Cancel Confirmed",
     ORDER_STATUS_ORDER_REJECTED: "Order Rejected",
     ORDER_STATUS_ORDER_CANCEL_REJECTED: "Cancel Rejected",
+    TWAP_EXECUTOR_UPDATE_STATUS: "TWAP Executor Update",
 }
 
 _STATUS_COLOR = {
@@ -72,6 +93,7 @@ _STATUS_COLOR = {
     ORDER_STATUS_ORDER_CANCEL_CONFIRMED: QColor(190, 190, 190),
     ORDER_STATUS_ORDER_REJECTED: QColor(255, 110, 110),
     ORDER_STATUS_ORDER_CANCEL_REJECTED: QColor(255, 110, 110),
+    TWAP_EXECUTOR_UPDATE_STATUS: QColor(200, 150, 255),
 }
 
 
@@ -94,6 +116,8 @@ class ExecutorRequestWindow(BaseTableWindow):
         self.setLayout(self.request_layout)
         self._request_row_by_id: dict[int, int] = {}
         self._request_ids_in_order: list[int] = []
+        self._twap_row_by_key: dict[tuple[int, int], int] = {}
+        self._twap_row_keys_in_order: list[tuple[int, int]] = []
 
         self.label = QLabel("<b>Executor requests (latest state per request, newest at the top):</b>")
         self.request_layout.addWidget(self.label)
@@ -108,9 +132,30 @@ class ExecutorRequestWindow(BaseTableWindow):
         self.table_widget.setSortingEnabled(False)
         self.request_layout.addWidget(self.table_widget)
 
+        self.twap_label = QLabel(
+            "<b>TWAP executor updates (latest state per instrument, grouped by request id):</b>"
+        )
+        self.request_layout.addWidget(self.twap_label)
+
+        self.twap_table_widget = self.create_twap_table_widget()
+        self.twap_table_widget.verticalHeader().setVisible(False)
+        self.twap_table_widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.twap_table_widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.twap_table_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.twap_table_widget.setAlternatingRowColors(True)
+        self.twap_table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.twap_table_widget.setSortingEnabled(False)
+        self.request_layout.addWidget(self.twap_table_widget)
+
     def create_table_widget(self) -> CopyableTableWidget:
         return CopyableTableWidget(
             column_config=EXECUTOR_REQUEST_COLUMN_CONFIG,
+            field_types=EXECUTOR_REQUEST_FIELD_TYPES,
+        )
+
+    def create_twap_table_widget(self) -> CopyableTableWidget:
+        return CopyableTableWidget(
+            column_config=TWAP_EXECUTOR_COLUMN_CONFIG,
             field_types=EXECUTOR_REQUEST_FIELD_TYPES,
         )
 
@@ -125,13 +170,25 @@ class ExecutorRequestWindow(BaseTableWindow):
             return 0
         return max(self._request_row_by_id) + 1
 
-    def add_request_update(self, request: ExecutorRequestUI) -> None:
-        request_id = int(request.mId)
-        side_text = "Buy" if int(request.mOrderSide) == 1 else "Sell"
-        recv_time = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+    @staticmethod
+    def _get_side_text(request: ExecutorRequestUI) -> str:
+        return "Buy" if int(request.mOrderSide) == 1 else "Sell"
+
+    @staticmethod
+    def _get_status_details(request: ExecutorRequestUI) -> tuple[int, str, QColor | None]:
         status_code = int(request.mOrderStatus)
         status_text = _STATUS_TEXT.get(status_code, f"Unknown ({status_code})")
         status_color = _STATUS_COLOR.get(status_code)
+        return status_code, status_text, status_color
+
+    def add_request_update(self, request: ExecutorRequestUI) -> None:
+        request_id = int(request.mId)
+        side_text = self._get_side_text(request)
+        recv_time = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+        status_code, status_text, status_color = self._get_status_details(request)
+        if status_code == TWAP_EXECUTOR_UPDATE_STATUS:
+            self._add_twap_update(request, recv_time, side_text, status_text, status_color)
+            return
         decimals_by_name = {
             col.name: col.decimals or 0 for col in EXECUTOR_REQUEST_COLUMN_CONFIG
         }
@@ -213,3 +270,97 @@ class ExecutorRequestWindow(BaseTableWindow):
             self.table_widget.removeRow(self.table_widget.rowCount() - 1)
 
         self.next_request_id_changed.emit(self.get_next_request_id())
+
+    def _add_twap_update(
+        self,
+        request: ExecutorRequestUI,
+        recv_time: str,
+        side_text: str,
+        status_text: str,
+        status_color: QColor | None,
+    ) -> None:
+        request_id = int(request.mId)
+        token = int(request.mToken)
+        row_key = (request_id, token)
+        decimals_by_name = {
+            col.name: col.decimals or 0 for col in TWAP_EXECUTOR_COLUMN_CONFIG
+        }
+        row_idx = self._twap_row_by_key.get(row_key)
+
+        if row_idx is None:
+            insert_row = self._get_twap_insert_row(request_id)
+            self.twap_table_widget.insertRow(insert_row)
+            self._twap_row_keys_in_order.insert(insert_row, row_key)
+            self._twap_row_by_key = {
+                existing_key: existing_row + 1 if existing_row >= insert_row else existing_row
+                for existing_key, existing_row in self._twap_row_by_key.items()
+            }
+            self._twap_row_by_key[row_key] = insert_row
+            row_idx = insert_row
+
+        items = [
+            self.twap_table_widget.create_styled_item(
+                recv_time,
+                "time",
+                decimals=decimals_by_name["Recv Time"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                request_id,
+                "id",
+                decimals=decimals_by_name["Group ID"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                token,
+                "token",
+                decimals=decimals_by_name["Token"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                side_text,
+                "side",
+                decimals=decimals_by_name["Side"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                float(request.mOpenQty),
+                "qty",
+                decimals=decimals_by_name["Open Qty"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                float(request.mFilledQty),
+                "qty",
+                decimals=decimals_by_name["Filled Qty"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                int(request.mSecondsRemaining),
+                "seconds",
+                decimals=decimals_by_name["Seconds Remaining"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                float(request.mAverageFillPrice),
+                "price",
+                decimals=decimals_by_name["Average Fill Price"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                status_text,
+                "status",
+                decimals=decimals_by_name["Status"],
+            ),
+        ]
+
+        if status_color is not None:
+            items[-1].setForeground(status_color)
+
+        for col_idx, item in enumerate(items):
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.twap_table_widget.setItem(row_idx, col_idx, item)
+
+        while self.twap_table_widget.rowCount() > MAX_EXECUTOR_REQUEST_ROWS:
+            last_row_key = self._twap_row_keys_in_order.pop()
+            self._twap_row_by_key.pop(last_row_key, None)
+            self.twap_table_widget.removeRow(self.twap_table_widget.rowCount() - 1)
+
+    def _get_twap_insert_row(self, request_id: int) -> int:
+        insert_row = 0
+        for row_idx, (existing_request_id, _existing_token) in enumerate(self._twap_row_keys_in_order):
+            if existing_request_id == request_id:
+                insert_row = row_idx + 1
+        return insert_row
