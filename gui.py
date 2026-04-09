@@ -31,12 +31,29 @@ from windows.trade_window import TradeWindow
 from windows.log_window import LogWindow
 from windows.execution_window import ExecutionWindow, ActivityEventFilter
 from windows.executor_request_window import ExecutorRequestWindow
+from windows.twap_executor_window import TwapExecutorWindow
 from config.gui_config_manager import get_manager as get_config_manager
 from network.tcp_client import TCPClient
 from network.alert_sender import send_alert
-from cpp_structs import UIHeader, UI_MSG_TYPE_METADATA_UPDATE, MetadataUI, BasePriceUI, RiskUpdateUI, ParamUpdateUI, UI_MSG_TYPE_BASE_PRICE_UPDATE, UI_MSG_TYPE_RISK_UPDATE, UI_MSG_TYPE_PARAM_UPDATE, UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE, InstrumentInfoExpiryUI, UI_MSG_TYPE_VOL_FITTING_UPDATE, UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE, ExecutorRequestUI
+from cpp_structs import (
+    UIHeader,
+    UI_MSG_TYPE_METADATA_UPDATE,
+    MetadataUI,
+    BasePriceUI,
+    RiskUpdateUI,
+    ParamUpdateUI,
+    UI_MSG_TYPE_BASE_PRICE_UPDATE,
+    UI_MSG_TYPE_RISK_UPDATE,
+    UI_MSG_TYPE_PARAM_UPDATE,
+    UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE,
+    UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE,
+    InstrumentInfoExpiryUI,
+    InstrumentSymbolMapUI,
+    UI_MSG_TYPE_VOL_FITTING_UPDATE,
+    UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE,
+    ExecutorRequestUI,
+)
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
-from cpp_structs import UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE, InstrumentSymbolMapUI
 from config.instrument_symbol_registry import get_registry as get_symbol_registry
 from widgets.perf_tracker import PerfTracker
 
@@ -72,10 +89,12 @@ class MultiWindowGUI(QMainWindow):
         self.trade_window = TradeWindow(header_name="Own Trades", window_name="own_trade")
         self.market_trade_window = TradeWindow(header_name="Market Trades", window_name="market_trade")
         self.executor_request_window = ExecutorRequestWindow()
+        self.twap_executor_window = TwapExecutorWindow()
         self.log_window = LogWindow()
         self.execution_window = ExecutionWindow(
             log_window=self.log_window
         )
+        self._next_request_id = 0
 
         self.activity_event_filter = ActivityEventFilter()
         QApplication.instance().installEventFilter(self.activity_event_filter)
@@ -87,9 +106,12 @@ class MultiWindowGUI(QMainWindow):
         self.instruments_info_window.quoter_state_updated.connect(self.execution_window.update_quoter_state)
         self.instruments_info_window.quoter_state_updated.connect(self._on_server_quoter_state)
         self.executor_request_window.cancel_requested.connect(self.send_message_to_router)
-        self.executor_request_window.next_request_id_changed.connect(
-            self.instruments_info_window.set_request_count
+        self.executor_request_window.next_request_id_changed.connect(self._sync_next_request_id)
+        self.twap_executor_window.send_requested.connect(self.send_message_to_router)
+        self.twap_executor_window.send_requested.connect(
+            lambda _: self.execution_window.register_activity("twap-request")
         )
+        self._sync_next_request_id(0)
         self.instruments_info_window.tab_change_signal.connect(
             lambda _: self.execution_window.register_activity("option-action")
         )
@@ -251,6 +273,12 @@ class MultiWindowGUI(QMainWindow):
                 "menu_label": "Executor Requests",
                 "safety_critical": False,
                 "show_on_start": True
+            },
+            "TWAP Executor": {
+                "window": self.twap_executor_window,
+                "menu_label": "TWAP Executor",
+                "safety_critical": False,
+                "show_on_start": False
             }
         }
         self._window_by_obj = {
@@ -755,7 +783,36 @@ class MultiWindowGUI(QMainWindow):
         })
 
     def send_message_to_router(self, message):
+        self._reserve_request_id_from_message(message)
         self.send_tcp_data_signal.emit(message)
+
+    def _sync_next_request_id(self, next_request_id: int) -> None:
+        self._next_request_id = max(self._next_request_id, int(next_request_id))
+        self.instruments_info_window.set_request_count(self._next_request_id)
+        self.twap_executor_window.set_request_id(self._next_request_id)
+
+    def _reserve_request_id_from_message(self, message: str) -> None:
+        if not isinstance(message, str):
+            return
+
+        parts = message.split("$")
+        if len(parts) < 2 or parts[0] != "executor":
+            return
+
+        action = parts[1]
+        request_id = None
+        if action in {"new-order", "take-position"} and len(parts) >= 6:
+            request_id = parts[-1]
+        elif action == "twap-executor" and len(parts) >= 4:
+            request_id = parts[3]
+
+        if request_id is None:
+            return
+
+        try:
+            self._sync_next_request_id(int(request_id) + 1)
+        except ValueError:
+            return
 
     def _on_tcp_status_changed(self, connected: bool):
         from config.fonts import FONT_SIZE_STATUS_LABEL
@@ -859,10 +916,10 @@ class MultiWindowGUI(QMainWindow):
             UI_MSG_TYPE_RISK_UPDATE: self._handle_risk_update,
             UI_MSG_TYPE_PARAM_UPDATE: self._handle_param_update,
             UI_MSG_TYPE_INSTRUMENT_INFO_UPDATE: self._handle_instrument_info,
+            UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE: self._handle_instrument_symbol_map,
             UI_MSG_TYPE_TRADE_UPDATE: self._handle_trade_update,
             UI_MSG_TYPE_VOL_FITTING_UPDATE: self._handle_vol_fitting,
             UI_MSG_TYPE_EXECUTOR_REQUEST_UPDATE: self._handle_executor_request,
-            UI_MSG_TYPE_INSTRUMENT_SYMBOL_MAP_UPDATE: self._handle_instrument_symbol_map,
         }
 
     def _handle_metadata(self, payload: bytes) -> None:
@@ -949,7 +1006,11 @@ class MultiWindowGUI(QMainWindow):
     def _handle_instrument_symbol_map(self, payload: bytes) -> None:
         symbol_map = InstrumentSymbolMapUI()
         symbol_map.unpack(payload)
+        # Publish to the global registry (used by option window tooltips
+        # and the manual order sender) AND to the TWAP executor window's
+        # local cache. Both consumers need the same map.
         get_symbol_registry().update(symbol_map)
+        self.twap_executor_window.update_symbol_map(symbol_map)
 
     def update_metadata(self, metadata: MetadataUI):
         if metadata.mIsSimulation == 1:

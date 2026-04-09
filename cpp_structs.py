@@ -243,6 +243,7 @@ ORDER_STATUS_ORDER_CANCEL_SENT = 3
 ORDER_STATUS_ORDER_CANCEL_CONFIRMED = 4
 ORDER_STATUS_ORDER_REJECTED = 5
 ORDER_STATUS_ORDER_CANCEL_REJECTED = 6
+ORDER_STATUS_TWAP_EXECUTOR_UPDATE = 7,
 
 
 class ExecutorRequestUI(ctypes.LittleEndianStructure):
@@ -253,6 +254,8 @@ class ExecutorRequestUI(ctypes.LittleEndianStructure):
         ("mFilledQty", ctypes.c_double),
         ("mOrderStatus", ctypes.c_uint8),  # Corresponds to OrderStatus enum
         ("mOrderSide", ctypes.c_uint8),  # Corresponds to side enum
+        ("mSecondsRemaining", ctypes.c_int32),
+        ("mAverageFillPrice", ctypes.c_double),
     ]
 
     def unpack(self, data):
