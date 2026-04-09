@@ -278,8 +278,10 @@ class ParameterWindow(BaseTableWindow):
         self.parameter_changed_signal.emit(message)
 
     def repaint_all(self, params, full_rebuild=False):
-        if not full_rebuild and not self._render_throttler.should_render():
-            return
+        # Only throttle full rebuilds — those touch every cell and are
+        # cheap to coalesce. Targeted single-cell updates (not full_rebuild)
+        # must always run, otherwise batch param edits silently lose all
+        # echoes after the first within the throttle window.
 
         for param_name, param_value in params.items():
             # Check if it's a vol retreat param (per expiry)

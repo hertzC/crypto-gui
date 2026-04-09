@@ -87,6 +87,12 @@ class CopyableTableWidget(QTableWidget):
         self.viewport().setAutoFillBackground(False)
         self.setAutoScroll(False)
 
+        # Stash the column config so subclasses can look up per-column
+        # field_type / decimals when re-formatting cells (e.g. after a
+        # batch edit). Stored as the original list — order matches column
+        # index, so column_config[col_idx] is the descriptor for that col.
+        self.column_config = column_config or []
+
         # Configure column widths and tooltips if configuration is provided
         if column_config:
             self._configure_columns(column_config)

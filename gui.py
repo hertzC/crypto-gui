@@ -885,8 +885,11 @@ class MultiWindowGUI(QMainWindow):
         self.risk_window.update_risk(risk_update)
 
     def _handle_param_update(self, payload: bytes) -> None:
-        if not self._should_process(UI_MSG_TYPE_PARAM_UPDATE):
-            return
+        # No throttle here: param updates are user-initiated and low
+        # frequency, and a batch parameter edit (e.g. setting one value
+        # across N expiries) emits N PARAM_UPDATE acks back-to-back.
+        # Throttling at 1s would silently drop all but the first echo,
+        # leaving the displayed table out of sync with the server.
         param_update = ParamUpdateUI()
         param_update.unpack(payload)
         self.parameter_window.update_param_update(param_update)
