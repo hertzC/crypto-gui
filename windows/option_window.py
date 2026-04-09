@@ -137,7 +137,10 @@ class OptionTradingWindow(BaseTableWindow):
             price,
             tif,
         )
-        self.tab_change_signal.emit(f"executor${"new-order" if tif.lower() == "gtc" else "take-position"}${token_id}${size}${price}${self.request_count}")
+        action = "new-order" if tif.lower() == "gtc" else "take-position"
+        self.tab_change_signal.emit(
+            f"executor${action}${token_id}${size}${price}${self.request_count}"
+        )
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
