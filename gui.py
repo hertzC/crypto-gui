@@ -54,6 +54,7 @@ from cpp_structs import (
     ExecutorRequestUI,
 )
 from cpp_structs import VolFittingUI, TradeListUI, UI_MSG_TYPE_TRADE_UPDATE
+from config.instrument_symbol_registry import get_registry as get_symbol_registry
 from widgets.perf_tracker import PerfTracker
 
 class MultiWindowGUI(QMainWindow):
@@ -297,13 +298,23 @@ class MultiWindowGUI(QMainWindow):
         preview_action.triggered.connect(self._on_view_defaults)
         config_menu.addAction(preview_action)
 
-        # View menu
+        # View menu — each entry is checkable. Triggering an *unchecked*
+        # entry opens the window; triggering an *already-checked* entry
+        # brings it to front (instead of closing it). To close a window,
+        # use its own close button or Alt+F4. This matches the trader's
+        # mental model: clicking a window in the menu means "I want to
+        # see this window", not "toggle it".
         view_menu = self.menuBar().addMenu("View")
         for name, entry in self._window_registry.items():
             action = QAction(entry["menu_label"], self)
             action.setCheckable(True)
             action.setChecked(entry["show_on_start"])
-            action.toggled.connect(lambda checked, window_name=name: self._on_window_action_toggled(window_name, checked))
+            # Use triggered (fires on user click only) instead of toggled
+            # (which also fires on programmatic setChecked) so we can
+            # decide whether to close or surface based on prior state.
+            action.triggered.connect(
+                lambda checked, window_name=name: self._on_view_action_triggered(window_name)
+            )
             view_menu.addAction(action)
             entry["action"] = action
 
@@ -317,15 +328,66 @@ class MultiWindowGUI(QMainWindow):
             )
 
     def _show_initial_windows(self):
+        shown_groups: set[int] = set()
         for name, entry in self._window_registry.items():
-            if entry["show_on_start"]:
-                self._show_window(name)
+            if not entry["show_on_start"]:
+                continue
+            window = entry["window"]
+            # If this window has been placed inside a tab group during
+            # restore, show the group (once) instead of the individual tab
+            # content. Calling show() on a non-current QTabWidget child
+            # bypasses the tab system's clipping and causes both tabs'
+            # contents to render in the same area until the user manually
+            # clicks a tab — the layouts visibly mix at startup.
+            group = self._get_live_group(window)
+            if group is not None:
+                gid = id(group)
+                if gid not in shown_groups:
+                    group.show()
+                    group.raise_()
+                    group.activateWindow()
+                    shown_groups.add(gid)
+                continue
+            self._show_window(name)
 
     def _on_window_action_toggled(self, window_name: str, is_checked: bool):
         if is_checked:
             self._show_window(window_name)
         else:
             self._handle_window_close_request(window_name, source="menu")
+
+    def _on_view_action_triggered(self, window_name: str) -> None:
+        """Single-action handler for the View menu.
+
+        - If the window was hidden (now newly checked) → show it.
+        - If the window was already visible (user clicked an already-checked
+          entry, which Qt then unchecks automatically) → bring it to front
+          AND restore the checked state, so the menu stays accurate.
+        """
+        entry = self._window_registry.get(window_name)
+        if not entry:
+            return
+        action = entry.get("action")
+        window = entry["window"]
+
+        # Was the window visible before this click? If yes, this triggered
+        # action just unchecked it — surface instead and restore the check.
+        # Use the live group's visibility if the window is tab-grouped.
+        group = self._get_live_group(window)
+        was_visible = (group.isVisible() if group is not None else window.isVisible())
+
+        if was_visible:
+            self._bring_window_to_front(window_name)
+            if action is not None:
+                action.blockSignals(True)
+                action.setChecked(True)
+                action.blockSignals(False)
+        else:
+            self._show_window(window_name)
+            if action is not None:
+                action.blockSignals(True)
+                action.setChecked(True)
+                action.blockSignals(False)
 
     def _show_window(self, window_name: str):
         entry = self._window_registry.get(window_name)
@@ -336,6 +398,50 @@ class MultiWindowGUI(QMainWindow):
         window.raise_()
         window.activateWindow()
         self._log_window_event(f"Window opened: {window_name}")
+
+    def _bring_window_to_front(self, window_name: str) -> None:
+        """Surface a window that may be hidden behind others or buried in a tab.
+
+        Handles three cases:
+        1. Window is standalone and visible → raise + activate.
+        2. Window is inside a TabGroupWindow → raise the group, select its tab.
+        3. Window is hidden (closed) → show it (and re-check the view action).
+        """
+        entry = self._window_registry.get(window_name)
+        if not entry:
+            return
+        window = entry["window"]
+
+        group = self._get_live_group(window)
+        if group is not None:
+            # Tab-grouped: focus the group, then switch to this tab.
+            group.show()
+            tab_widget = getattr(group, "_tab_widget", None)
+            if tab_widget is not None:
+                for i in range(tab_widget.count()):
+                    if tab_widget.widget(i) is window:
+                        tab_widget.setCurrentIndex(i)
+                        break
+            group.raise_()
+            group.activateWindow()
+        else:
+            if not window.isVisible():
+                # Closed — reopen and keep the View menu checkbox in sync.
+                self._show_window(window_name)
+                action = entry.get("action")
+                if action:
+                    action.blockSignals(True)
+                    action.setChecked(True)
+                    action.blockSignals(False)
+                return
+            # Minimized or behind another window.
+            window.setWindowState(
+                (window.windowState() & ~Qt.WindowState.WindowMinimized)
+                | Qt.WindowState.WindowActive
+            )
+            window.show()
+            window.raise_()
+            window.activateWindow()
 
     def _handle_window_close_request(self, window_name: str, source: str):
         entry = self._window_registry.get(window_name)
@@ -836,8 +942,11 @@ class MultiWindowGUI(QMainWindow):
         self.risk_window.update_risk(risk_update)
 
     def _handle_param_update(self, payload: bytes) -> None:
-        if not self._should_process(UI_MSG_TYPE_PARAM_UPDATE):
-            return
+        # No throttle here: param updates are user-initiated and low
+        # frequency, and a batch parameter edit (e.g. setting one value
+        # across N expiries) emits N PARAM_UPDATE acks back-to-back.
+        # Throttling at 1s would silently drop all but the first echo,
+        # leaving the displayed table out of sync with the server.
         param_update = ParamUpdateUI()
         param_update.unpack(payload)
         self.parameter_window.update_param_update(param_update)
@@ -866,11 +975,6 @@ class MultiWindowGUI(QMainWindow):
         )
         self._perf_label.setText(self._perf.summary())
 
-    def _handle_instrument_symbol_map(self, payload: bytes) -> None:
-        symbol_map = InstrumentSymbolMapUI()
-        symbol_map.unpack(payload)
-        self.twap_executor_window.update_symbol_map(symbol_map)
-
     def _handle_trade_update(self, payload: bytes) -> None:
         trade_list = TradeListUI()
         trade_list.unpack(payload)
@@ -898,6 +1002,15 @@ class MultiWindowGUI(QMainWindow):
         executor_request = ExecutorRequestUI()
         executor_request.unpack(payload)
         self.executor_request_window.add_request_update(executor_request)
+
+    def _handle_instrument_symbol_map(self, payload: bytes) -> None:
+        symbol_map = InstrumentSymbolMapUI()
+        symbol_map.unpack(payload)
+        # Publish to the global registry (used by option window tooltips
+        # and the manual order sender) AND to the TWAP executor window's
+        # local cache. Both consumers need the same map.
+        get_symbol_registry().update(symbol_map)
+        self.twap_executor_window.update_symbol_map(symbol_map)
 
     def update_metadata(self, metadata: MetadataUI):
         if metadata.mIsSimulation == 1:

@@ -47,7 +47,7 @@ class ParameterWindow(BaseTableWindow):
         vol_retreat_label = QLabel("Risk Reference Size (per Expiry). Larger size => smaller risk adjustment")
         vol_retreat_label.setWordWrap(True)
         self.parameter_layout.addWidget(vol_retreat_label)
-        vol_retreat_hint = QLabel("Shift+Click cells, type value, Enter to apply")
+        vol_retreat_hint = QLabel("Click cells to select, type value, Enter to apply")
         vol_retreat_hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
         self.parameter_layout.addWidget(vol_retreat_hint)
 
@@ -278,8 +278,10 @@ class ParameterWindow(BaseTableWindow):
         self.parameter_changed_signal.emit(message)
 
     def repaint_all(self, params, full_rebuild=False):
-        if not full_rebuild and not self._render_throttler.should_render():
-            return
+        # Only throttle full rebuilds — those touch every cell and are
+        # cheap to coalesce. Targeted single-cell updates (not full_rebuild)
+        # must always run, otherwise batch param edits silently lose all
+        # echoes after the first within the throttle window.
 
         for param_name, param_value in params.items():
             # Check if it's a vol retreat param (per expiry)

@@ -25,6 +25,11 @@ class ParameterTableWidget(CopyableTableWidget):
 
     def __init__(self, parent=None, **kwargs):
         super().__init__(parent=parent, **kwargs)
+        # Use MultiSelection so a plain left-click toggles a cell into the
+        # selection without requiring Shift or Ctrl. Lets traders pick
+        # several scattered cells and apply one value to all of them.
+        from PyQt6.QtWidgets import QTableWidget
+        self.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
         # Input buffer for direct value entry
         self.input_buffer = ""
         # Column indices that are editable (value columns, not expiry)
@@ -37,6 +42,35 @@ class ParameterTableWidget(CopyableTableWidget):
     def set_editable_columns(self, columns: set):
         """Set which column indices are editable for batch updates."""
         self.editable_columns = columns
+
+    def mousePressEvent(self, event):
+        """Start a fresh selection on each new mouse press unless the user
+        is explicitly extending it with Ctrl (toggle) or Shift (range).
+
+        With MultiSelection mode, Qt would otherwise *add* the new
+        click/drag to whatever was already selected — so a trader who
+        drag-selected one block of cells, applied a value, then started
+        another drag elsewhere, would end up with both blocks selected
+        and accidentally re-update the old ones.
+        """
+        from PyQt6.QtCore import Qt
+        modifiers = event.modifiers()
+        if not (modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)):
+            self.clearSelection()
+        super().mousePressEvent(event)
+
+    def _format_value_for_column(self, value: float, col_idx: int) -> str:
+        """Format a numeric value using the target column's field_type and
+        decimal config, falling back to ``str(value)`` if no config exists.
+        """
+        if col_idx < 0 or col_idx >= len(self.column_config):
+            return str(value)
+        col_config = self.column_config[col_idx]
+        field_type = getattr(col_config, "field_type", None)
+        decimals = getattr(col_config, "decimals", None) or 0
+        if field_type is None:
+            return str(value)
+        return self.format_cell_value(value, field_type, decimals=decimals)
 
     def _save_original(self, item):
         """Save original cell state before typing starts."""
@@ -100,7 +134,7 @@ class ParameterTableWidget(CopyableTableWidget):
             if self.input_buffer:
                 try:
                     # Validate it's a number
-                    float(self.input_buffer)
+                    float_val = float(self.input_buffer)
                     new_val = self.input_buffer
 
                     target_cells = editable_cells if len(editable_cells) > 1 else [(current_row, current_col)]
@@ -109,14 +143,22 @@ class ParameterTableWidget(CopyableTableWidget):
                     for row, col in target_cells:
                         cell_item = self.item(row, col)
                         if cell_item:
-                            cell_item.setText(new_val)
+                            # Re-format using the column's own field_type
+                            # and decimals so the displayed value matches
+                            # the rest of the column instead of the raw
+                            # input string ("2.1" vs "2.10").
+                            display_text = self._format_value_for_column(float_val, col)
+                            cell_item.setText(display_text)
                             # Restore background color
                             if self._original_bg is not None:
                                 cell_item.setBackground(self._original_bg)
                             self.value_changed.emit(row, col, new_val)
 
-                    # Clear buffer
+                    # Clear buffer and selection. Without clearing the
+                    # selection, the next batch edit would unintentionally
+                    # re-update these cells alongside the newly clicked ones.
                     self.input_buffer = ""
+                    self.clearSelection()
                 except ValueError:
                     print(f"Invalid parameter input: {self.input_buffer}")
                     self._restore_original(item)

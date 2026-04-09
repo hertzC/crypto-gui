@@ -16,8 +16,9 @@ from PyQt6.QtCore import QTimer, QObject
 
 from cpp_structs import (
     BasePriceUI, InstrumentInfoExpiryUI, VolFittingUI, RiskUpdateUI,
-    MetadataUI, TradeListUI, ParamUpdateUI,
+    MetadataUI, TradeListUI, ParamUpdateUI, InstrumentSymbolMapUI,
 )
+from config.instrument_symbol_registry import get_registry as get_symbol_registry
 
 
 # ── Configuration ─────────────────────────────────────────────────
@@ -40,6 +41,7 @@ class MockDataProvider(QObject):
 
         # Send metadata first (expiries, params)
         self._send_metadata()
+        self._send_instrument_symbol_map()
 
         # Start periodic updates
         self._timer = QTimer(self)
@@ -108,6 +110,38 @@ class MockDataProvider(QObject):
 
         metadata.mParamCount = param_idx
         self._gui.update_metadata(metadata)
+
+    # ─── Instrument Symbol Map ────────────────────────────────────
+
+    def _send_instrument_symbol_map(self) -> None:
+        """Emit a fake symbol map matching the token scheme used for instruments."""
+        symbol_map = InstrumentSymbolMapUI()
+        idx = 0
+        for exp in EXPIRIES:
+            # Future token = expiry * 1000 (see _send_instrument_info)
+            fut_token = exp * 1000
+            fut_symbol = f"BTC-{exp}-FUT".encode("ascii")[:24]
+            symbol_map.mInstrumentSymbolMap[idx].mToken = fut_token
+            symbol_map.mInstrumentSymbolMap[idx].mSymbol = fut_symbol
+            idx += 1
+
+            # Options — mirror token arithmetic in _send_instrument_info
+            half = STRIKES_PER_EXPIRY // 2
+            forward = self._spot
+            atm_strike = round(forward / STRIKE_SPACING) * STRIKE_SPACING
+            for strike_offset in range(-half, half):
+                strike = atm_strike + strike_offset * STRIKE_SPACING
+                for is_call in (1, 0):
+                    token = exp * 1000 + abs(strike_offset) * 2 + (1 - is_call) + 1
+                    side = "C" if is_call else "P"
+                    sym = f"BTC-{exp}-{int(strike)}-{side}".encode("ascii")[:24]
+                    if idx >= 2000:
+                        break
+                    symbol_map.mInstrumentSymbolMap[idx].mToken = token
+                    symbol_map.mInstrumentSymbolMap[idx].mSymbol = sym
+                    idx += 1
+        symbol_map.mCount = idx
+        get_symbol_registry().update(symbol_map)
 
     # ─── Base Price ───────────────────────────────────────────────
 

@@ -43,7 +43,7 @@ class WidthParameterWindow(BaseTableWindow):
         label = QLabel("Width Parameters (per Expiry):")
         label.setWordWrap(True)
         self.main_layout.addWidget(label)
-        hint = QLabel("Shift+Click cells, type value, Enter to apply")
+        hint = QLabel("Click cells to select, type value, Enter to apply")
         hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
         self.main_layout.addWidget(hint)
 

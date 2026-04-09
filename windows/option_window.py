@@ -19,6 +19,7 @@ from config.palette import (
 )
 from widgets.pending_change_tracker import PendingChangeTracker
 from config.gui_config_manager import get_window_position
+from config.instrument_symbol_registry import get_registry as get_symbol_registry
 from cpp_structs import InstrumentInfoExpiryUI
 
 _logger = logging.getLogger(__name__)
@@ -116,7 +117,8 @@ class OptionTradingWindow(BaseTableWindow):
             existing_widget.activateWindow()
             return
 
-        sender_widget = ManualOrderSender(token_id=token_id)
+        sender_widget = ManualOrderSender(token_id=token_id, parent=self)
+        sender_widget.setWindowFlag(Qt.WindowType.Window, True)
         sender_widget.move(QCursor.pos())
         sender_widget.send_requested.connect(self.handle_manual_order_send)
         sender_widget.closed.connect(self._remove_manual_order_sender)
@@ -303,6 +305,18 @@ class OptionTradingWindow(BaseTableWindow):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda k=key: self.apply_column_preset(k))
         self.apply_column_preset(DEFAULT_COLUMN_PRESET)
+
+        # When the instrument symbol map arrives (once per session), force a
+        # re-render so tooltips pick up the newly available symbols.
+        # NOTE: symbol_map_ready is emitted on the message-parser thread, so
+        # this MUST use QueuedConnection to marshal the render onto the Qt UI
+        # thread. A DirectConnection touches QTableWidget off-thread — which
+        # historically destabilized shutdown badly enough to take the C++
+        # peer down with it.
+        get_symbol_registry().symbol_map_ready.connect(
+            self._on_symbol_map_ready,
+            Qt.ConnectionType.QueuedConnection,
+        )
 
     def create_table_widget(self) -> OptionTableWidget:
         from config.fonts import FONT_SIZE_OPTION_GRID, HEADER_SIZE_OPTION_GRID
@@ -525,7 +539,7 @@ class OptionTradingWindow(BaseTableWindow):
             return CELL_ATM_ROW
         return base_color
     
-    def _create_cell_item(self, value, field_type, field_name, color, is_atm_strike, col_name, decimals=0):
+    def _create_cell_item(self, value, field_type, field_name, color, is_atm_strike, col_name, decimals=0, force_native_decimals=False):
         """Create a QTableWidgetItem with proper formatting and styling."""
         # Handle empty values for position fields
         if field_name == "mPositionSize" and value == 0:
@@ -538,7 +552,9 @@ class OptionTradingWindow(BaseTableWindow):
                 item.setFont(font)
                 item.setForeground(QColor(0, 0, 0))
         else:
-            item = self.table_widget.create_styled_item(value, field_type, decimals=decimals)
+            item = self.table_widget.create_styled_item(
+                value, field_type, decimals=decimals,
+                force_native_decimals=force_native_decimals)
         
         # Apply background color (all logic handled by _get_cell_color)
         if color is not None:
@@ -748,7 +764,14 @@ class OptionTradingWindow(BaseTableWindow):
         if field_name == "mPositionSize" and source in ("call", "put"):
             info_obj = call_info if source == "call" else put_info
             item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
-            item.setToolTip(f"Click to open manual order sender for token {info_obj.mToken}")
+            symbol = get_symbol_registry().get(info_obj.mToken)
+            label = symbol if symbol is not None else f"token {info_obj.mToken}"
+            item.setToolTip(f"{label}\nClick to open manual order sender")
+        elif col_name == "Divider":
+            registry = get_symbol_registry()
+            call_sym = registry.get(call_info.mToken) or f"token:{call_info.mToken}"
+            put_sym = registry.get(put_info.mToken) or f"token:{put_info.mToken}"
+            item.setToolTip(f"Call: {call_sym}\nPut:  {put_sym}")
 
         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
 
@@ -760,7 +783,12 @@ class OptionTradingWindow(BaseTableWindow):
             self.table_widget.takeItem(index, col_idx)
 
         call_info = put_info = future_info
-        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
+        # Futures always display in USD — the Price Mode (USD/BTC) toggle is
+        # ignored on future rows since a coin-denominated future price is not
+        # meaningful to traders. Future bid/ask are already absolute USD
+        # prices (not coin ratios), so the price multiplier must be 1 —
+        # multiplying by spot would double-scale and inflate the display.
+        price_multiplier = 1
         qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
 
         for col_idx, col_config in visible_columns:
@@ -781,14 +809,22 @@ class OptionTradingWindow(BaseTableWindow):
 
             cell_color = self._get_cell_color(col_config.name, col_config.source, col_config.color,
                                                call_info, put_info, value, False)
+            # Futures always render price-type columns with 0 decimals (USD
+            # style) regardless of the Price Mode toggle — a coin-denominated
+            # future price isn't meaningful, and fractional USD isn't either.
             col_decimals = col_config.decimals or 0
+            if col_config.field_type in ('price', 'price_empty', 'bid_price', 'ask_price', 'adjustment'):
+                col_decimals = 0
             item = self.table_widget.item(index, col_idx)
             if item is None:
                 item = self._create_cell_item(value, col_config.field_type, col_config.field_name,
-                                              cell_color, False, col_config.name, decimals=col_decimals)
+                                              cell_color, False, col_config.name, decimals=col_decimals,
+                                              force_native_decimals=True)
                 self.table_widget.setItem(index, col_idx, item)
             else:
-                self.table_widget.update_styled_item(item, value, col_config.field_type, decimals=col_decimals)
+                self.table_widget.update_styled_item(item, value, col_config.field_type,
+                                                     decimals=col_decimals,
+                                                     force_native_decimals=True)
 
             if cell_color is not None:
                 item.setBackground(cell_color)
@@ -798,7 +834,12 @@ class OptionTradingWindow(BaseTableWindow):
             if col_config.field_name == "mPositionSize" and col_config.source in ("call", "put"):
                 info_obj = call_info if col_config.source == "call" else put_info
                 item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
-                item.setToolTip(f"Click to open manual order sender for token {info_obj.mToken}")
+                symbol = get_symbol_registry().get(info_obj.mToken)
+                label = symbol if symbol is not None else f"token {info_obj.mToken}"
+                item.setToolTip(f"{label}\nClick to open manual order sender")
+            elif col_config.name == "Divider":
+                symbol = get_symbol_registry().get(future_info.mToken) or f"token:{future_info.mToken}"
+                item.setToolTip(f"Future: {symbol}")
 
     def _render_option_row(self, index: int, call_info, put_info, strike_price: int,
                            expiry_date: int, visible_columns: list) -> None:
@@ -833,6 +874,10 @@ class OptionTradingWindow(BaseTableWindow):
                                    strike_price, price_multiplier, qty_multiplier, is_atm_strike)
 
     # ─── Main render ──────────────────────────────────────────────────
+
+    def _on_symbol_map_ready(self) -> None:
+        """UI-thread slot: triggered once when the symbol map first arrives."""
+        self._render(force=True)
 
     def _render(self, force: bool = False) -> None:
         """Render the cached filtered data to the table."""
