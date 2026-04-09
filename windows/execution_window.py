@@ -123,6 +123,16 @@ class ExecutionWindow(BaseTableWindow):
 
         self.activity_button = QPushButton("Reset")
         self.activity_button.clicked.connect(self._on_manual_activity)
+        # Strip the default Qt button padding so it fits inside the table
+        # row gridline. setMaximumHeight alone is ignored because the
+        # default style's minimumSizeHint enforces internal padding.
+        self.activity_button.setStyleSheet(
+            "QPushButton { padding: 0px 4px; margin: 0px; }"
+        )
+        from PyQt6.QtWidgets import QSizePolicy
+        self.activity_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored
+        )
         self.table_widget.setCellWidget(0, 4, self.activity_button)
 
         layout.addWidget(self.table_widget)

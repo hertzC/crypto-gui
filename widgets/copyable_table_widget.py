@@ -104,7 +104,7 @@ class CopyableTableWidget(QTableWidget):
         """Set price display mode: True = USD (1 d.p.), False = BTC (field_type decimals)."""
         self.is_usd_mode = is_usd
 
-    def format_cell_value(self, value, field_type, decimals=0):
+    def format_cell_value(self, value, field_type, decimals=0, force_native_decimals=False):
         """
         Format a cell value based on the field type configuration.
 
@@ -112,14 +112,23 @@ class CopyableTableWidget(QTableWidget):
             value: The value to format
             field_type: Key into field_types dict
             decimals: Decimal places for numeric formatting
+            force_native_decimals: If True, ignore the USD-mode decimals
+                override and use the caller-supplied ``decimals`` verbatim.
+                Used for rows (e.g. futures) that do not participate in the
+                USD/BTC price mode toggle.
 
         Returns:
             Formatted string representation of the value
         """
         value_type, style, text_color = self.get_field_type_info(field_type)
 
-        # For price types in USD mode, use configured decimal places
-        if self.is_usd_mode and self.usd_price_decimals is not None and field_type in ('price', 'price_empty', 'bid_price', 'ask_price', 'adjustment'):
+        # For price types in USD mode, use configured decimal places —
+        # unless the caller has opted out (e.g. future rows, which are
+        # always displayed in their native absolute USD price).
+        if (not force_native_decimals
+                and self.is_usd_mode
+                and self.usd_price_decimals is not None
+                and field_type in ('price', 'price_empty', 'bid_price', 'ask_price', 'adjustment')):
             decimals = self.usd_price_decimals
 
         # Check for empty zero
@@ -160,15 +169,17 @@ class CopyableTableWidget(QTableWidget):
         elif reset:
             item.setForeground(QBrush())
 
-    def create_styled_item(self, value, field_type, decimals=0):
+    def create_styled_item(self, value, field_type, decimals=0, force_native_decimals=False):
         """Create a QTableWidgetItem with proper formatting and styling based on field type."""
-        item = QTableWidgetItem(self.format_cell_value(value, field_type, decimals=decimals))
+        item = QTableWidgetItem(self.format_cell_value(
+            value, field_type, decimals=decimals, force_native_decimals=force_native_decimals))
         self._apply_style(item, value, field_type)
         return item
 
-    def update_styled_item(self, item: QTableWidgetItem, value, field_type, decimals=0):
+    def update_styled_item(self, item: QTableWidgetItem, value, field_type, decimals=0, force_native_decimals=False):
         """Update an existing QTableWidgetItem with formatted text and styles."""
-        item.setText(self.format_cell_value(value, field_type, decimals=decimals))
+        item.setText(self.format_cell_value(
+            value, field_type, decimals=decimals, force_native_decimals=force_native_decimals))
         self._apply_style(item, value, field_type, reset=True)
     
     def _configure_columns(self, column_config):

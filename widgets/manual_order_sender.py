@@ -11,7 +11,13 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from config.gui_config_manager import get_manager as get_config_manager
 from config.instrument_symbol_registry import get_registry as get_symbol_registry
+
+
+# Persisted size is shared across all manual order sender popups —
+# one canonical "Manual Order" window size, not per-token.
+_SIZE_CONFIG_KEY = "manual_order_sender"
 
 
 class ManualOrderSender(QWidget):
@@ -25,11 +31,14 @@ class ManualOrderSender(QWidget):
         self.token_id = int(token_id)
         self._symbol = get_symbol_registry().get(self.token_id)
         self.setWindowTitle("Manual Order")
-        self.setMinimumWidth(280)
+        self.setMinimumWidth(200)
         self._build_ui()
+        self._restore_size()
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
 
         # Instrument header — shows symbol if known, token as fallback.
         header_text = self._symbol if self._symbol is not None else f"⚠ Unknown token {self.token_id}"
@@ -42,6 +51,8 @@ class ManualOrderSender(QWidget):
         layout.addWidget(header_label)
 
         form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(3)
 
         self.size_spinbox = QDoubleSpinBox()
         self.size_spinbox.setDecimals(4)
@@ -103,6 +114,28 @@ class ManualOrderSender(QWidget):
             self.tif_combo.currentText(),
         )
 
+    # ─── Size persistence ────────────────────────────────────────────
+
+    def _restore_size(self) -> None:
+        """Restore the last size from config, falling back to a compact default."""
+        state = get_config_manager().get_window_state(_SIZE_CONFIG_KEY) or {}
+        geom = state.get("geometry") or {}
+        width = int(geom.get("width") or 220)
+        height = int(geom.get("height") or 150)
+        self.resize(width, height)
+
+    def _save_size(self) -> None:
+        mgr = get_config_manager()
+        state = mgr.get_window_state(_SIZE_CONFIG_KEY) or {}
+        state["geometry"] = {
+            "x": self.x(),
+            "y": self.y(),
+            "width": self.width(),
+            "height": self.height(),
+        }
+        mgr.set_window_state(_SIZE_CONFIG_KEY, state)
+
     def closeEvent(self, event) -> None:
+        self._save_size()
         self.closed.emit(self.token_id)
         super().closeEvent(event)

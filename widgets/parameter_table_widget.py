@@ -25,6 +25,11 @@ class ParameterTableWidget(CopyableTableWidget):
 
     def __init__(self, parent=None, **kwargs):
         super().__init__(parent=parent, **kwargs)
+        # Use MultiSelection so a plain left-click toggles a cell into the
+        # selection without requiring Shift or Ctrl. Lets traders pick
+        # several scattered cells and apply one value to all of them.
+        from PyQt6.QtWidgets import QTableWidget
+        self.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
         # Input buffer for direct value entry
         self.input_buffer = ""
         # Column indices that are editable (value columns, not expiry)
@@ -115,8 +120,11 @@ class ParameterTableWidget(CopyableTableWidget):
                                 cell_item.setBackground(self._original_bg)
                             self.value_changed.emit(row, col, new_val)
 
-                    # Clear buffer
+                    # Clear buffer and selection. Without clearing the
+                    # selection, the next batch edit would unintentionally
+                    # re-update these cells alongside the newly clicked ones.
                     self.input_buffer = ""
+                    self.clearSelection()
                 except ValueError:
                     print(f"Invalid parameter input: {self.input_buffer}")
                     self._restore_original(item)

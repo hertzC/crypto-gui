@@ -47,7 +47,7 @@ class ParameterWindow(BaseTableWindow):
         vol_retreat_label = QLabel("Risk Reference Size (per Expiry). Larger size => smaller risk adjustment")
         vol_retreat_label.setWordWrap(True)
         self.parameter_layout.addWidget(vol_retreat_label)
-        vol_retreat_hint = QLabel("Shift+Click cells, type value, Enter to apply")
+        vol_retreat_hint = QLabel("Click cells to select, type value, Enter to apply")
         vol_retreat_hint.setStyleSheet(f"color: #888; font-size: {FONT_SIZE_HINT}pt;")
         self.parameter_layout.addWidget(vol_retreat_hint)
 

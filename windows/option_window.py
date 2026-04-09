@@ -539,7 +539,7 @@ class OptionTradingWindow(BaseTableWindow):
             return CELL_ATM_ROW
         return base_color
     
-    def _create_cell_item(self, value, field_type, field_name, color, is_atm_strike, col_name, decimals=0):
+    def _create_cell_item(self, value, field_type, field_name, color, is_atm_strike, col_name, decimals=0, force_native_decimals=False):
         """Create a QTableWidgetItem with proper formatting and styling."""
         # Handle empty values for position fields
         if field_name == "mPositionSize" and value == 0:
@@ -552,7 +552,9 @@ class OptionTradingWindow(BaseTableWindow):
                 item.setFont(font)
                 item.setForeground(QColor(0, 0, 0))
         else:
-            item = self.table_widget.create_styled_item(value, field_type, decimals=decimals)
+            item = self.table_widget.create_styled_item(
+                value, field_type, decimals=decimals,
+                force_native_decimals=force_native_decimals)
         
         # Apply background color (all logic handled by _get_cell_color)
         if color is not None:
@@ -781,7 +783,12 @@ class OptionTradingWindow(BaseTableWindow):
             self.table_widget.takeItem(index, col_idx)
 
         call_info = put_info = future_info
-        price_multiplier = call_info.mBasePrice if self.usd_price_mode else 1
+        # Futures always display in USD — the Price Mode (USD/BTC) toggle is
+        # ignored on future rows since a coin-denominated future price is not
+        # meaningful to traders. Future bid/ask are already absolute USD
+        # prices (not coin ratios), so the price multiplier must be 1 —
+        # multiplying by spot would double-scale and inflate the display.
+        price_multiplier = 1
         qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
 
         for col_idx, col_config in visible_columns:
@@ -802,14 +809,22 @@ class OptionTradingWindow(BaseTableWindow):
 
             cell_color = self._get_cell_color(col_config.name, col_config.source, col_config.color,
                                                call_info, put_info, value, False)
+            # Futures always render price-type columns with 0 decimals (USD
+            # style) regardless of the Price Mode toggle — a coin-denominated
+            # future price isn't meaningful, and fractional USD isn't either.
             col_decimals = col_config.decimals or 0
+            if col_config.field_type in ('price', 'price_empty', 'bid_price', 'ask_price', 'adjustment'):
+                col_decimals = 0
             item = self.table_widget.item(index, col_idx)
             if item is None:
                 item = self._create_cell_item(value, col_config.field_type, col_config.field_name,
-                                              cell_color, False, col_config.name, decimals=col_decimals)
+                                              cell_color, False, col_config.name, decimals=col_decimals,
+                                              force_native_decimals=True)
                 self.table_widget.setItem(index, col_idx, item)
             else:
-                self.table_widget.update_styled_item(item, value, col_config.field_type, decimals=col_decimals)
+                self.table_widget.update_styled_item(item, value, col_config.field_type,
+                                                     decimals=col_decimals,
+                                                     force_native_decimals=True)
 
             if cell_color is not None:
                 item.setBackground(cell_color)
