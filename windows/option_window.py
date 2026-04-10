@@ -260,9 +260,34 @@ class OptionTradingWindow(BaseTableWindow):
         self.expiry_dropdown = MultiSelectComboBox()
         self.expiry_dropdown.setFixedWidth(160)
         self.expiry_dropdown.setStyleSheet(f"font-size: {dropdown_font_size}pt;")
+        # Seed with an "ALL" toggle — individual expiry items are added
+        # dynamically as the server advertises them in add_expiry_dropdown.
+        self.expiry_dropdown.addItem("ALL")
+        self.expiry_dropdown.list_view.item(0).setCheckState(Qt.CheckState.Checked)
         # Connect to handle selection changes
-        self.expiry_dropdown.list_view.itemChanged.connect(self.on_expiry_dropdown_changed)
+        self.expiry_dropdown.list_view.itemChanged.connect(
+            lambda item: self.on_expiry_dropdown_changed(item)
+        )
         self.expiry_layout.addWidget(self.expiry_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        # Instrument-type filter: ALL / PERP / FUT / OPT.
+        # "ALL" is a convenience toggle — checking it checks all three;
+        # unchecking it unchecks all three.
+        self._type_items = ("PERP", "FUT", "OPT")
+        self._visible_instrument_types = set(self._type_items)
+        self.type_dropdown = MultiSelectComboBox()
+        self.type_dropdown.setFixedWidth(90)
+        self.type_dropdown.setStyleSheet(f"font-size: {dropdown_font_size}pt;")
+        for label in ["ALL"] + list(self._type_items):
+            self.type_dropdown.addItem(label)
+            idx = self.type_dropdown.list_view.count() - 1
+            item = self.type_dropdown.list_view.item(idx)
+            item.setCheckState(Qt.CheckState.Checked)
+        self.type_dropdown.set_text("P+F+O")
+        self.type_dropdown.list_view.itemChanged.connect(
+            lambda item: self._on_type_dropdown_changed(item)
+        )
+        self.expiry_layout.addWidget(self.type_dropdown, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.expiry_layout.addWidget(QLabel("Price Mode:"), alignment=Qt.AlignmentFlag.AlignLeft)
         self.price_mode_button = QPushButton("USD" if self.usd_price_mode else "BTC")
@@ -443,7 +468,8 @@ class OptionTradingWindow(BaseTableWindow):
         Updates the expiry dropdown with available expiry dates.
         Restores saved expiry selection if available.
         """
-        if expiry_date not in self.expiry_dropdown.get_all_items():
+        all_items = self.expiry_dropdown.get_all_items()
+        if expiry_date not in all_items:
             self.expiry_dropdown.addItem(expiry_date)
             idx = self.expiry_dropdown.list_view.count() - 1
             item = self.expiry_dropdown.list_view.item(idx)
@@ -457,39 +483,109 @@ class OptionTradingWindow(BaseTableWindow):
                     item.setCheckState(Qt.CheckState.Checked)
                     self.expiry_dropdown.list_view.blockSignals(False)
                     self.selected_expiry_dates.add(int(expiry_date))
-                    count = len(self.selected_expiry_dates)
-                    if count == 1:
-                        self.expiry_dropdown.set_text(expiry_date)
-                    else:
-                        self.expiry_dropdown.set_text(f"{count} Exp")
-            elif idx == 0:
-                # No saved selection — auto-select first item
+                    self._update_expiry_label()
+            elif idx == 1:
+                # No saved selection — auto-select first real expiry item
+                # (idx=1 because idx=0 is the "ALL" toggle).
                 item.setCheckState(Qt.CheckState.Checked)
                 self.selected_expiry_dates.add(int(expiry_date))
 
-    def on_expiry_dropdown_changed(self):
-        """
-        Slot called when the expiry dropdown selection changes.
-        """
-        selected_items = self.expiry_dropdown.getCheckedItems()
-        if selected_items:
-            # Store single selected expiry date
-            self.selected_expiry_dates = set(int(item) for item in selected_items)
-            
-            # Update dropdown display text to show count
-            if (count:=len(selected_items)) == 1:
-                self.expiry_dropdown.set_text(selected_items[0])
-            else:
-                self.expiry_dropdown.set_text(f"{count} Exp")
-            
-            # Re-filter and render (expiry selection changed)
-            self._refilter_and_render()
-            self.tab_change_signal.emit(f"ui$instrument_info${','.join(str(item) for item in selected_items)}")
+    _TYPE_ABBREV = {"PERP": "P", "FUT": "F", "OPT": "O"}
+
+    def _on_type_dropdown_changed(self, changed_item) -> None:
+        """Slot called when an instrument-type checkbox changes."""
+        all_item = self.type_dropdown.list_view.item(0)
+        is_all = (changed_item is all_item)
+
+        self.type_dropdown.list_view.blockSignals(True)
+        if is_all:
+            # ALL was toggled — propagate its state to every individual item.
+            new_state = all_item.checkState()
+            for i in range(1, self.type_dropdown.list_view.count()):
+                self.type_dropdown.list_view.item(i).setCheckState(new_state)
         else:
-            # No items selected - show default text
+            # An individual item changed. Sync ALL: checked only if every
+            # individual is checked, unchecked otherwise.
+            all_checked = all(
+                self.type_dropdown.list_view.item(i).checkState() == Qt.CheckState.Checked
+                for i in range(1, self.type_dropdown.list_view.count())
+            )
+            all_item.setCheckState(
+                Qt.CheckState.Checked if all_checked else Qt.CheckState.Unchecked
+            )
+        self.type_dropdown.list_view.blockSignals(False)
+
+        # Compute the visible set (exclude "ALL").
+        self._visible_instrument_types = set(self.type_dropdown.getCheckedItems()) - {"ALL"}
+
+        # Label: P+F+O, P+F, P+O, F+O, P, F, O, or None.
+        abbrevs = [self._TYPE_ABBREV[t] for t in ("PERP", "FUT", "OPT")
+                   if t in self._visible_instrument_types]
+        self.type_dropdown.set_text("+".join(abbrevs) if abbrevs else "None")
+
+        self._render(force=True)
+
+    def on_expiry_dropdown_changed(self, changed_item):
+        """Slot called when an expiry checkbox changes."""
+        all_item = self.expiry_dropdown.list_view.item(0)
+        is_all = (changed_item is all_item)
+
+        self.expiry_dropdown.list_view.blockSignals(True)
+        if is_all:
+            # ALL toggled — propagate to every individual expiry item.
+            new_state = all_item.checkState()
+            for i in range(1, self.expiry_dropdown.list_view.count()):
+                self.expiry_dropdown.list_view.item(i).setCheckState(new_state)
+        else:
+            # Individual item changed. Sync ALL.
+            all_checked = all(
+                self.expiry_dropdown.list_view.item(i).checkState() == Qt.CheckState.Checked
+                for i in range(1, self.expiry_dropdown.list_view.count())
+            )
+            all_item.setCheckState(
+                Qt.CheckState.Checked if all_checked else Qt.CheckState.Unchecked
+            )
+        self.expiry_dropdown.list_view.blockSignals(False)
+
+        # Collect real selected expiries (skip "ALL").
+        selected_items = [
+            self.expiry_dropdown.list_view.item(i).text()
+            for i in range(1, self.expiry_dropdown.list_view.count())
+            if self.expiry_dropdown.list_view.item(i).checkState() == Qt.CheckState.Checked
+        ]
+
+        if selected_items:
+            self.selected_expiry_dates = set(int(item) for item in selected_items)
+            self._update_expiry_label()
+            self._refilter_and_render()
+            self.tab_change_signal.emit(
+                "ui$instrument_info$" + ",".join(str(item) for item in selected_items)
+            )
+        else:
             self.expiry_dropdown.set_text("Select Exp")
             self.selected_expiry_dates.clear()
             self._render(force=True)
+
+    def _update_expiry_label(self) -> None:
+        """Update the expiry dropdown display text based on current selection."""
+        real_items = [
+            self.expiry_dropdown.list_view.item(i).text()
+            for i in range(1, self.expiry_dropdown.list_view.count())
+        ]
+        real_checked = [
+            self.expiry_dropdown.list_view.item(i).text()
+            for i in range(1, self.expiry_dropdown.list_view.count())
+            if self.expiry_dropdown.list_view.item(i).checkState() == Qt.CheckState.Checked
+        ]
+        count = len(real_checked)
+        if count == len(real_items) and count > 1:
+            self.expiry_dropdown.set_text("All Exp")
+        elif count == 1:
+            self.expiry_dropdown.set_text(real_checked[0])
+        elif count > 1:
+            self.expiry_dropdown.set_text(f"{count} Exp")
+        else:
+            self.expiry_dropdown.set_text("Select Exp")
 
     def on_delta_range_changed(self, min_val, max_val):
         """Called when delta range changes"""
@@ -590,14 +686,26 @@ class OptionTradingWindow(BaseTableWindow):
 
         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
 
-    def _create_separator_row(self, row_idx):
-        """Create a thin dark grey separator row between expiries."""
-        self.table_widget.setRowHeight(row_idx, 3)
+    def _create_separator_row(self, row_idx, next_expiry: int | None = None):
+        """Create a separator row between expiries, showing the next expiry."""
+        self.table_widget.setRowHeight(row_idx, 16)
         for col_idx in range(self.table_widget.columnCount()):
             item = QTableWidgetItem("")
             item.setBackground(CELL_SEPARATOR)
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.table_widget.setItem(row_idx, col_idx, item)
+        if next_expiry is not None:
+            # Show expiry label in the Divider column (or column 0 as fallback).
+            divider_col = 0
+            for i, col_config in enumerate(COLUMN_CONFIG):
+                if col_config.name == "Divider":
+                    divider_col = i
+                    break
+            divider_item = self.table_widget.item(row_idx, divider_col)
+            if divider_item is not None:
+                label = "PERP" if next_expiry == 0 else str(next_expiry)
+                divider_item.setText(label)
+                divider_item.setForeground(QColor(180, 180, 180))
 
     # === BaseTableWindow abstract method implementations ===
 
@@ -802,11 +910,14 @@ class OptionTradingWindow(BaseTableWindow):
             if col_config.field_type in ("button", "drop", "fill"):
                 continue
 
-            value = "FUT" if col_config.name == "Divider" else self._get_cell_value(
-                col_config.name, col_config.field_type, col_config.field_name,
-                col_config.source, col_config.apply_multiplier,
-                call_info, put_info, 0, price_multiplier, qty_multiplier
-            )
+            if col_config.name == "Divider":
+                value = "PERP" if int(future_info.mExpiryDate) == 0 else "FUT"
+            else:
+                value = self._get_cell_value(
+                    col_config.name, col_config.field_type, col_config.field_name,
+                    col_config.source, col_config.apply_multiplier,
+                    call_info, put_info, 0, price_multiplier, qty_multiplier
+                )
             if value is None or (col_config.field_name == "mStrikePrice" and value == 0):
                 continue
 
@@ -895,10 +1006,35 @@ class OptionTradingWindow(BaseTableWindow):
                     self.table_widget.setRowCount(0)
                     return
 
-                num_expiries = len(self.filtered_data)
-                num_separator_rows = max(0, num_expiries - 1)
-                total_rows = sum(len(ed) for ed in self.filtered_data.values()) + num_separator_rows
-                total_rows += sum(1 for e in self.filtered_data if e in self.futures_info)
+                # Instrument-type visibility flags.
+                show_perp = "PERP" in self._visible_instrument_types
+                show_fut = "FUT" in self._visible_instrument_types
+                show_opt = "OPT" in self._visible_instrument_types
+
+                # Pre-compute row count respecting the type filter.
+                num_option_rows = sum(len(ed) for ed in self.filtered_data.values()) if show_opt else 0
+                num_future_rows = 0
+                for e in self.filtered_data:
+                    fi = self.futures_info.get(e)
+                    if fi is not None:
+                        is_perp = (int(fi.mExpiryDate) == 0)
+                        if (is_perp and show_perp) or (not is_perp and show_fut):
+                            num_future_rows += 1
+
+                # Only count expiry separators for expiries that actually
+                # contribute at least one visible row.
+                visible_expiry_count = 0
+                for e in self.filtered_data:
+                    has_opts = show_opt and len(self.filtered_data[e]) > 0
+                    fi = self.futures_info.get(e)
+                    has_fut = False
+                    if fi is not None:
+                        is_perp = (int(fi.mExpiryDate) == 0)
+                        has_fut = (is_perp and show_perp) or (not is_perp and show_fut)
+                    if has_opts or has_fut:
+                        visible_expiry_count += 1
+                num_separator_rows = max(0, visible_expiry_count - 1)
+                total_rows = num_option_rows + num_future_rows + num_separator_rows
 
                 if self.table_widget.rowCount() != total_rows:
                     self.table_widget.setRowCount(total_rows)
@@ -907,25 +1043,52 @@ class OptionTradingWindow(BaseTableWindow):
                                    if not self.table_widget.isColumnHidden(i)]
 
                 index = 0
+                rendered_expiry_count = 0
                 expiry_list = sorted(self.filtered_data.keys())
-                for expiry_idx, expiry_date in enumerate(expiry_list):
+
+                # Pre-compute which expiries will actually render rows so
+                # we can label each separator with the *next* expiry.
+                visible_expiries = []
+                for e in expiry_list:
+                    has_opts = show_opt and len(self.filtered_data[e]) > 0
+                    fi = self.futures_info.get(e)
+                    has_fut = False
+                    if fi is not None:
+                        is_p = (int(fi.mExpiryDate) == 0)
+                        has_fut = (is_p and show_perp) or (not is_p and show_fut)
+                    if has_opts or has_fut:
+                        visible_expiries.append(e)
+
+                for ve_idx, expiry_date in enumerate(expiry_list):
+                    expiry_has_rows = False
+
                     future_info = self.futures_info.get(expiry_date)
                     if future_info is not None:
-                        self._render_future_row(index, future_info, visible_columns)
-                        index += 1
+                        is_perp = (int(future_info.mExpiryDate) == 0)
+                        if (is_perp and show_perp) or (not is_perp and show_fut):
+                            self._render_future_row(index, future_info, visible_columns)
+                            index += 1
+                            expiry_has_rows = True
 
-                    for strike_price in sorted(self.filtered_data[expiry_date].keys()):
-                        call_info = self.filtered_data[expiry_date][strike_price][0]
-                        put_info = self.filtered_data[expiry_date][strike_price][1]
-                        if call_info is None or put_info is None:
-                            continue
-                        self._render_option_row(index, call_info, put_info, strike_price,
-                                                expiry_date, visible_columns)
-                        index += 1
+                    if show_opt:
+                        for strike_price in sorted(self.filtered_data[expiry_date].keys()):
+                            call_info = self.filtered_data[expiry_date][strike_price][0]
+                            put_info = self.filtered_data[expiry_date][strike_price][1]
+                            if call_info is None or put_info is None:
+                                continue
+                            self._render_option_row(index, call_info, put_info, strike_price,
+                                                    expiry_date, visible_columns)
+                            index += 1
+                            expiry_has_rows = True
 
-                    if expiry_idx < len(expiry_list) - 1:
-                        self._create_separator_row(index)
-                        index += 1
+                    if expiry_has_rows:
+                        rendered_expiry_count += 1
+                        if rendered_expiry_count < visible_expiry_count:
+                            # Find next visible expiry for the separator label.
+                            cur_ve_idx = visible_expiries.index(expiry_date)
+                            next_exp = visible_expiries[cur_ve_idx + 1] if cur_ve_idx + 1 < len(visible_expiries) else None
+                            self._create_separator_row(index, next_expiry=next_exp)
+                            index += 1
         finally:
             self.table_widget.blockSignals(False)
 
@@ -952,6 +1115,7 @@ class OptionTradingWindow(BaseTableWindow):
             "hidden_columns": [i for i in range(self.table_widget.columnCount())
                                if self.table_widget.isColumnHidden(i)],
             "selected_expiries": sorted(self.selected_expiry_dates),
+            "visible_instrument_types": sorted(self._visible_instrument_types),
         }
 
     def _restore_settings(self, settings: dict):
@@ -971,3 +1135,20 @@ class OptionTradingWindow(BaseTableWindow):
                 self.table_widget.setColumnHidden(i, i in settings["hidden_columns"])
         if "selected_expiries" in settings:
             self._pending_expiry_selection = set(settings["selected_expiries"])
+        if "visible_instrument_types" in settings:
+            saved_types = set(settings["visible_instrument_types"])
+            self._visible_instrument_types = saved_types
+            # Sync the dropdown checkboxes with the restored state.
+            self.type_dropdown.list_view.blockSignals(True)
+            all_checked = saved_types == set(self._type_items)
+            self.type_dropdown.list_view.item(0).setCheckState(
+                Qt.CheckState.Checked if all_checked else Qt.CheckState.Unchecked
+            )
+            for i in range(1, self.type_dropdown.list_view.count()):
+                item = self.type_dropdown.list_view.item(i)
+                checked = item.text() in saved_types
+                item.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+            self.type_dropdown.list_view.blockSignals(False)
+            abbrevs = [self._TYPE_ABBREV[t] for t in ("PERP", "FUT", "OPT")
+                       if t in saved_types]
+            self.type_dropdown.set_text("+".join(abbrevs) if abbrevs else "None")

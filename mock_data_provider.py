@@ -17,6 +17,8 @@ from PyQt6.QtCore import QTimer, QObject
 from cpp_structs import (
     BasePriceUI, InstrumentInfoExpiryUI, VolFittingUI, RiskUpdateUI,
     MetadataUI, TradeListUI, ParamUpdateUI, InstrumentSymbolMapUI,
+    ExecutorRequestUI,
+    ORDER_STATUS_ORDER_SENT, ORDER_STATUS_ORDER_CONFIRMED, ORDER_STATUS_ORDER_FILLED,
 )
 from config.instrument_symbol_registry import get_registry as get_symbol_registry
 
@@ -25,6 +27,14 @@ from config.instrument_symbol_registry import get_registry as get_symbol_registr
 
 SPOT_PRICE = 66_000.0
 EXPIRIES = [20260402, 20260403, 20260404, 20260406, 20260410]
+# Expiry used to model the perpetual. The C++ backend sends perps with
+# mIsOption=0 and mExpiryDate=0 (prod convention); the GUI's futures_info
+# dict keys off the raw expiry value, so 0 becomes its own slot and sits
+# alongside the dated futures without colliding with any options expiry.
+PERP_EXPIRY = 0
+# Token ID for the perp — chosen outside the per-expiry range used for
+# options so it never collides with an option token.
+PERP_TOKEN = 999_999_001
 STRIKES_PER_EXPIRY = 20
 STRIKE_SPACING = 1000
 UPDATE_INTERVAL_MS = 1000  # 1 second
@@ -38,6 +48,15 @@ class MockDataProvider(QObject):
         self._gui = gui
         self._tick = 0
         self._spot = SPOT_PRICE
+        # Fake executor request state: request_id -> dict
+        self._executor_requests: dict[int, dict] = {}
+
+        # Intercept outbound TCP commands so the mock can react to
+        # manual orders / TWAP requests and echo fake executor updates
+        # back into the GUI. In mock mode send_tcp_data_signal has no
+        # real TCP peer, so without this hook the manual order panel
+        # would appear to do nothing on Send.
+        self._gui.send_tcp_data_signal.connect(self._on_outbound_command)
 
         # Send metadata first (expiries, params)
         self._send_metadata()
@@ -54,25 +73,38 @@ class MockDataProvider(QObject):
         self._spot += random.gauss(0, 50)
 
         self._send_base_price()
-        # Rotate through expiries — send one per tick to mimic real behavior
-        expiry_idx = self._tick % len(EXPIRIES)
-        self._send_instrument_info(EXPIRIES[expiry_idx])
+        # Rotate through expiries — send one per tick to mimic real behavior.
+        # The perp is sent on its own rotation slot after the options expiries.
+        rotation = EXPIRIES + [PERP_EXPIRY]
+        expiry_idx = self._tick % len(rotation)
+        target_expiry = rotation[expiry_idx]
+        if target_expiry == PERP_EXPIRY:
+            self._send_perp_info()
+        else:
+            self._send_instrument_info(target_expiry)
         self._send_vol_fitting()
         if self._tick % 3 == 0:
             self._send_risk()
         if self._tick % 10 == 0:
             self._send_trade()
+        # Advance fake executor requests (confirm -> partial fill -> full fill)
+        self._advance_executor_requests()
 
     # ─── Metadata ─────────────────────────────────────────────────
 
     def _send_metadata(self) -> None:
         metadata = MetadataUI()
         metadata.mUnderlying = b"BTC"
-        metadata.mNumExpiries = len(EXPIRIES)
+        # Expose the perp as an extra expiry slot so the option window
+        # treats it as a valid target for future_info rendering.
+        all_expiries = EXPIRIES + [PERP_EXPIRY]
+        metadata.mNumExpiries = len(all_expiries)
         metadata.mIsSimulation = 1
-        for i, exp in enumerate(EXPIRIES):
+        for i, exp in enumerate(all_expiries):
             metadata.mExpiries[i] = exp
-            metadata.mNumInstruments[i] = STRIKES_PER_EXPIRY * 2
+            # Perp has a single instrument (itself); options expiries have
+            # STRIKES_PER_EXPIRY calls + puts plus 1 future.
+            metadata.mNumInstruments[i] = 1 if exp == PERP_EXPIRY else STRIKES_PER_EXPIRY * 2 + 1
 
         # Generate initial params
         param_idx = 0
@@ -117,6 +149,10 @@ class MockDataProvider(QObject):
         """Emit a fake symbol map matching the token scheme used for instruments."""
         symbol_map = InstrumentSymbolMapUI()
         idx = 0
+        # Perp entry — distinct token outside the per-expiry option range.
+        symbol_map.mInstrumentSymbolMap[idx].mToken = PERP_TOKEN
+        symbol_map.mInstrumentSymbolMap[idx].mSymbol = b"BTC-PERPETUAL"
+        idx += 1
         for exp in EXPIRIES:
             # Future token = expiry * 1000 (see _send_instrument_info)
             fut_token = exp * 1000
@@ -267,6 +303,130 @@ class MockDataProvider(QObject):
 
         info.mCount = idx
         self._gui.instruments_info_window.update_instruments_info(info)
+
+    # ─── Perp ─────────────────────────────────────────────────────
+
+    def _send_perp_info(self) -> None:
+        """Emit a one-instrument expiry payload representing BTC-PERPETUAL.
+
+        The GUI routes any mIsOption==0 instrument into futures_info keyed
+        by its expiry, so a dedicated sentinel expiry gives the perp its
+        own row in the option window without disturbing the dated futures.
+        """
+        info = InstrumentInfoExpiryUI()
+        info.mExpiryDate = PERP_EXPIRY
+        info.mGlobalTradingOn = 1
+
+        perp = info.mInstrumentInfo[0]
+        perp.mToken = PERP_TOKEN
+        perp.mExpiryDate = PERP_EXPIRY
+        perp.mBasePrice = self._spot
+        perp.mForwardPrice = self._spot
+        perp.mStrikePrice = 0
+        perp.mIsOption = 0
+        perp.mIsCall = 0
+        # Perp bid/ask stored as absolute USD (same convention the option
+        # window uses for futures after the force_native_decimals fix).
+        perp.mBidPrice = self._spot - random.uniform(0.5, 2.0)
+        perp.mAskPrice = self._spot + random.uniform(0.5, 2.0)
+        perp.mBidQty = random.uniform(5, 50)
+        perp.mAskQty = random.uniform(5, 50)
+        perp.mDelta = 1.0
+        perp.mPositionSize = random.choice([0, 0, 0, random.uniform(-3, 3)])
+
+        info.mCount = 1
+        self._gui.instruments_info_window.update_instruments_info(info)
+
+    # ─── Executor Requests (manual order / TWAP echo) ────────────
+
+    def _on_outbound_command(self, message: str) -> None:
+        """Intercept outbound TCP commands from the GUI and echo fake state
+        back into the executor request window.
+
+        Recognizes the command forms the manual order sender and TWAP
+        panel emit:
+            executor$new-order$<token>$<size>$<price>$<req_id>
+            executor$take-position$<token>$<size>$<price>$<req_id>
+            executor$twap$...$<req_id>
+            executor$cancel$<req_id>
+        """
+        if not isinstance(message, str) or not message.startswith("executor$"):
+            return
+        parts = message.split("$")
+        if len(parts) < 2:
+            return
+        verb = parts[1]
+
+        if verb == "cancel" and len(parts) >= 3:
+            try:
+                req_id = int(parts[2])
+            except ValueError:
+                return
+            state = self._executor_requests.get(req_id)
+            if state is not None:
+                state["status"] = ORDER_STATUS_ORDER_FILLED  # treat as terminal
+                state["open_qty"] = 0.0
+                self._emit_executor_update(req_id)
+            return
+
+        # new-order / take-position / twap all carry <token>,<size>,<price>,<req_id>
+        # (different positions depending on verb, but the last four fields
+        # are consistently token,size,price,req_id in the current protocol).
+        if len(parts) < 6:
+            return
+        try:
+            token = int(parts[2])
+            size = float(parts[3])
+            req_id = int(parts[-1])
+        except (ValueError, IndexError):
+            return
+
+        self._executor_requests[req_id] = {
+            "token": token,
+            "total_qty": abs(size),
+            "open_qty": abs(size),
+            "filled_qty": 0.0,
+            "side": 0 if size >= 0 else 1,  # 0=buy, 1=sell (mock convention)
+            "status": ORDER_STATUS_ORDER_SENT,
+            "ticks_since_sent": 0,
+        }
+        self._emit_executor_update(req_id)
+
+    def _advance_executor_requests(self) -> None:
+        """Walk fake orders through SENT -> CONFIRMED -> partial fill -> FILLED."""
+        for req_id, state in list(self._executor_requests.items()):
+            if state["status"] == ORDER_STATUS_ORDER_FILLED:
+                continue
+            state["ticks_since_sent"] += 1
+            if state["status"] == ORDER_STATUS_ORDER_SENT and state["ticks_since_sent"] >= 1:
+                state["status"] = ORDER_STATUS_ORDER_CONFIRMED
+                self._emit_executor_update(req_id)
+                continue
+            if state["status"] == ORDER_STATUS_ORDER_CONFIRMED and state["ticks_since_sent"] >= 2:
+                # Fill half, then fully on the next tick
+                half = state["total_qty"] / 2
+                if state["filled_qty"] < half:
+                    state["filled_qty"] = half
+                    state["open_qty"] = state["total_qty"] - half
+                else:
+                    state["filled_qty"] = state["total_qty"]
+                    state["open_qty"] = 0.0
+                    state["status"] = ORDER_STATUS_ORDER_FILLED
+                self._emit_executor_update(req_id)
+
+    def _emit_executor_update(self, req_id: int) -> None:
+        state = self._executor_requests.get(req_id)
+        if state is None:
+            return
+        req = ExecutorRequestUI()
+        req.mId = req_id
+        req.mToken = state["token"]
+        req.mOpenQty = state["open_qty"]
+        req.mFilledQty = state["filled_qty"]
+        req.mOrderStatus = state["status"]
+        req.mOrderSide = state["side"]
+        # New fields added by TWAP window commit — fine to leave as 0.
+        self._gui.executor_request_window.add_request_update(req)
 
     # ─── Vol Fitting ──────────────────────────────────────────────
 
