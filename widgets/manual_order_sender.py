@@ -1,4 +1,4 @@
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import pyqtSignal, QTimer
 from PyQt6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -123,6 +123,9 @@ class ManualOrderSender(QWidget):
             float(self.price_spinbox.value()),
             self.tif_combo.currentText(),
         )
+        # Close after sending — deferred to next event loop tick because
+        # this method runs inside the Send button's clicked signal chain.
+        QTimer.singleShot(0, self.close)
 
     # ─── Size persistence ────────────────────────────────────────────
 

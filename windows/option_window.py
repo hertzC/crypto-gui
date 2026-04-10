@@ -156,9 +156,6 @@ class OptionTradingWindow(BaseTableWindow):
         self.tab_change_signal.emit(
             f"executor${action}${token_id}${size}${price}${self.request_count}"
         )
-        sender = self._manual_order_senders.get(token_id)
-        if sender is not None:
-            QTimer.singleShot(0, sender.close)
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
