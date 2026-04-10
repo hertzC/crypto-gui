@@ -270,14 +270,20 @@ class MockDataProvider(QObject):
 
                 price = call_price if is_call else put_price
                 price = max(price, 1.0)
-                inst.mBidPrice = (price - spread / 2) / self._spot
-                inst.mAskPrice = (price + spread / 2) / self._spot
+                # Ensure spread doesn't exceed the price — otherwise
+                # bid goes negative.
+                spread = min(spread, price * 0.95)
+                bid = max(price - spread / 2, 0.01)
+                ask = price + spread / 2
+                inst.mBidPrice = bid / self._spot
+                inst.mAskPrice = ask / self._spot
                 inst.mBidQty = random.uniform(0.1, 5.0)
                 inst.mAskQty = random.uniform(0.1, 5.0)
                 inst.mFittedPrice = price / self._spot
-                inst.mFairPrice = (price + random.gauss(0, 0.5)) / self._spot
-                inst.mFairBidPrice = inst.mFairPrice - spread / (2 * self._spot)
-                inst.mFairAskPrice = inst.mFairPrice + spread / (2 * self._spot)
+                fair = max(price + random.gauss(0, 0.5), 0.01)
+                inst.mFairPrice = fair / self._spot
+                inst.mFairBidPrice = max(fair - spread / 2, 0.01) / self._spot
+                inst.mFairAskPrice = (fair + spread / 2) / self._spot
                 inst.mPositionSize = random.choice([0, 0, 0, 0, random.uniform(-5, 5)])
 
                 delta = call_delta if is_call else call_delta - 1
@@ -286,12 +292,12 @@ class MockDataProvider(QObject):
                 inst.mTheta = theta / self._spot
                 inst.mVega = vega / self._spot
 
-                bid_vol = vol - 0.005
+                bid_vol = max(vol - 0.005, 0.01)
                 ask_vol = vol + 0.005
                 inst.mTargetIvBid = bid_vol
                 inst.mTargetIvAsk = ask_vol
-                inst.mFittedIv = vol
-                inst.mFairIv = vol + random.gauss(0, 0.003)
+                inst.mFittedIv = max(vol, 0.01)
+                inst.mFairIv = max(vol + random.gauss(0, 0.003), 0.01)
 
                 inst.mSensitivityToVolRef = vega * 0.01
                 inst.mSensitivityToSlope = vega * 0.005

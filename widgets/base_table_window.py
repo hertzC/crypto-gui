@@ -7,7 +7,7 @@ from abc import ABC, ABCMeta, abstractmethod
 from contextlib import contextmanager
 from typing import Any
 
-from PyQt6.QtWidgets import QWidget, QTableWidgetItem
+from PyQt6.QtWidgets import QWidget, QTableWidgetItem, QPushButton, QStyle
 from PyQt6.QtGui import QColor
 
 from config.column_config import ColumnConfig
@@ -159,6 +159,19 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             if hasattr(self, attr):
                 return getattr(self, attr)
         raise NotImplementedError("Override get_table_widget() or use a standard attribute name")
+
+    def create_column_visibility_button(self) -> QPushButton:
+        """Create a small button that opens the column visibility dialog.
+
+        Returns a QPushButton that subclasses can place in their toolbar
+        layout. Typically right-aligned via addStretch() + addWidget().
+        """
+        btn = QPushButton()
+        btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogDetailedView))
+        btn.setFixedWidth(24)
+        btn.setToolTip("Select visible columns (Ctrl+H)")
+        btn.clicked.connect(lambda: self.get_table_widget().show_column_visibility_dialog())
+        return btn
 
     @contextmanager
     def batch_table_updates(self):

@@ -28,11 +28,25 @@ class OptionTableWidget(CopyableTableWidget):
     trade_toggled = pyqtSignal(str, bool)  # token, is_tradeable
     trade_action = pyqtSignal(str, bool)  # token, is_buy (True=buy, False=sell)
 
+    # Signal to apply a column preset by key (e.g. "F1", "F2", "F3")
+    preset_requested = pyqtSignal(str)
+
     def __init__(self, parent=None, **kwargs):
         super().__init__(parent=parent, **kwargs)
         self.setAlternatingRowColors(False)
         # Input buffer for direct DimeQ value entry
         self.dimeq_input_buffer = ""
+
+    def _add_preset_menu_items(self, menu) -> None:
+        """Add F1/F2/F3 column preset actions to the header context menu."""
+        from PyQt6.QtGui import QAction
+        from config.option_window import COLUMN_PRESETS
+        menu.addSeparator()
+        for key in COLUMN_PRESETS:
+            label = "Show All" if COLUMN_PRESETS[key] is None else f"Preset {key}"
+            action = QAction(f"{key}: {label}", menu)
+            action.triggered.connect(lambda _, k=key: self.preset_requested.emit(k))
+            menu.addAction(action)
 
     def keyPressEvent(self, event: QKeyEvent):
         """Handle keyboard interactions for option-specific editable cells."""

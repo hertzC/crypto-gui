@@ -320,6 +320,7 @@ class OptionTradingWindow(BaseTableWindow):
         self.table_widget.dime_quantity_changed.connect(self.handle_dime_quantity_changed)
         self.table_widget.trade_toggled.connect(self.handle_trade_toggled)
         self.table_widget.trade_action.connect(self.handle_trade_action)
+        self.table_widget.preset_requested.connect(self.apply_column_preset)
         self.table_widget.cellClicked.connect(self.handle_table_cell_clicked)
         # Connect itemChanged for direct edits to DimeQ columns
         self.table_widget.itemChanged.connect(self.handle_item_changed)

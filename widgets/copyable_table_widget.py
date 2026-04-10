@@ -52,12 +52,16 @@ class CopyableTableWidget(QTableWidget):
         # Column visibility dialog shortcut (Ctrl+H)
         column_visibility_shortcut = QShortcut(QKeySequence("Ctrl+H"), self)
         column_visibility_shortcut.activated.connect(self.show_column_visibility_dialog)
-        
+
         # set the horizontal columns
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(columns)
         self.horizontalHeader().setSectionsMovable(True)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+
+        # Right-click context menu on the header for column visibility
+        self.horizontalHeader().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.horizontalHeader().customContextMenuRequested.connect(self._on_header_context_menu)
 
         # set the vertical rows
         self.verticalHeader().setVisible(False)
@@ -361,6 +365,27 @@ class CopyableTableWidget(QTableWidget):
             current_visual = header.visualIndex(logical_idx)
             if current_visual != visual_target:
                 header.moveSection(current_visual, visual_target)
+
+    def _on_header_context_menu(self, pos) -> None:
+        """Right-click on the column header → column visibility menu."""
+        from PyQt6.QtWidgets import QMenu
+        from PyQt6.QtGui import QAction
+        menu = QMenu(self)
+
+        # "Select Columns..." opens the full dialog
+        select_action = QAction("Select Columns...", menu)
+        select_action.triggered.connect(self.show_column_visibility_dialog)
+        menu.addAction(select_action)
+
+        # Let subclasses add preset entries (e.g. F1/F2/F3)
+        self._add_preset_menu_items(menu)
+
+        menu.exec(self.horizontalHeader().mapToGlobal(pos))
+
+    def _add_preset_menu_items(self, menu) -> None:
+        """Override in subclasses to add column preset actions to the
+        header right-click menu. Default: no presets."""
+        pass
 
     def show_column_visibility_dialog(self):
         """
