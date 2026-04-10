@@ -141,6 +141,11 @@ class OptionTradingWindow(BaseTableWindow):
         self.tab_change_signal.emit(
             f"executor${action}${token_id}${size}${price}${self.request_count}"
         )
+        # Close the sender popup after dispatch — the order outcome
+        # (confirmed / rejected) is tracked in the Executor Requests window.
+        sender = self._manual_order_senders.get(token_id)
+        if sender is not None:
+            sender.close()
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
