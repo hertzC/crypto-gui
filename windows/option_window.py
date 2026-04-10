@@ -1099,21 +1099,37 @@ class OptionTradingWindow(BaseTableWindow):
         :param preset_key: The hotkey name (e.g., 'F1', 'F2')
         """
         preset = COLUMN_PRESETS.get(preset_key)
-
         for col_idx in range(self.table_widget.columnCount()):
             col_name = self.table_widget.horizontalHeaderItem(col_idx).text()
-            self.table_widget.setColumnHidden(col_idx, False if preset is None else col_name not in preset)
+            should_hide = False if preset is None else col_name not in preset
+            self.table_widget.setColumnHidden(col_idx, should_hide)
+            if not should_hide and self.table_widget.columnWidth(col_idx) < 2:
+                # Column is visible but has zero/tiny width — force a
+                # minimum so the user can actually see it. Qt internally
+                # collapses hidden columns to 0px and does not restore
+                # the width when they are unhidden.
+                default_width = 40
+                if col_idx < len(COLUMN_CONFIG) and COLUMN_CONFIG[col_idx].width:
+                    default_width = COLUMN_CONFIG[col_idx].width
+                self.table_widget.setColumnWidth(col_idx, default_width)
 
     # ─── State Persistence ────────────────────────────────────────────
 
     def _save_settings(self) -> dict:
+        # Save hidden columns as (index, source, name) triples so the
+        # state is stable across column additions/removals. The source
+        # field disambiguates call vs put columns that share the same
+        # header name (both subscripts are "").
+        hidden_columns_v2 = []
+        for i, col in enumerate(COLUMN_CONFIG):
+            if i < self.table_widget.columnCount() and self.table_widget.isColumnHidden(i):
+                hidden_columns_v2.append([i, col.source, col.name])
         return {
             "delta_min": self.delta_min,
             "delta_max": self.delta_max,
             "usd_price_mode": self.usd_price_mode,
             "coin_quantity_mode": self.coin_quantity_mode,
-            "hidden_columns": [i for i in range(self.table_widget.columnCount())
-                               if self.table_widget.isColumnHidden(i)],
+            "hidden_columns_v2": hidden_columns_v2,
             "selected_expiries": sorted(self.selected_expiry_dates),
             "visible_instrument_types": sorted(self._visible_instrument_types),
         }
@@ -1130,9 +1146,22 @@ class OptionTradingWindow(BaseTableWindow):
         if "coin_quantity_mode" in settings:
             self.coin_quantity_mode = settings["coin_quantity_mode"]
             self.quantity_mode_button.setText("Coin" if self.coin_quantity_mode else "Raw")
-        if "hidden_columns" in settings:
+        if "hidden_columns_v2" in settings:
+            # Restore by (index, source, name) triple — only hide if all
+            # three still match the current COLUMN_CONFIG. Stale entries
+            # from added/removed/reordered columns are silently dropped.
+            hidden_indices = set()
+            for idx, source, name in settings["hidden_columns_v2"]:
+                if idx < len(COLUMN_CONFIG):
+                    col = COLUMN_CONFIG[idx]
+                    if col.name == name and col.source == source:
+                        hidden_indices.add(idx)
             for i in range(self.table_widget.columnCount()):
-                self.table_widget.setColumnHidden(i, i in settings["hidden_columns"])
+                self.table_widget.setColumnHidden(i, i in hidden_indices)
+        elif "hidden_columns" in settings:
+            # Legacy index-only format — apply default preset instead of
+            # trusting stale indices that may hide the wrong columns.
+            self.apply_column_preset(DEFAULT_COLUMN_PRESET)
         if "selected_expiries" in settings:
             self._pending_expiry_selection = set(settings["selected_expiries"])
         if "visible_instrument_types" in settings:

@@ -316,9 +316,18 @@ class CopyableTableWidget(QTableWidget):
                 self.setColumnWidth(i, col_width)
 
     def save_column_widths_by_name(self) -> dict[str, int]:
-        """Return {column_name: width} for all columns."""
+        """Return {column_name: width} for visible columns only.
+
+        Hidden columns report width 0, which would persist and override
+        the default width when the column is later made visible — causing
+        it to appear as an invisible zero-width sliver that no amount of
+        F1/F3/Ctrl+H can fix. Skip them entirely so the default from
+        COLUMN_CONFIG is used when they're re-shown.
+        """
         result = {}
         for i in range(self.columnCount()):
+            if self.isColumnHidden(i):
+                continue
             header = self.horizontalHeaderItem(i)
             if header:
                 name = header.text()
