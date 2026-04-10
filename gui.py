@@ -95,6 +95,7 @@ class MultiWindowGUI(QMainWindow):
             log_window=self.log_window
         )
         self._next_request_id = 0
+        self._prev_fit_untradeable: dict[int, int] = {}  # expiry → last UntradeableReason
 
         self.activity_event_filter = ActivityEventFilter()
         QApplication.instance().installEventFilter(self.activity_event_filter)
@@ -985,6 +986,12 @@ class MultiWindowGUI(QMainWindow):
             else:
                 self.market_trade_window.add_trade(trade)
 
+    # Untradeable reason code → human-readable label for log messages
+    _UNTRADEABLE_REASONS = {
+        0: "TRADEABLE", 1: "TTE expired", 2: "low strikes",
+        3: "DTE too low", 4: "arb detected", 5: "warmup", 6: "bad fit",
+    }
+
     def _handle_vol_fitting(self, payload: bytes) -> None:
         if not self._should_process(UI_MSG_TYPE_VOL_FITTING_UPDATE):
             return
@@ -995,8 +1002,21 @@ class MultiWindowGUI(QMainWindow):
             vol_fitting_expiry = vol_fitting.mVolFittingExpiry[index]
             expiry = vol_fitting_expiry.mExpiryDate
             error_fit = float(vol_fitting_expiry.mErrorFit)
-            self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted, error_fit=error_fit)
-            self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair, error_fit=error_fit)
+            fit_quality = int(vol_fitting_expiry.mFitQuality)
+            fit_untradeable = int(vol_fitting_expiry.mFitUntradeable)
+
+            # Log on transition: tradeable <-> untradeable or reason change
+            prev = self._prev_fit_untradeable.get(expiry)
+            if prev != fit_untradeable:
+                if fit_untradeable > 0:
+                    reason = self._UNTRADEABLE_REASONS.get(fit_untradeable, f"unknown({fit_untradeable})")
+                    self._log_window_event(f"Expiry {expiry}: quoting OFF — {reason}")
+                elif prev is not None and prev > 0:
+                    self._log_window_event(f"Expiry {expiry}: quoting ON — fit recovered")
+                self._prev_fit_untradeable[expiry] = fit_untradeable
+
+            self.fitted_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFitted, error_fit=error_fit, fit_quality=fit_quality, fit_untradeable=fit_untradeable)
+            self.fair_vol_window.update_params(expiry, vol_fitting_expiry.mVolParamsFair, error_fit=error_fit, fit_quality=fit_quality, fit_untradeable=fit_untradeable)
 
     def _handle_executor_request(self, payload: bytes) -> None:
         executor_request = ExecutorRequestUI()

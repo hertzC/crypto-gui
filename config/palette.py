@@ -53,6 +53,7 @@ COL_IV_FIT = _qcolor("columns", "iv_fit", [60, 35, 90, 100])
 COL_IV_FAIR = _qcolor("columns", "iv_fair", [60, 35, 90, 120])
 COL_SWIMMING = _qcolor("columns", "swimming", [30, 40, 55])
 COL_CASH_DELTA = _qcolor("columns", "cash_delta", [0, 90, 90])
+COL_FIT_QUALITY = _qcolor("columns", "fit_quality", [45, 45, 55])
 
 
 # ═══════════════════════════════════════════════════════════════════

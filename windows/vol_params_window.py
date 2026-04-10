@@ -47,6 +47,8 @@ class BaseVolParamsWindow(BaseTableWindow):
         self.vol_params_data: dict[int, Any] = {}
         self.expiry_to_row: dict[int, int] = {}
         self._error_fit_data: dict[int, float] = {}
+        self._fit_quality_data: dict[int, int] = {}
+        self._fit_untradeable_data: dict[int, int] = {}  # UntradeableReason enum value
 
         self._setup_ui()
     
@@ -131,7 +133,8 @@ class BaseVolParamsWindow(BaseTableWindow):
             self.expiry_to_row[expiry] = row
             self._setup_expiry_row(row, expiry)
     
-    def update_params(self, expiry: int, vol_params, *, error_fit: float | None = None):
+    def update_params(self, expiry: int, vol_params, *, error_fit: float | None = None,
+                       fit_quality: int | None = None, fit_untradeable: int | None = None):
         """
         Update the parameters for a specific expiry.
 
@@ -139,11 +142,17 @@ class BaseVolParamsWindow(BaseTableWindow):
             expiry: Expiry date (integer)
             vol_params: VolParamsUI object with mVolRef, mSlope, etc.
             error_fit: Vol fitting error value (from VolFittingExpiryUI.mErrorFit)
+            fit_quality: 0=GOOD, 1=ACCEPTABLE, 2=POOR, 3=BAD
+            fit_untradeable: 0=TRADEABLE, 1=TTE, 2=LOW_STRIKES, 3=DTE, 4=ARB, 5=WARMUP, 6=BAD_FIT
         """
         # Store the params
         self.vol_params_data[expiry] = vol_params
         if error_fit is not None:
             self._error_fit_data[expiry] = error_fit
+        if fit_quality is not None:
+            self._fit_quality_data[expiry] = fit_quality
+        if fit_untradeable is not None:
+            self._fit_untradeable_data[expiry] = fit_untradeable
 
         # Add expiry if not present
         if expiry not in self.expiry_dates:
@@ -185,6 +194,40 @@ class BaseVolParamsWindow(BaseTableWindow):
                     if error_val is not None:
                         decimals = col_config.decimals or 5
                         item.setText(f"{error_val:.{decimals}f}")
+            elif col_name == "FitQ":
+                item = self.table_widget.item(row_idx, col_idx)
+                if item:
+                    expiry = self.expiry_dates[row_idx - self._get_row_offset()]
+                    quality = self._fit_quality_data.get(expiry)
+                    untradeable = self._fit_untradeable_data.get(expiry, 0)
+                    # UntradeableReason: 0=TRADEABLE, 1=TTE, 2=LOW_STRIKES,
+                    # 3=DTE, 4=ARB, 5=WARMUP, 6=BAD_FIT
+                    _UNTRADEABLE_LABELS = {
+                        1: "TTE",
+                        2: "LOW STK",
+                        3: "DTE LOW",
+                        4: "ARB",
+                        5: "WARMUP",
+                        6: "BAD FIT",
+                    }
+                    if untradeable > 0:
+                        label = _UNTRADEABLE_LABELS.get(untradeable, "UNFIT")
+                        item.setText(label)
+                        item.setForeground(QColor(200, 60, 60))
+                    elif quality == 0:
+                        item.setText("GOOD")
+                        item.setForeground(QColor(0, 180, 0))
+                    elif quality == 1:
+                        item.setText("OK")
+                        item.setForeground(QColor(255, 165, 0))
+                    elif quality == 2:
+                        item.setText("POOR")
+                        item.setForeground(QColor(255, 120, 0))
+                    elif quality == 3:
+                        item.setText("BAD")
+                        item.setForeground(QColor(200, 60, 60))
+                    else:
+                        item.setText("--")
             elif field_name:
                 try:
                     value = getattr(vol_params, field_name)

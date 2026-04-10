@@ -139,6 +139,8 @@ class VolFittingExpiryUI(ctypes.LittleEndianStructure):
         ("mExpiryDate", ctypes.c_uint32),
         ("mErrorFit", ctypes.c_double),
         ("mIsVolFittingAuto", ctypes.c_uint8),
+        ("mFitQuality", ctypes.c_uint8),       # 0=GOOD, 1=ACCEPTABLE, 2=POOR, 3=BAD
+        ("mFitUntradeable", ctypes.c_uint8),   # 1 if expiry marked untradeable
         ("mVolParamsFitted", VolParamsUI),
         ("mVolParamsFair", VolParamsUI),
         ("mStrikes", ctypes.c_float * 60),
