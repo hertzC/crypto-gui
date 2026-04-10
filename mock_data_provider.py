@@ -386,7 +386,7 @@ class MockDataProvider(QObject):
             "total_qty": abs(size),
             "open_qty": abs(size),
             "filled_qty": 0.0,
-            "side": 1 if size >= 0 else 0,  # 1=buy, 0=sell (matches executor_request_window)
+            "side": 0 if size >= 0 else 1,  # 0=buy, 1=sell (mock convention)
             "status": ORDER_STATUS_ORDER_SENT,
             "ticks_since_sent": 0,
         }

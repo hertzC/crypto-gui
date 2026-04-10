@@ -3,7 +3,7 @@ import time
 from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
-from PyQt6.QtCore import pyqtSignal, Qt, QTimer
+from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor, QBrush, QCursor
 
 from widgets.dropdown_selector import MultiSelectComboBox
@@ -143,12 +143,9 @@ class OptionTradingWindow(BaseTableWindow):
         )
         # Close the sender popup after dispatch — the order outcome
         # (confirmed / rejected) is tracked in the Executor Requests window.
-        # Deferred via QTimer.singleShot because this slot runs inside the
-        # sender's own button-click signal chain; closing synchronously
-        # from within that chain is silently ignored by Qt.
         sender = self._manual_order_senders.get(token_id)
         if sender is not None:
-            QTimer.singleShot(0, sender.close)
+            sender.close()
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
