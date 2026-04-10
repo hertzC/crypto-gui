@@ -26,10 +26,13 @@ class ManualOrderSender(QWidget):
     send_requested = pyqtSignal(int, float, float, str)
     closed = pyqtSignal(int)
 
-    def __init__(self, token_id: int, parent: QWidget | None = None):
+    def __init__(self, token_id: int, parent: QWidget | None = None,
+                 initial_size: float = 1.0, initial_price: float = 0.0):
         super().__init__(parent)
         self.token_id = int(token_id)
         self._symbol = get_symbol_registry().get(self.token_id)
+        self._initial_size = initial_size
+        self._initial_price = initial_price
         self.setWindowTitle("Manual Order")
         self.setMinimumWidth(200)
         self._build_ui()
@@ -57,17 +60,24 @@ class ManualOrderSender(QWidget):
         self.size_spinbox = QDoubleSpinBox()
         self.size_spinbox.setDecimals(4)
         self.size_spinbox.setRange(-1_000_000_000.0, 1_000_000_000.0)
-        self.size_spinbox.setValue(1.0)
+        self.size_spinbox.setValue(self._initial_size)
         self.size_spinbox.setSingleStep(1.0)
-        self.size_spinbox.setToolTip("Order size: positive for BUY, negative for SELL")
-        form.addRow("Size", self.size_spinbox)
+        size_tooltip = "Order size: positive for BUY, negative for SELL"
+        self.size_spinbox.setToolTip(size_tooltip)
+        size_label = QLabel("Size")
+        size_label.setToolTip(size_tooltip)
+        form.addRow(size_label, self.size_spinbox)
 
         self.price_spinbox = QDoubleSpinBox()
         self.price_spinbox.setDecimals(8)
         self.price_spinbox.setRange(0.0, 1_000_000_000.0)
+        self.price_spinbox.setValue(self._initial_price)
         self.price_spinbox.setSingleStep(1.0)
-        self.price_spinbox.setToolTip("Limit price in coin terms (not USD)")
-        form.addRow("Price", self.price_spinbox)
+        price_tooltip = "Limit price in coin terms (not USD) for options"
+        self.price_spinbox.setToolTip(price_tooltip)
+        price_label = QLabel("Price")
+        price_label.setToolTip(price_tooltip)
+        form.addRow(price_label, self.price_spinbox)
 
         self.tif_combo = QComboBox()
         self.tif_combo.addItems(["GTC", "IOC"])

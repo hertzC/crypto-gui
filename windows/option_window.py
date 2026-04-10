@@ -3,7 +3,7 @@ import time
 from typing import Any
 
 from PyQt6.QtWidgets import QVBoxLayout, QTableWidgetItem, QHBoxLayout, QLabel, QPushButton
-from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtCore import pyqtSignal, Qt, QTimer
 from PyQt6.QtGui import QKeySequence, QShortcut, QColor, QBrush, QCursor
 
 from widgets.dropdown_selector import MultiSelectComboBox
@@ -89,35 +89,50 @@ class OptionTradingWindow(BaseTableWindow):
         signal_message = f"ui$trade${action}${token}"
         self.tab_change_signal.emit(signal_message)
 
-    def handle_table_cell_clicked(self, row: int, col: int) -> None:
-        """Open the manual order sender when a position cell is clicked."""
-        header_item = self.table_widget.horizontalHeaderItem(col)
-        if not header_item:
-            return
+    def handle_table_cell_double_clicked(self, row: int, col: int) -> None:
+        """Open the manual order sender on double-click of BidP or AskP.
 
-        col_name = header_item.text()
-        if not col_name.startswith("Pos"):
+        Double-click BidP → pre-fill +ve size (buy) at the bid price.
+        Double-click AskP → pre-fill -ve size (sell) at the ask price.
+        """
+        if col >= len(COLUMN_CONFIG):
+            return
+        col_config = COLUMN_CONFIG[col]
+        if col_config.field_type not in ("bid_price", "ask_price"):
             return
 
         item = self.table_widget.item(row, col)
-        if item is None:
+        if not item:
             return
 
         token = item.data(Qt.ItemDataRole.UserRole)
         if token is None:
             return
 
-        self._show_manual_order_sender(int(token))
+        try:
+            price = float(item.text().replace(",", ""))
+        except (ValueError, AttributeError):
+            price = 0.0
 
-    def _show_manual_order_sender(self, token_id: int) -> None:
+        initial_size = 1.0 if col_config.field_type == "bid_price" else -1.0
+        self._show_manual_order_sender(int(token), initial_size=initial_size, initial_price=price)
+
+    def _show_manual_order_sender(self, token_id: int,
+                                  initial_size: float = 1.0,
+                                  initial_price: float = 0.0) -> None:
         existing_widget = self._manual_order_senders.get(token_id)
         if existing_widget is not None:
+            existing_widget.size_spinbox.setValue(initial_size)
+            existing_widget.price_spinbox.setValue(initial_price)
             existing_widget.show()
             existing_widget.raise_()
             existing_widget.activateWindow()
             return
 
-        sender_widget = ManualOrderSender(token_id=token_id, parent=self)
+        sender_widget = ManualOrderSender(
+            token_id=token_id, parent=self,
+            initial_size=initial_size, initial_price=initial_price,
+        )
         sender_widget.setWindowFlag(Qt.WindowType.Window, True)
         sender_widget.move(QCursor.pos())
         sender_widget.send_requested.connect(self.handle_manual_order_send)
@@ -141,6 +156,9 @@ class OptionTradingWindow(BaseTableWindow):
         self.tab_change_signal.emit(
             f"executor${action}${token_id}${size}${price}${self.request_count}"
         )
+        sender = self._manual_order_senders.get(token_id)
+        if sender is not None:
+            QTimer.singleShot(0, sender.close)
 
     def handle_item_changed(self, item):
         """Handle direct edits to table items (e.g., DimeQ column)."""
@@ -321,7 +339,7 @@ class OptionTradingWindow(BaseTableWindow):
         self.table_widget.trade_toggled.connect(self.handle_trade_toggled)
         self.table_widget.trade_action.connect(self.handle_trade_action)
         self.table_widget.preset_requested.connect(self.apply_column_preset)
-        self.table_widget.cellClicked.connect(self.handle_table_cell_clicked)
+        self.table_widget.cellDoubleClicked.connect(self.handle_table_cell_double_clicked)
         # Connect itemChanged for direct edits to DimeQ columns
         self.table_widget.itemChanged.connect(self.handle_item_changed)
         self.instrument_info_layout.addWidget(self.table_widget)
@@ -876,9 +894,15 @@ class OptionTradingWindow(BaseTableWindow):
         if field_name == "mPositionSize" and source in ("call", "put"):
             info_obj = call_info if source == "call" else put_info
             item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
-            symbol = get_symbol_registry().get(info_obj.mToken)
-            label = symbol if symbol is not None else f"token {info_obj.mToken}"
-            item.setToolTip(f"{label}\nClick to open manual order sender")
+            symbol = get_symbol_registry().get_or_token(info_obj.mToken)
+            item.setToolTip(symbol)
+        elif field_type in ("bid_price", "ask_price") and source in ("call", "put"):
+            info_obj = call_info if source == "call" else put_info
+            item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
+            symbol = get_symbol_registry().get_or_token(info_obj.mToken)
+            side = "BUY" if field_type == "bid_price" else "SELL"
+            edge_hint = "green = edge: TV < bid" if field_type == "bid_price" else "red = edge: TV > ask"
+            item.setToolTip(f"{symbol}\n{edge_hint}\nDouble-click to {side}")
         elif col_name == "Divider":
             registry = get_symbol_registry()
             call_sym = registry.get(call_info.mToken) or f"token:{call_info.mToken}"
@@ -947,11 +971,14 @@ class OptionTradingWindow(BaseTableWindow):
                 item.setBackground(QBrush())
             item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
             if col_config.field_name == "mPositionSize" and col_config.source in ("call", "put"):
-                info_obj = call_info if col_config.source == "call" else put_info
-                item.setData(Qt.ItemDataRole.UserRole, info_obj.mToken)
-                symbol = get_symbol_registry().get(info_obj.mToken)
-                label = symbol if symbol is not None else f"token {info_obj.mToken}"
-                item.setToolTip(f"{label}\nClick to open manual order sender")
+                item.setData(Qt.ItemDataRole.UserRole, future_info.mToken)
+                symbol = get_symbol_registry().get_or_token(future_info.mToken)
+                item.setToolTip(symbol)
+            elif col_config.field_type in ("bid_price", "ask_price"):
+                item.setData(Qt.ItemDataRole.UserRole, future_info.mToken)
+                symbol = get_symbol_registry().get_or_token(future_info.mToken)
+                side = "BUY" if col_config.field_type == "bid_price" else "SELL"
+                item.setToolTip(f"{symbol}\nDouble-click to {side}")
             elif col_config.name == "Divider":
                 symbol = get_symbol_registry().get(future_info.mToken) or f"token:{future_info.mToken}"
                 item.setToolTip(f"Future: {symbol}")
