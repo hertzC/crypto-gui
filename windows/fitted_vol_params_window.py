@@ -423,7 +423,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
             self._setup_expiry_row(row, expiry)
 
     def _update_row_values(self, row_idx, vol_params):
-        """Update spinbox values for a row."""
+        """Update spinbox values for a row, then delegate display columns to base class."""
         # Find the expiry for this row
         expiry = None
         for exp, row in self.expiry_to_row.items():
@@ -445,6 +445,9 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                     dual_widget.value_spinbox.blockSignals(False)
                 except (AttributeError, KeyError):
                     pass
+
+        # Update display-only columns (Err, Fit, Last Fit) via base class
+        super()._update_row_values(row_idx, vol_params)
 
     # ─── State Persistence ────────────────────────────────────────────
 
