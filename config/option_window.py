@@ -68,11 +68,11 @@ COLUMN_CONFIG = [
 
     # Call market data
     option_column(f"BidQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call best bid quantity on exchange"),
-    option_column("cEb", "edge", "call", width=2, decimals=0, tooltip="Edge: green when call TV < bid"),
+    option_column("cEb", "edge", "call", width=1, decimals=0, tooltip="Edge: green when call TV < bid"),
     option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "bid_price", "call", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call best bid price on exchange"),
     option_column(f"TvFair{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Call mid fair value after all retreat adjustments (USD)"),
     option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "ask_price", "call", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call best ask price on exchange"),
-    option_column("cEa", "edge", "call", width=2, decimals=0, tooltip="Edge: green when call TV > ask"),
+    option_column("cEa", "edge", "call", width=1, decimals=0, tooltip="Edge: green when call TV > ask"),
     option_column(f"AskQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call best ask quantity on exchange"),
 
     # Call risk metrics and position
@@ -105,11 +105,11 @@ COLUMN_CONFIG = [
 
     # Put market data
     option_column(f"BidQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put best bid quantity on exchange"),
-    option_column("pEb", "edge", "put", width=2, decimals=0, tooltip="Edge: green when put TV < bid"),
+    option_column("pEb", "edge", "put", width=1, decimals=0, tooltip="Edge: green when put TV < bid"),
     option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "bid_price", "put", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put best bid price on exchange"),
     option_column(f"TvFair{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Put mid fair value after all retreat adjustments (USD)"),
     option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "ask_price", "put", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put best ask price on exchange"),
-    option_column("pEa", "edge", "put", width=2, decimals=0, tooltip="Edge: green when put TV > ask"),
+    option_column("pEa", "edge", "put", width=1, decimals=0, tooltip="Edge: green when put TV > ask"),
     option_column(f"AskQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put best ask quantity on exchange"),
 
     # Put pricing details

@@ -213,13 +213,13 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
                 col_width = 70  # Default fallback
             self.setColumnWidth(i, col_width)
 
-            # Edge indicator columns: clear the header text so Qt doesn't
-            # enforce a minimum width to fit the label. The column name is
-            # kept internally (for presets/save) but not displayed.
+            # Edge indicator columns: clear header text and allow the
+            # column to shrink below Qt's default minimum section size.
             if field_type == "edge":
                 header_item = self.horizontalHeaderItem(i)
                 if header_item:
                     header_item.setText("")
+                self.horizontalHeader().setMinimumSectionSize(1)
 
             # Set tooltip for the header item
             if tooltip and not tooltip.startswith("m"):  # Skip if it looks like a field name
