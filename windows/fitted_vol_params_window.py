@@ -354,7 +354,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 self.dual_widgets[expiry][col_name] = dual_widget
 
             else:
-                # Non-editable display columns (Ref Price, Last Updated)
+                # Non-editable display columns (Ref Price, Err, Fit, Last Fit)
                 item = QTableWidgetItem("")
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 if color:

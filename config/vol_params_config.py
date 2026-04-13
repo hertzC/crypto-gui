@@ -19,7 +19,6 @@ FIELD_TYPES = {
     "smoothing":        (ValueType.FLOAT,    FontStyle.NONE,      None),
     "swimming":         (ValueType.FLOAT,    FontStyle.NONE,      TextColor.BLUE),
     "ref_price":        (ValueType.FLOAT,    FontStyle.THOUSANDS, None),
-    "last_updated":     (ValueType.STRING,   FontStyle.NONE,      TextColor.GRAY),
     "error_fit":        (ValueType.FLOAT,    FontStyle.NONE,      None),
     "fit_status":       (ValueType.STRING,   FontStyle.BOLD,      None),
     "last_fit":         (ValueType.STRING,   FontStyle.NONE,      TextColor.GRAY),
@@ -82,10 +81,6 @@ COLUMN_CONFIG = [
     display_column(
         name="Ref Price", field_type="ref_price", field_name=None,
         width=60, decimals=1, color=COL_COMPUTED, tooltip="Spot price at which the vol surface was last anchored (USD)"
-    ),
-    display_column(
-        name="Last Updated", field_type="last_updated", field_name=None,
-        width=110, decimals=0, color=COL_COMPUTED, tooltip="Timestamp of last vol surface update"
     ),
     display_column(
         name="Err", field_type="error_fit", field_name=None,
