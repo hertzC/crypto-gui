@@ -85,6 +85,10 @@ class ManualOrderSender(QWidget):
 
         layout.addLayout(form)
 
+        # ESC to close
+        from PyQt6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence("Escape"), self).activated.connect(self.close)
+
         button_row = QHBoxLayout()
         self.send_button = QPushButton("Send")
         self.send_button.clicked.connect(self._emit_send_requested)
