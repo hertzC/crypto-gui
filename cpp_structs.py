@@ -139,8 +139,6 @@ class VolFittingExpiryUI(ctypes.LittleEndianStructure):
         ("mExpiryDate", ctypes.c_uint32),
         ("mErrorFit", ctypes.c_double),
         ("mIsVolFittingAuto", ctypes.c_uint8),
-        ("mFitStatus", ctypes.c_uint8),
-        ("mLastFitTimestampNs", ctypes.c_uint64),
         ("mVolParamsFitted", VolParamsUI),
         ("mVolParamsFair", VolParamsUI),
         ("mStrikes", ctypes.c_float * 60),
@@ -148,6 +146,8 @@ class VolFittingExpiryUI(ctypes.LittleEndianStructure):
         ("mTargetIvAsk", ctypes.c_float * 60),
         ("mFittedIv", ctypes.c_float * 60),
         ("mFairIv", ctypes.c_float * 60),
+        ("mFitStatus", ctypes.c_uint8),
+        ("mLastFitTimestampNs", ctypes.c_uint64),
     ]
 
 
