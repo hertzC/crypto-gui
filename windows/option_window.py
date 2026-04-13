@@ -334,13 +334,13 @@ class OptionTradingWindow(ManualOrderMixin, OptionRenderMixin,
         """Apply a column visibility preset from COLUMN_PRESETS."""
         preset = COLUMN_PRESETS.get(preset_key)
         for ci in range(self.table_widget.columnCount()):
-            name = self.table_widget.horizontalHeaderItem(ci).text()
+            # Use COLUMN_CONFIG name (not header text) because edge columns
+            # have their header text cleared to "" for minimal width.
+            name = COLUMN_CONFIG[ci].name if ci < len(COLUMN_CONFIG) else ""
             hide = False if preset is None else name not in preset
             self.table_widget.setColumnHidden(ci, hide)
             if not hide and self.table_widget.columnWidth(ci) < 2:
-                w = 40
-                if ci < len(COLUMN_CONFIG) and COLUMN_CONFIG[ci].width:
-                    w = COLUMN_CONFIG[ci].width
+                w = COLUMN_CONFIG[ci].width or 40 if ci < len(COLUMN_CONFIG) else 40
                 self.table_widget.setColumnWidth(ci, w)
 
     # ─── State Persistence ───────────────────────────────────────────
