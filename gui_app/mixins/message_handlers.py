@@ -167,11 +167,15 @@ class MessageHandlerMixin:
             vfe = vol_fitting.mVolFittingExpiry[index]
             expiry = vfe.mExpiryDate
             error_fit = float(vfe.mErrorFit)
+            fit_status = int(vfe.mFitStatus)
+            last_fit_ns = int(vfe.mLastFitTimestampNs)
             self.fitted_vol_window.update_params(
-                expiry, vfe.mVolParamsFitted, error_fit=error_fit
+                expiry, vfe.mVolParamsFitted, error_fit=error_fit,
+                fit_status=fit_status, last_fit_ns=last_fit_ns
             )
             self.fair_vol_window.update_params(
-                expiry, vfe.mVolParamsFair, error_fit=error_fit
+                expiry, vfe.mVolParamsFair, error_fit=error_fit,
+                fit_status=fit_status, last_fit_ns=last_fit_ns
             )
 
     def _handle_executor_request(self, payload: bytes) -> None:
