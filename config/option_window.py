@@ -188,9 +188,18 @@ def calc_put_credit(call_info, put_info, multiplier):
     
 def get_option_divider(call_info, put_info, multiplier):
     """Get strike price as divisor"""
-    expiry_date = str(call_info.mExpiryDate)
-    strike_price = str(int(call_info.mStrikePrice))
-    month_code = OCC_MONTH_CODE[expiry_date[4:6]]
+    expiry_date = str(int(getattr(call_info, "mExpiryDate", 0) or 0))
+    strike_price = str(int(getattr(call_info, "mStrikePrice", 0) or 0))
+
+    # Guard against malformed/non-option rows (for example perp/future-like payloads)
+    # so rendering never throws in production.
+    if len(expiry_date) < 8:
+        return "PERP" if expiry_date == "0" else f"UNK-{strike_price}"
+
+    month_code = OCC_MONTH_CODE.get(expiry_date[4:6])
+    if month_code is None:
+        return f"{expiry_date[-2:]}-UNK{strike_price}"
+
     return str(int(expiry_date[-2:])) + "-" + month_code[0] + strike_price + month_code[1]
 
 CALCULATED_FIELDS = {
