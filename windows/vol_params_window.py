@@ -8,6 +8,7 @@ Classes:
 """
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 from PyQt6.QtWidgets import QTableWidgetItem, QVBoxLayout
@@ -47,6 +48,8 @@ class BaseVolParamsWindow(BaseTableWindow):
         self.vol_params_data: dict[int, Any] = {}
         self.expiry_to_row: dict[int, int] = {}
         self._error_fit_data: dict[int, float] = {}
+        self._fit_status_data: dict[int, int] = {}
+        self._last_fit_ns_data: dict[int, int] = {}
 
         self._setup_ui()
     
@@ -131,7 +134,8 @@ class BaseVolParamsWindow(BaseTableWindow):
             self.expiry_to_row[expiry] = row
             self._setup_expiry_row(row, expiry)
     
-    def update_params(self, expiry: int, vol_params, *, error_fit: float | None = None):
+    def update_params(self, expiry: int, vol_params, *, error_fit: float | None = None,
+                       fit_status: int | None = None, last_fit_ns: int | None = None):
         """
         Update the parameters for a specific expiry.
 
@@ -139,11 +143,17 @@ class BaseVolParamsWindow(BaseTableWindow):
             expiry: Expiry date (integer)
             vol_params: VolParamsUI object with mVolRef, mSlope, etc.
             error_fit: Vol fitting error value (from VolFittingExpiryUI.mErrorFit)
+            fit_status: FitStatus enum value (0=GOOD..8=WARMUP)
+            last_fit_ns: Epoch nanoseconds of last completed fit
         """
         # Store the params
         self.vol_params_data[expiry] = vol_params
         if error_fit is not None:
             self._error_fit_data[expiry] = error_fit
+        if fit_status is not None:
+            self._fit_status_data[expiry] = fit_status
+        if last_fit_ns is not None:
+            self._last_fit_ns_data[expiry] = last_fit_ns
 
         # Add expiry if not present
         if expiry not in self.expiry_dates:
@@ -157,20 +167,35 @@ class BaseVolParamsWindow(BaseTableWindow):
         # Update the cell values for this expiry
         self._update_row_values(row_idx, vol_params)
     
+    # FitStatus enum labels and colors (indexed by value)
+    _FIT_STATUS_LABELS = ["GOOD", "OK", "POOR", "BAD FIT", "TTE", "LOW STK", "DTE LOW", "ARB", "WARMUP"]
+    _FIT_STATUS_COLORS = [
+        QColor(0, 180, 0),      # GOOD - green
+        QColor(200, 200, 0),    # ACCEPTABLE - yellow
+        QColor(220, 140, 0),    # POOR - orange
+        QColor(220, 40, 40),    # BAD_FIT - red
+        QColor(220, 40, 40),    # TTE_EXPIRED - red
+        QColor(220, 40, 40),    # LOW_STRIKES - red
+        QColor(220, 40, 40),    # DTE_TOO_LOW - red
+        QColor(220, 40, 40),    # ARB_DETECTED - red
+        QColor(200, 200, 0),    # WARMUP - yellow
+    ]
+
     def _update_row_values(self, row_idx, vol_params):
         """
         Update cell values for a row.
-        
+
         Base implementation updates text items.
         Override in subclasses for spinbox updates.
-        
+
         Args:
             row_idx: Row index in the table
             vol_params: VolParamsUI object
         """
+        expiry = self.expiry_dates[row_idx - self._get_row_offset()]
+
         for col_idx, col_config in enumerate(COLUMN_CONFIG):
             col_name = col_config.name
-            field_type = col_config.field_type
             field_name = col_config.field_name
 
             # Skip Expiry column - it's set during row setup
@@ -179,12 +204,28 @@ class BaseVolParamsWindow(BaseTableWindow):
 
             if col_name == "Err":
                 item = self.table_widget.item(row_idx, col_idx)
-                if item and hasattr(self, '_error_fit_data'):
-                    expiry = self.expiry_dates[row_idx - self._get_row_offset()]
+                if item:
                     error_val = self._error_fit_data.get(expiry)
                     if error_val is not None:
                         decimals = col_config.decimals or 5
                         item.setText(f"{error_val:.{decimals}f}")
+            elif col_name == "Fit":
+                item = self.table_widget.item(row_idx, col_idx)
+                if item:
+                    status = self._fit_status_data.get(expiry, 0)
+                    label = self._FIT_STATUS_LABELS[status] if status < len(self._FIT_STATUS_LABELS) else f"?{status}"
+                    color = self._FIT_STATUS_COLORS[status] if status < len(self._FIT_STATUS_COLORS) else QColor(128, 128, 128)
+                    item.setText(label)
+                    item.setForeground(color)
+            elif col_name == "Last Fit":
+                item = self.table_widget.item(row_idx, col_idx)
+                if item:
+                    ns = self._last_fit_ns_data.get(expiry, 0)
+                    if ns > 0:
+                        dt = datetime.fromtimestamp(ns / 1_000_000_000, tz=timezone.utc)
+                        item.setText(dt.strftime("%H:%M:%S"))
+                    else:
+                        item.setText("--")
             elif field_name:
                 try:
                     value = getattr(vol_params, field_name)
