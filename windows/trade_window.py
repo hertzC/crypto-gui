@@ -31,7 +31,6 @@ TRADE_COLUMN_CONFIG = [
     ColumnConfig(name="Side", field_type="side", width=60, decimals=0),
     ColumnConfig(name="Qty", field_type="qty", width=80, decimals=1),
     ColumnConfig(name="Price", field_type="price", width=80, decimals=4),
-    ColumnConfig(name="Current Position", field_type="position", width=100, decimals=0),
 ]
 TRADE_COLUMN_CONFIG = apply_width_overrides(TRADE_COLUMN_CONFIG, "trade")
 
@@ -103,9 +102,8 @@ class TradeWindow(BaseTableWindow):
         side_item.setForeground(QColor(0, 180, 0) if trade.mIsBuySide else QColor(200, 60, 60))
         qty_item = self.table_widget.create_styled_item(float(trade.mQuantity), "qty", decimals=_dec["Qty"])
         price_item = self.table_widget.create_styled_item(float(trade.mPrice), "price", decimals=_dec["Price"])
-        position_item = self.table_widget.create_styled_item(float(trade.mCurrentPosition), "position", decimals=_dec["Current Position"])
 
-        for item in (time_item, instrument_item, side_item, qty_item, price_item, position_item):
+        for item in (time_item, instrument_item, side_item, qty_item, price_item):
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
 
         self.table_widget.setItem(0, 0, time_item)
@@ -113,7 +111,6 @@ class TradeWindow(BaseTableWindow):
         self.table_widget.setItem(0, 2, side_item)
         self.table_widget.setItem(0, 3, qty_item)
         self.table_widget.setItem(0, 4, price_item)
-        self.table_widget.setItem(0, 5, position_item)
 
         while self.table_widget.rowCount() > MAX_TRADE_ROWS:
             self.table_widget.removeRow(self.table_widget.rowCount() - 1)
