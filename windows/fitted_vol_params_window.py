@@ -3,9 +3,7 @@ Fitted Vol Parameters Window
 Editable vol parameters with spinboxes and manual fitting controls.
 """
 
-import json
 import logging
-import os
 
 from PyQt6.QtWidgets import (
     QWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout,
@@ -20,6 +18,9 @@ from widgets.bulk_increment_dialog import BulkIncrementDialog
 from config.vol_params_config import (
     FIELD_TYPES, COLUMN_CONFIG, COLUMN_RANGES,
     COLUMN_TO_FIELD, get_spinbox_columns)
+from config.vol_increment_config import (
+    config_file_path, save_increments, load_increments,
+)
 from windows.vol_params_window import BaseVolParamsWindow
 from config.palette import (
     CELL_BULK_ROW, SPINBOX_BULK_BG, SPINBOX_BULK_BORDER, SPINBOX_INCREMENT_FOCUS,
@@ -27,24 +28,6 @@ from config.palette import (
 )
 
 _logger = logging.getLogger(__name__)
-
-# Config directory path for saving increment settings
-CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config')
-
-# Fallback defaults if JSON file doesn't exist
-_FALLBACK_DEFAULTS = {
-    "Vol Ref": 0.0005,
-    "Slope": 0.0005,
-    "PC": 0.0005,
-    "CC": 0.0005,
-    "DCO": 0.005,
-    "UCO": 0.005,
-    "DSm": 0.1,
-    "USm": 0.1,
-    "VCR": 0.2,
-    "SCR": 0.2,
-    "SSR": 0.2,
-}
 
 
 class FittedVolParamsWindow(BaseVolParamsWindow):
@@ -71,33 +54,33 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
     # Format: "vol-fit$set${expiry}${field_name}${value}"
     vol_param_changed_signal = pyqtSignal(str)
 
-    def __init__(self, title="Fitted Vol Parameters", param_type="fitted"):
+    def __init__(self, title: str = "Fitted Vol Parameters", param_type: str = "fitted"):
         self.param_type = param_type
-        self.config_file = os.path.join(CONFIG_DIR, f'vol_config_{param_type}.json')
+        self.config_file = config_file_path(param_type)
 
         # Current mode
         self.current_mode = self.MODE_NORMAL
 
         # Store references to dual spinbox widgets: {expiry: {col_name: DualSpinBoxWidget}}
-        self.dual_widgets = {}
+        self.dual_widgets: dict[str, dict[str, DualSpinBoxWidget]] = {}
 
         # Store bulk increment spinboxes (row 0): {col_name: QDoubleSpinBox}
-        self.bulk_spinboxes = {}
+        self.bulk_spinboxes: dict[str, QDoubleSpinBox] = {}
 
         # Store manual fitting checkboxes: {expiry: QCheckBox}
-        self.manual_fitting_checkboxes = {}
+        self.manual_fitting_checkboxes: dict[str, QCheckBox] = {}
 
         # Store column increments (loaded from JSON config file)
-        self.column_increments = {}
+        self.column_increments: dict[str, float] = {}
 
         # Store bulk increment values (loaded from JSON config file)
-        self.bulk_increment_values = {}
+        self.bulk_increment_values: dict[str, float] = {}
 
         # Get spinbox column names from config
         self.spinbox_columns = get_spinbox_columns()
 
         # Load saved increments from JSON (source of truth for increment values)
-        self.load_increments()
+        self.column_increments, self.bulk_increment_values = load_increments(self.config_file)
 
         # Call parent init (which calls _setup_ui)
         super().__init__(title=title, window_name="fitted_vol_params")
@@ -211,7 +194,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 spinbox.setProperty("last_value", value)
                 spinbox.blockSignals(False)
 
-        self.save_increments()
+        save_increments(self.config_file, self.column_increments, self.bulk_increment_values)
         _logger.info("Applied bulk increments: %s", new_increments)
 
     def _setup_bulk_row(self):
@@ -407,7 +390,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
             if col_name in self.dual_widgets[expiry]:
                 self.dual_widgets[expiry][col_name].value_spinbox.setSingleStep(new_value)
 
-        self.save_increments()
+        save_increments(self.config_file, self.column_increments, self.bulk_increment_values)
         _logger.info("Increment for %s changed to %.6g", col_name, new_value)
 
     def update_expiries(self, expiry_list):
@@ -463,64 +446,15 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 except (AttributeError, KeyError):
                     pass
 
-    def save_increments(self):
-        """Save increment values to JSON config file."""
-        config = {
-            'individual_increments': self.column_increments,
-            'bulk_increments': self.bulk_increment_values
-        }
-
-        try:
-            with open(self.config_file, 'w') as f:
-                json.dump(config, f, indent=2)
-            _logger.debug("Saved increments to %s", self.config_file)
-        except Exception as e:
-            _logger.error("Error saving config: %s", e)
-
     # ─── State Persistence ────────────────────────────────────────────
 
     def _save_settings(self) -> dict:
         return {"current_mode": self.current_mode}
 
-    def _restore_settings(self, settings: dict):
+    def _restore_settings(self, settings: dict) -> None:
         if "current_mode" in settings:
             mode = settings["current_mode"]
             if mode == self.MODE_INCREMENT:
                 self.current_mode = self.MODE_INCREMENT
                 self._switch_to_increment_view()
                 self._update_status_bar()
-
-    def load_increments(self):
-        """Load increment values from JSON config file with validation.
-
-        JSON is the single source of truth for increment values.
-        If file doesn't exist, provides sensible fallback defaults.
-        """
-        from config.config_validator import validate_vol_config, ConfigValidationError
-        from pathlib import Path
-
-        if not os.path.exists(self.config_file):
-            _logger.info("No config file found at %s, using fallback defaults", self.config_file)
-            self.column_increments = dict(_FALLBACK_DEFAULTS)
-            self.bulk_increment_values = dict(_FALLBACK_DEFAULTS)
-            self.save_increments()
-            return
-
-        try:
-            config = validate_vol_config(Path(self.config_file))
-
-            individual = config.get('individual_increments', _FALLBACK_DEFAULTS)
-            bulk = config.get('bulk_increments', _FALLBACK_DEFAULTS)
-
-            self.column_increments = dict(individual)
-            self.bulk_increment_values = dict(bulk)
-
-            _logger.info("Loaded and validated increments from %s", self.config_file)
-        except ConfigValidationError as e:
-            _logger.error("Config validation failed: %s", e)
-            self.column_increments = dict(_FALLBACK_DEFAULTS)
-            self.bulk_increment_values = dict(_FALLBACK_DEFAULTS)
-        except Exception as e:
-            _logger.error("Error loading config: %s", e)
-            self.column_increments = dict(_FALLBACK_DEFAULTS)
-            self.bulk_increment_values = dict(_FALLBACK_DEFAULTS)
