@@ -2,16 +2,17 @@
 CopyableTableWidget: QTableWidget subclass with copy/paste functionality and formatting
 """
 
-from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QPushButton, QApplication, QHeaderView, QDialog
+from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView, QDialog
 from PyQt6.QtGui import QKeySequence, QShortcut, QFont, QBrush
 from PyQt6.QtCore import Qt
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
 from widgets.column_visibility_dialog import ColumnVisibilityDialog
+from widgets.table_clipboard import ClipboardMixin
 from config.fonts import FONT_FAMILY, FONT_FAMILY_HEADER, FONT_SIZE_TABLE_DEFAULT, HEADER_SIZE_DEFAULT, HINTING
 
 
-class CopyableTableWidget(QTableWidget):
+class CopyableTableWidget(ClipboardMixin, QTableWidget):
     """
     QTableWidget with built-in copy/paste functionality using Ctrl+C and Ctrl+V.
     Supports automatic column width, tooltip configuration, and cell value formatting.
@@ -218,83 +219,6 @@ class CopyableTableWidget(QTableWidget):
                     self.setHorizontalHeaderItem(i, header_item)
                 header_item.setToolTip(tooltip)
     
-    def copy_selection(self):
-        """
-        Copy selected cells to clipboard in tab-delimited format.
-        Copies raw data without thousand separators.
-        """
-        selection = self.selectedRanges()
-        if not selection:
-            return
-        
-        # Get the selected range (use first range if multiple selections)
-        selected_range = selection[0]
-        rows = range(selected_range.topRow(), selected_range.bottomRow() + 1)
-        cols = range(selected_range.leftColumn(), selected_range.rightColumn() + 1)
-        
-        # Build tab-delimited text
-        copied_data = []
-        for row in rows:
-            row_data = []
-            for col in cols:
-                item = self.item(row, col)
-                if item:
-                    # Remove thousand separators (commas) for raw data
-                    raw_text = item.text().replace(",", "")
-                    row_data.append(raw_text)
-                else:
-                    # Check if it's a cell widget (button)
-                    widget = self.cellWidget(row, col)
-                    if widget and isinstance(widget, QPushButton):
-                        row_data.append(widget.text())
-                    else:
-                        row_data.append("")
-            copied_data.append("\t".join(row_data))
-        
-        clipboard_text = "\n".join(copied_data)
-        QApplication.clipboard().setText(clipboard_text)
-        print(f"Copied {len(rows)} rows x {len(cols)} columns to clipboard")
-    
-    def paste_selection(self):
-        """
-        Paste clipboard data into selected cells.
-        Note: This only updates the table widget display, not the underlying data.
-        """
-        clipboard_text = QApplication.clipboard().text()
-        if not clipboard_text:
-            return
-        
-        # Get current selection starting point
-        selection = self.selectedRanges()
-        if not selection:
-            return
-        
-        start_row = selection[0].topRow()
-        start_col = selection[0].leftColumn()
-        
-        # Parse clipboard data (tab-delimited, newline-separated)
-        rows = clipboard_text.split("\n")
-        for row_idx, row_text in enumerate(rows):
-            if not row_text:  # Skip empty lines
-                continue
-            cols = row_text.split("\t")
-            for col_idx, cell_text in enumerate(cols):
-                target_row = start_row + row_idx
-                target_col = start_col + col_idx
-                
-                # Check bounds
-                if target_row >= self.rowCount():
-                    break
-                if target_col >= self.columnCount():
-                    continue
-                
-                # Only paste into regular cells, not buttons
-                item = self.item(target_row, target_col)
-                if item:
-                    item.setText(cell_text)
-        
-        print(f"Pasted data starting at row {start_row}, col {start_col}")
-
     def apply_fonts(self, font_family: str, font_size: int,
                     header_font_family: str, header_font_size: int) -> None:
         """Re-apply table and header fonts (for hot-reload)."""
