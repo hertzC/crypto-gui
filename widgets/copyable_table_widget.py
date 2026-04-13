@@ -213,12 +213,9 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
                 col_width = 70  # Default fallback
             self.setColumnWidth(i, col_width)
 
-            # Edge indicator columns: clear header text and allow the
-            # column to shrink below Qt's default minimum section size.
+            # Allow edge columns to shrink below Qt's default minimum
+            # section size (~20px). Header text is kept for save/restore.
             if field_type == "edge":
-                header_item = self.horizontalHeaderItem(i)
-                if header_item:
-                    header_item.setText("")
                 self.horizontalHeader().setMinimumSectionSize(1)
 
             # Set tooltip for the header item
@@ -327,17 +324,10 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         Triggered by Ctrl+H hotkey.
         """
         # Build column data: (index, name, is_visible)
-        # Use column_config name when header text is empty (edge columns
-        # have their header text cleared for minimal visual width).
         column_data = []
         for col_idx in range(self.columnCount()):
             header_item = self.horizontalHeaderItem(col_idx)
-            col_name = header_item.text() if header_item and header_item.text() else ""
-            if not col_name and col_idx < len(self.column_config):
-                cfg = self.column_config[col_idx]
-                col_name = cfg.name if hasattr(cfg, 'name') else f"Column {col_idx}"
-            elif not col_name:
-                col_name = f"Column {col_idx}"
+            col_name = header_item.text() if header_item else f"Column {col_idx}"
             is_visible = not self.isColumnHidden(col_idx)
             column_data.append((col_idx, col_name, is_visible))
         
