@@ -46,7 +46,7 @@ class OptionRenderMixin:
         if col_name in CALCULATED_FIELDS:
             return CALCULATED_FIELDS[col_name](call_info, put_info, price_multiplier)
         if field_name is None:
-            return None
+            return "" if field_type == "edge" else None
         info_obj = call_info if source == "call" else put_info
         value = getattr(info_obj, field_name)
         if apply_multiplier:

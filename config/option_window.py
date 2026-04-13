@@ -41,6 +41,8 @@ FIELD_TYPES = {
     "fill":         (ValueType.FLOAT,      FontStyle.NONE,                                 TextColor.DARK_BLUE),
     # Used for mode dropdown (B/D/J for BASE/DIME/JOIN)
     "drop":         (ValueType.STRING,     FontStyle.NONE,                                 None),
+    # Edge indicator — always blank text, background-only via CONDITIONAL_COLORS
+    "edge":         (ValueType.STRING,     FontStyle.NONE,                                 None),
 }
 
 # Column configuration using ColumnConfig dataclass with option_column() helper
@@ -66,9 +68,11 @@ COLUMN_CONFIG = [
 
     # Call market data
     option_column(f"BidQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call best bid quantity on exchange"),
-    option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "bid_price", "call", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call best bid price on exchange (green = edge: TV < bid)"),
+    option_column("cEb", "edge", "call", width=4, decimals=0, tooltip="Edge: green when call TV < bid"),
+    option_column(f"BidP{CALL_SUBSCRIPT_UNICODE}", "bid_price", "call", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call best bid price on exchange"),
     option_column(f"TvFair{CALL_SUBSCRIPT_UNICODE}", "price", "call", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Call mid fair value after all retreat adjustments (USD)"),
-    option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "ask_price", "call", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call best ask price on exchange (red = edge: TV > ask)"),
+    option_column(f"AskP{CALL_SUBSCRIPT_UNICODE}", "ask_price", "call", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Call best ask price on exchange"),
+    option_column("cEa", "edge", "call", width=4, decimals=0, tooltip="Edge: green when call TV > ask"),
     option_column(f"AskQ{CALL_SUBSCRIPT_UNICODE}", "quantity", "call", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Call best ask quantity on exchange"),
 
     # Call risk metrics and position
@@ -101,9 +105,11 @@ COLUMN_CONFIG = [
 
     # Put market data
     option_column(f"BidQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mBidQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put best bid quantity on exchange"),
-    option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "bid_price", "put", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put best bid price on exchange (green = edge: TV < bid)"),
+    option_column("pEb", "edge", "put", width=4, decimals=0, tooltip="Edge: green when put TV < bid"),
+    option_column(f"BidP{PUT_SUBSCRIPT_UNICODE}", "bid_price", "put", "mBidPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put best bid price on exchange"),
     option_column(f"TvFair{PUT_SUBSCRIPT_UNICODE}", "price", "put", "mFairPrice", apply_multiplier=True, width=45, decimals=4, color=COL_COMPUTED, tooltip="Put mid fair value after all retreat adjustments (USD)"),
-    option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "ask_price", "put", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put best ask price on exchange (red = edge: TV > ask)"),
+    option_column(f"AskP{PUT_SUBSCRIPT_UNICODE}", "ask_price", "put", "mAskPrice", apply_multiplier=True, width=45, decimals=4, tooltip="Put best ask price on exchange"),
+    option_column("pEa", "edge", "put", width=4, decimals=0, tooltip="Edge: green when put TV > ask"),
     option_column(f"AskQ{PUT_SUBSCRIPT_UNICODE}", "quantity", "put", "mAskQty", apply_multiplier=True, width=38, decimals=1, tooltip="Put best ask quantity on exchange"),
 
     # Put pricing details
@@ -150,11 +156,11 @@ def position_long_condition(info_obj, value):
 
 
 CONDITIONAL_COLORS = {
-    f"BidP{CALL_SUBSCRIPT_UNICODE}":  (bid_highlight_condition, SIGNAL_HIGHLIGHT, None),
-    f"AskP{CALL_SUBSCRIPT_UNICODE}":  (ask_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    "cEb":                            (bid_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    "cEa":                            (ask_highlight_condition, SIGNAL_HIGHLIGHT, None),
     f"Pos{CALL_SUBSCRIPT_UNICODE}":   (position_long_condition, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT),
-    f"BidP{PUT_SUBSCRIPT_UNICODE}":   (bid_highlight_condition, SIGNAL_HIGHLIGHT, None),
-    f"AskP{PUT_SUBSCRIPT_UNICODE}":   (ask_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    "pEb":                            (bid_highlight_condition, SIGNAL_HIGHLIGHT, None),
+    "pEa":                            (ask_highlight_condition, SIGNAL_HIGHLIGHT, None),
     f"Pos{PUT_SUBSCRIPT_UNICODE}":    (position_long_condition, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT),
     "StrikePos":                      (position_long_condition, SIGNAL_POSITION_LONG, SIGNAL_POSITION_SHORT),
 }
@@ -219,16 +225,19 @@ COLUMN_PRESETS = {
     # F1: Trading view - bid/ask prices, quantities, fair values, delta, position
     "F1": {
         f"Mode{CALL_SUBSCRIPT_UNICODE}", f"DimeQ{CALL_SUBSCRIPT_UNICODE}", f"Credit{CALL_SUBSCRIPT_UNICODE}",
-        f"BidQ{CALL_SUBSCRIPT_UNICODE}", f"BidP{CALL_SUBSCRIPT_UNICODE}", f"TvFair{CALL_SUBSCRIPT_UNICODE}", f"TvFit{CALL_SUBSCRIPT_UNICODE}", f"Adj{CALL_SUBSCRIPT_UNICODE}", 
-        f"AskP{CALL_SUBSCRIPT_UNICODE}", f"AskQ{CALL_SUBSCRIPT_UNICODE}", 
+        f"BidQ{CALL_SUBSCRIPT_UNICODE}", "cEb", f"BidP{CALL_SUBSCRIPT_UNICODE}",
+        f"TvFair{CALL_SUBSCRIPT_UNICODE}", f"TvFit{CALL_SUBSCRIPT_UNICODE}", f"Adj{CALL_SUBSCRIPT_UNICODE}",
+        f"AskP{CALL_SUBSCRIPT_UNICODE}", "cEa", f"AskQ{CALL_SUBSCRIPT_UNICODE}", 
         f"Vega{CALL_SUBSCRIPT_UNICODE}", f"Delta{CALL_SUBSCRIPT_UNICODE}", f"Pos{CALL_SUBSCRIPT_UNICODE}",
         f"Q{CALL_SUBSCRIPT_UNICODE}", 
         "Divider", 
         f"Q{PUT_SUBSCRIPT_UNICODE}", 
         f"Pos{PUT_SUBSCRIPT_UNICODE}", "StrikePos", f"Delta{PUT_SUBSCRIPT_UNICODE}",
         f"FitIV{PUT_SUBSCRIPT_UNICODE}", f"FairIV{PUT_SUBSCRIPT_UNICODE}", "VolRetreat",
-        f"BidQ{PUT_SUBSCRIPT_UNICODE}", f"BidP{PUT_SUBSCRIPT_UNICODE}", f"TvFair{PUT_SUBSCRIPT_UNICODE}", f"TvFit{PUT_SUBSCRIPT_UNICODE}", f"Adj{PUT_SUBSCRIPT_UNICODE}", 
-        f"AskP{PUT_SUBSCRIPT_UNICODE}", f"AskQ{PUT_SUBSCRIPT_UNICODE}", f"Credit{PUT_SUBSCRIPT_UNICODE}",
+        f"BidQ{PUT_SUBSCRIPT_UNICODE}", "pEb", f"BidP{PUT_SUBSCRIPT_UNICODE}",
+        f"TvFair{PUT_SUBSCRIPT_UNICODE}", f"TvFit{PUT_SUBSCRIPT_UNICODE}", f"Adj{PUT_SUBSCRIPT_UNICODE}",
+        f"AskP{PUT_SUBSCRIPT_UNICODE}", "pEa", f"AskQ{PUT_SUBSCRIPT_UNICODE}",
+        f"Credit{PUT_SUBSCRIPT_UNICODE}",
         f"DimeQ{PUT_SUBSCRIPT_UNICODE}", f"Mode{PUT_SUBSCRIPT_UNICODE}"
     },
     # F2: Greeks view - delta, gamma, vega, theta
