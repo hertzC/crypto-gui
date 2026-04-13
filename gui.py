@@ -13,6 +13,7 @@ import sys
 import psutil
 from PyQt6.QtWidgets import QApplication, QMainWindow
 from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtGui import QCloseEvent
 
 from config.gui_config_manager import get_manager as get_config_manager
 from gui_message_handlers import MessageHandlerMixin
@@ -168,7 +169,7 @@ class MultiWindowGUI(
 
     # ─── Router / request-ID / alerts ─────────────────────────────
 
-    def closeEvent(self, event) -> None:
+    def closeEvent(self, event: QCloseEvent) -> None:
         self._disable_quoter_for_safety()
         self._log_window_event("Application closing — Quoter disabled")
         for entry in self._window_registry.values():

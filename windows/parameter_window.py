@@ -250,7 +250,7 @@ class ParameterWindow(BaseTableWindow):
         _logger.info("Other retreat update: %s", message)
         self.parameter_changed_signal.emit(message)
 
-    def update_param_list(self, param_list_count, param_list_data):
+    def update_param_list(self, param_list_count: int, param_list_data: Any) -> None:
         _logger.info("Updating param list: %d", param_list_count)
         params = {}
         for i in range(param_list_count):
@@ -263,7 +263,7 @@ class ParameterWindow(BaseTableWindow):
                 params[param_name] = param_value
         self.repaint_all(params, full_rebuild=True)
 
-    def update_param_update(self, param_update):
+    def update_param_update(self, param_update: Any) -> None:
         param_name = param_update.mParamName.split(b'\x00', 1)[0].decode('utf-8')
         param_value = param_update.mValue.split(b'\x00', 1)[0].decode('utf-8')
         
@@ -272,12 +272,12 @@ class ParameterWindow(BaseTableWindow):
         # Use repaint_all with a single param dict for consistent handling
         self.repaint_all({param_name: param_value}, full_rebuild=False)
 
-    def handle_parameter_update(self, param_name, edit):
+    def handle_parameter_update(self, param_name: str, edit: Any) -> None:
         new_value = edit.text()
         message = f"param$set${param_name}${new_value}"
         self.parameter_changed_signal.emit(message)
 
-    def repaint_all(self, params, full_rebuild=False):
+    def repaint_all(self, params: dict[str, str], full_rebuild: bool = False) -> None:
         # Only throttle full rebuilds — those touch every cell and are
         # cheap to coalesce. Targeted single-cell updates (not full_rebuild)
         # must always run, otherwise batch param edits silently lose all

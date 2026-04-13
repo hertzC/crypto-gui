@@ -18,7 +18,7 @@ class TCPClient(QObject):
         self.pending_data = bytearray()
 
     @pyqtSlot()
-    def start_connection(self):
+    def start_connection(self) -> None:
         self.socket = QTcpSocket()
         self.socket.readyRead.connect(self.read_data)
         self.socket.connected.connect(self.on_connected)
@@ -26,18 +26,18 @@ class TCPClient(QObject):
         self.socket.connectToHost(self.host, self.port)
 
     @pyqtSlot()
-    def on_connected(self):
+    def on_connected(self) -> None:
         _logger.info("Connected to the server!")
         self.socket.write(b"ui$start")
         self.connection_status_changed.emit(True)
 
     @pyqtSlot()
-    def on_disconnected(self):
+    def on_disconnected(self) -> None:
         _logger.info("Disconnected from the server.")
         self.connection_status_changed.emit(False)
 
     @pyqtSlot()
-    def read_data(self):
+    def read_data(self) -> None:
         data = self.socket.readAll().data()
         self.pending_data.extend(data)
         while len(self.pending_data) >= UIHeader.size:
@@ -53,13 +53,13 @@ class TCPClient(QObject):
             del self.pending_data[:total]
 
     @pyqtSlot(QTcpSocket.SocketError)
-    def on_error(self, socket_error):
+    def on_error(self, socket_error: QTcpSocket.SocketError) -> None:
         _logger.error("Socket error: %s (Code: %s)", self.socket.errorString(), socket_error.name)
         self.socket.close()
         sys.exit(1)
 
     @pyqtSlot(str)
-    def send(self, message):
+    def send(self, message: str) -> None:
         message = message + "/"
         self.socket.write(message.encode('utf-8'))
         _logger.debug("Sent message to router: %s", message)

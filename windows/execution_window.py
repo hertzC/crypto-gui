@@ -34,7 +34,7 @@ if not _logger.handlers:
 class ActivityEventFilter(QObject):
     activity_detected = pyqtSignal(str)
 
-    def eventFilter(self, obj, event):
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if not event.spontaneous():
             return False
 
@@ -88,10 +88,10 @@ class ExecutionWindow(BaseTableWindow):
     def get_cell_value(self, col_config: tuple, data_obj, **context) -> Any:
         return None
 
-    def get_cell_color(self, col_config: tuple, value, data_obj, **context):
+    def get_cell_color(self, col_config: tuple, value: Any, data_obj: Any, **context: Any) -> None:
         return None
 
-    def _build_layout(self):
+    def _build_layout(self) -> None:
         layout = QVBoxLayout(self)
 
         self.table_widget = self.create_table_widget()
@@ -139,7 +139,7 @@ class ExecutionWindow(BaseTableWindow):
 
         self._sync_dms_with_quoter(self.quoter_checkbox.isChecked(), log=False)
 
-    def _configure_timer(self):
+    def _configure_timer(self) -> None:
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._on_tick)
@@ -182,7 +182,7 @@ class ExecutionWindow(BaseTableWindow):
         )
         self._update_status_labels()
 
-    def register_activity(self, reason: str):
+    def register_activity(self, reason: str) -> None:
         if not self._is_quoter_on():
             return
         if not self.dms_enabled_checkbox.isChecked():
@@ -193,7 +193,7 @@ class ExecutionWindow(BaseTableWindow):
         self._remaining_seconds = self._timeout_seconds
         self._update_status_labels()
 
-    def update_quoter_state(self, is_on: bool):
+    def update_quoter_state(self, is_on: bool) -> None:
         was_on = self.quoter_checkbox.isChecked()
         self.quoter_checkbox.blockSignals(True)
         self.quoter_checkbox.setChecked(is_on)

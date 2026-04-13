@@ -9,7 +9,7 @@ class UIHeader(ctypes.LittleEndianStructure):
         ("message_length", ctypes.c_int32),
         ("timestamp", ctypes.c_int32),
     ]
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -46,7 +46,7 @@ class BasePriceUI(ctypes.LittleEndianStructure):
         ("mBasePriceExpiry", BasePriceExpiryUI * 30),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -95,7 +95,7 @@ class InstrumentInfoExpiryUI(ctypes.LittleEndianStructure):
         ("mInstrumentInfo", InstrumentInfoUI * 200),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -116,7 +116,7 @@ class MetadataUI(ctypes.LittleEndianStructure):
         ("mParamNameValue", ParamEntry * 200),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -155,7 +155,7 @@ class VolFittingUI(ctypes.LittleEndianStructure):
         ("mVolFittingExpiry", VolFittingExpiryUI * 30),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -165,7 +165,7 @@ class ParamUpdateUI(ctypes.LittleEndianStructure):
         ("mValue", ctypes.c_char * 30),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -191,7 +191,7 @@ class RiskUpdateUI(ctypes.LittleEndianStructure):
         ("mRiskInfo", RiskInfoUI * 15),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -208,7 +208,7 @@ class InstrumentSymbolMapUI(ctypes.LittleEndianStructure):
         ("mInstrumentSymbolMap", _InstrumentSymbolEntry * 2000),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -231,7 +231,7 @@ class TradeListUI(ctypes.LittleEndianStructure):
         ("mTrades", Trade * 100),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 
@@ -258,7 +258,7 @@ class ExecutorRequestUI(ctypes.LittleEndianStructure):
         ("mAverageFillPrice", ctypes.c_double),
     ]
 
-    def unpack(self, data):
+    def unpack(self, data: bytes) -> None:
         ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
 
 # Set UIHeader.size class attribute for backward compatibility

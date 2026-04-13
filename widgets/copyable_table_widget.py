@@ -2,9 +2,11 @@
 CopyableTableWidget: QTableWidget subclass with copy/paste functionality and formatting
 """
 
+from typing import Any
+
 from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView, QDialog
 from PyQt6.QtGui import QKeySequence, QShortcut, QFont, QBrush
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QPoint
 
 from widgets.field_types import ValueType, FontStyle, TextColor, DEFAULT_FIELD_TYPES
 from widgets.column_visibility_dialog import ColumnVisibilityDialog
@@ -102,7 +104,7 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         if column_config:
             self._configure_columns(column_config)
     
-    def get_field_type_info(self, field_type):
+    def get_field_type_info(self, field_type: str) -> tuple[ValueType, FontStyle, Any]:
         """Get (value_type, style, text_color) for a field type.
 
         Returns:
@@ -111,11 +113,11 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         """
         return self.field_types.get(field_type, (ValueType.FLOAT, FontStyle.NONE, None))
 
-    def set_price_mode(self, is_usd: bool):
+    def set_price_mode(self, is_usd: bool) -> None:
         """Set price display mode: True = USD (1 d.p.), False = BTC (field_type decimals)."""
         self.is_usd_mode = is_usd
 
-    def format_cell_value(self, value, field_type, decimals=0, force_native_decimals=False):
+    def format_cell_value(self, value: Any, field_type: str, decimals: int = 0, force_native_decimals: bool = False) -> str:
         """
         Format a cell value based on the field type configuration.
 
@@ -158,7 +160,7 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
             else:
                 return f"{value:.{decimals}f}"
 
-    def _apply_style(self, item: QTableWidgetItem, value, field_type, reset: bool = False):
+    def _apply_style(self, item: QTableWidgetItem, value: Any, field_type: str, reset: bool = False) -> None:
         """Apply font and foreground color styling to a table item."""
         value_type, style, text_color = self.get_field_type_info(field_type)
 
@@ -180,20 +182,20 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         elif reset:
             item.setForeground(QBrush())
 
-    def create_styled_item(self, value, field_type, decimals=0, force_native_decimals=False):
+    def create_styled_item(self, value: Any, field_type: str, decimals: int = 0, force_native_decimals: bool = False) -> QTableWidgetItem:
         """Create a QTableWidgetItem with proper formatting and styling based on field type."""
         item = QTableWidgetItem(self.format_cell_value(
             value, field_type, decimals=decimals, force_native_decimals=force_native_decimals))
         self._apply_style(item, value, field_type)
         return item
 
-    def update_styled_item(self, item: QTableWidgetItem, value, field_type, decimals=0, force_native_decimals=False):
+    def update_styled_item(self, item: QTableWidgetItem, value: Any, field_type: str, decimals: int = 0, force_native_decimals: bool = False) -> None:
         """Update an existing QTableWidgetItem with formatted text and styles."""
         item.setText(self.format_cell_value(
             value, field_type, decimals=decimals, force_native_decimals=force_native_decimals))
         self._apply_style(item, value, field_type, reset=True)
     
-    def _configure_columns(self, column_config):
+    def _configure_columns(self, column_config: list) -> None:
         """Set column widths and tooltips based on configuration."""
         for i, col_config in enumerate(column_config):
             # Support both ColumnConfig dataclass and legacy tuple format
@@ -290,7 +292,7 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
             if current_visual != visual_target:
                 header.moveSection(current_visual, visual_target)
 
-    def _on_header_context_menu(self, pos) -> None:
+    def _on_header_context_menu(self, pos: QPoint) -> None:
         """Right-click on the column header → column visibility menu."""
         from PyQt6.QtWidgets import QMenu
         from PyQt6.QtGui import QAction
@@ -311,7 +313,7 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         header right-click menu. Default: no presets."""
         pass
 
-    def show_column_visibility_dialog(self):
+    def show_column_visibility_dialog(self) -> None:
         """
         Show dialog to select which columns to display.
         Triggered by Ctrl+H hotkey.
