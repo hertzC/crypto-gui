@@ -222,8 +222,11 @@ class BaseVolParamsWindow(BaseTableWindow):
                 if item:
                     ns = self._last_fit_ns_data.get(expiry, 0)
                     if ns > 0:
-                        dt = datetime.fromtimestamp(ns / 1_000_000_000, tz=timezone.utc)
-                        item.setText(dt.strftime("%H:%M:%S"))
+                        try:
+                            dt = datetime.fromtimestamp(ns / 1_000_000_000, tz=timezone.utc)
+                            item.setText(dt.strftime("%H:%M:%S"))
+                        except (OSError, OverflowError, ValueError):
+                            item.setText("ERR")
                     else:
                         item.setText("--")
             elif field_name:
