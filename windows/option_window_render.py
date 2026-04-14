@@ -216,7 +216,14 @@ class OptionRenderMixin:
             self.table_widget.takeItem(index, col_idx)
         call_info = put_info = future_info
         price_multiplier = 1
-        qty_multiplier = DERIBIT_COIN_QUANTITY_MULTIPLIERS if self.coin_quantity_mode else 1
+        # For futures/perps the raw bid/ask quantity is in USD notional.
+        # In "Coin" qty mode we convert to coin-equivalent by dividing by
+        # spot (qty_multiplier = 1/spot so value * multiplier = coin qty).
+        # In "Raw" mode we leave it as raw USD.
+        if self.coin_quantity_mode and future_info.mBasePrice > 0:
+            qty_multiplier = 1.0 / future_info.mBasePrice
+        else:
+            qty_multiplier = 1
         for col_idx, cc in visible_columns:
             if cc.source in ("put", "putTrade"):
                 continue
