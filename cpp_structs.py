@@ -208,14 +208,20 @@ class VolFittingUI(ctypes.LittleEndianStructure):
         new_rec = ctypes.sizeof(VolFittingExpiryUI)
         legacy_rec = ctypes.sizeof(_VolFittingExpiryUI_Legacy)
 
-        expected_new_size = array_offset + max(count, 0) * new_rec
-        expected_legacy_size = array_offset + max(count, 0) * legacy_rec
+        # C++ GetSize() in UIStructs.hpp:130 always adds a 16-byte trailer
+        # after the records, regardless of struct layout. Account for it.
+        TRAILER = 16
+        expected_new_size = array_offset + max(count, 0) * new_rec + TRAILER
+        expected_legacy_size = array_offset + max(count, 0) * legacy_rec + TRAILER
 
         # Clamp count to the array capacity to avoid writing past the end
         max_count = min(max(count, 0), 30)
 
-        if len(data) >= expected_new_size and len(data) >= expected_legacy_size:
+        # Match the size that the wire actually has (with TRAILER tolerance).
+        if len(data) == expected_new_size or len(data) == expected_new_size - TRAILER:
             pick_new = True
+        elif len(data) == expected_legacy_size or len(data) == expected_legacy_size - TRAILER:
+            pick_new = False
         elif len(data) >= expected_new_size:
             pick_new = True
         elif len(data) >= expected_legacy_size:
