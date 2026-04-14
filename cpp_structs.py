@@ -187,11 +187,18 @@ class VolFittingUI(ctypes.LittleEndianStructure):
         mLastFitTimestampNs). We read mCount first, then pick the layout
         whose `8 + mCount * size` matches the payload length. Legacy
         records are copied with legacy stride; FitStatus/LastFit stay zero.
+
+        Debug: set env var VOLFIT_DEBUG=1 to log payload size + detected layout.
         """
+        import os
+        debug = os.environ.get("VOLFIT_DEBUG") == "1"
+
         # Zero the destination so any unused array slots are clean
         ctypes.memset(ctypes.addressof(self), 0, ctypes.sizeof(self))
 
         if len(data) < 8:
+            if debug:
+                print(f"[VOLFIT] payload too small: {len(data)} bytes")
             ctypes.memmove(ctypes.addressof(self), data, len(data))
             return
 
@@ -208,16 +215,25 @@ class VolFittingUI(ctypes.LittleEndianStructure):
         max_count = min(max(count, 0), 30)
 
         if len(data) >= expected_new_size and len(data) >= expected_legacy_size:
-            # Both would fit — new format wins (preferred going forward)
             pick_new = True
         elif len(data) >= expected_new_size:
             pick_new = True
         elif len(data) >= expected_legacy_size:
             pick_new = False
         else:
-            # Neither — fall back to best-effort memmove and bail
+            if debug:
+                print(f"[VOLFIT] payload={len(data)} count={count} "
+                      f"expected_new={expected_new_size} "
+                      f"expected_legacy={expected_legacy_size} "
+                      f"-> NEITHER MATCH, fallback memmove")
             ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
             return
+
+        if debug:
+            print(f"[VOLFIT] payload={len(data)} count={count} "
+                  f"expected_new={expected_new_size} "
+                  f"expected_legacy={expected_legacy_size} "
+                  f"-> {'NEW' if pick_new else 'LEGACY'}")
 
         # Copy the header bytes (mCount + padding)
         ctypes.memmove(ctypes.addressof(self), data, array_offset)
@@ -229,6 +245,14 @@ class VolFittingUI(ctypes.LittleEndianStructure):
                 break
             dst = ctypes.addressof(self) + array_offset + i * new_rec
             ctypes.memmove(dst, data[src_off:src_off + rec_size], rec_size)
+
+        if debug:
+            for i in range(max_count):
+                r = self.mVolFittingExpiry[i]
+                print(f"[VOLFIT]   [{i}] expiry={r.mExpiryDate} "
+                      f"err={r.mErrorFit:.5f} "
+                      f"fit_status={r.mFitStatus} "
+                      f"last_fit_ns={r.mLastFitTimestampNs}")
 
 
 class ParamUpdateUI(ctypes.LittleEndianStructure):
