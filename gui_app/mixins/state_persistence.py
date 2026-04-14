@@ -27,6 +27,39 @@ class StatePersistenceMixin:
         self.config_manager.save()
         self._log_window_event("Layout saved (gui_config.json)")
 
+    def _assign_table_window_keys(self) -> None:
+        """Stamp each table widget with its gui_config.json window_key so the
+        column-style popover knows where to persist width/decimal overrides.
+        Call once after sub-windows are created, before any user interaction.
+        """
+        mapping = [
+            (self.base_price_window, "base_price"),
+            (self.instruments_info_window, "option_trading"),
+            (self.risk_window, "risk"),
+            (self.fitted_vol_window, "vol_params"),
+            (self.fair_vol_window, "vol_params"),
+            (self.execution_window, "execution"),
+            (self.trade_window, "trade"),
+            (self.market_trade_window, "trade"),
+            (self.executor_request_window, "executor_request"),
+        ]
+        for window, key in mapping:
+            try:
+                table = (window.get_table_widget()
+                         if hasattr(window, 'get_table_widget')
+                         else window.table_widget)
+                table.window_key = key
+            except (AttributeError, NotImplementedError):
+                pass
+
+        # Parameter windows have multiple tables with different keys
+        try:
+            self.parameter_window.table_widget.window_key = "parameter_vol_retreat"
+            self.parameter_window.other_retreat_table.window_key = "parameter_other_retreat"
+            self.width_parameter_window.table_widget.window_key = "parameter_width"
+        except AttributeError:
+            pass
+
     def _save_column_widths(self) -> None:
         data = self.config_manager.data
         if "columns" not in data:

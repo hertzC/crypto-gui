@@ -61,6 +61,7 @@ class MultiWindowGUI(
             self.thread = None
 
         self._create_sub_windows()
+        self._assign_table_window_keys()
         self._wire_signals()
 
         self._msg_throttle: dict = {}

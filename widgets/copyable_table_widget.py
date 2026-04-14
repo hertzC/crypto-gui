@@ -100,6 +100,20 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         # index, so column_config[col_idx] is the descriptor for that col.
         self.column_config = column_config or []
 
+        # Window key for persisting column overrides to gui_config.json.
+        # Set by the host window after construction; if None, style edits
+        # still apply live but are not persisted.
+        self.window_key: str | None = None
+
+        # Snapshot of default widths/decimals from COLUMN_CONFIG (used
+        # when Reset to Default is clicked in the style popover).
+        self._column_defaults: dict[int, tuple[int, int]] = {}
+        for i, col in enumerate(self.column_config):
+            if hasattr(col, 'width'):
+                w = col.width or 70
+                d = getattr(col, 'decimals', 0) or 0
+                self._column_defaults[i] = (w, d)
+
         # Configure column widths and tooltips if configuration is provided
         if column_config:
             self._configure_columns(column_config)
@@ -298,10 +312,20 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
                 header.moveSection(current_visual, visual_target)
 
     def _on_header_context_menu(self, pos: QPoint) -> None:
-        """Right-click on the column header → column visibility menu."""
+        """Right-click on the column header → column visibility + style menu."""
         from PyQt6.QtWidgets import QMenu
         from PyQt6.QtGui import QAction
         menu = QMenu(self)
+
+        # Which column was right-clicked? Used for "Edit Style..." entry.
+        header = self.horizontalHeader()
+        logical_col = header.logicalIndexAt(pos)
+
+        if logical_col >= 0:
+            style_action = QAction("Edit Style...", menu)
+            style_action.triggered.connect(lambda: self._open_style_popover(logical_col, pos))
+            menu.addAction(style_action)
+            menu.addSeparator()
 
         # "Select Columns..." opens the full dialog
         select_action = QAction("Select Columns...", menu)
@@ -312,6 +336,112 @@ class CopyableTableWidget(ClipboardMixin, QTableWidget):
         self._add_preset_menu_items(menu)
 
         menu.exec(self.horizontalHeader().mapToGlobal(pos))
+
+    def _open_style_popover(self, col_idx: int, pos: QPoint) -> None:
+        """Open the column style popover anchored below the header cell."""
+        from widgets.column_style_popover import ColumnStylePopover
+
+        header_item = self.horizontalHeaderItem(col_idx)
+        col_name = (header_item.text() if header_item and header_item.text()
+                    else (self.column_config[col_idx].name
+                          if col_idx < len(self.column_config) else f"Column {col_idx}"))
+        current_width = self.columnWidth(col_idx)
+        current_decimals = 0
+        if col_idx < len(self.column_config):
+            current_decimals = getattr(self.column_config[col_idx], "decimals", 0) or 0
+
+        popover = ColumnStylePopover(col_idx, col_name, current_width, current_decimals, self)
+        popover.style_changed.connect(self._on_column_style_changed)
+        popover.reset_requested.connect(self._on_column_style_reset)
+
+        # Anchor below the header cell
+        header = self.horizontalHeader()
+        global_pos = header.mapToGlobal(pos)
+        popover.move(global_pos)
+        popover.show()
+
+    def _on_column_style_changed(self, col_idx: int, field: str, value: int) -> None:
+        """Apply a style change from the popover and persist to gui_config.json."""
+        if field == "width":
+            self.setColumnWidth(col_idx, value)
+        elif field == "decimals":
+            if col_idx < len(self.column_config):
+                from dataclasses import replace
+                try:
+                    self.column_config[col_idx] = replace(self.column_config[col_idx], decimals=value)
+                except Exception:
+                    pass  # legacy tuple config
+            self._reformat_column_decimals(col_idx, value)
+        self._persist_column_override(col_idx, field, value)
+
+    def _on_column_style_reset(self, col_idx: int) -> None:
+        """Reset a column's width and decimals to their COLUMN_CONFIG defaults."""
+        if col_idx not in self._column_defaults:
+            return
+        default_width, default_decimals = self._column_defaults[col_idx]
+        self.setColumnWidth(col_idx, default_width)
+        if col_idx < len(self.column_config):
+            from dataclasses import replace
+            try:
+                self.column_config[col_idx] = replace(self.column_config[col_idx], decimals=default_decimals)
+            except Exception:
+                pass
+        self._reformat_column_decimals(col_idx, default_decimals)
+        # Remove persisted overrides for this column
+        if self.window_key is not None:
+            from config.gui_config_manager import get_manager
+            data = get_manager().data
+            col_map = data.get("columns", {}).get(self.window_key, {})
+            col_name = self._col_name_for_persist(col_idx)
+            if col_name and col_name in col_map:
+                col_map.pop(col_name, None)
+
+    def _reformat_column_decimals(self, col_idx: int, decimals: int) -> None:
+        """Re-render text in every cell of col_idx with the new decimal count.
+
+        Only applies to numeric text cells — empty or non-numeric cells are
+        skipped. Raw value is recovered by parsing the current text.
+        """
+        if col_idx >= len(self.column_config):
+            return
+        field_type = getattr(self.column_config[col_idx], "field_type", None)
+        if field_type is None:
+            return
+        for row in range(self.rowCount()):
+            item = self.item(row, col_idx)
+            if not item:
+                continue
+            text = item.text()
+            if not text or text in ("--", "ERR"):
+                continue
+            try:
+                raw = float(text.replace(",", "").rstrip("%"))
+            except (ValueError, AttributeError):
+                continue
+            item.setText(self.format_cell_value(raw, field_type, decimals=decimals))
+
+    def _col_name_for_persist(self, col_idx: int) -> str | None:
+        if col_idx < len(self.column_config):
+            return getattr(self.column_config[col_idx], "name", None)
+        header = self.horizontalHeaderItem(col_idx)
+        return header.text() if header else None
+
+    def _persist_column_override(self, col_idx: int, field: str, value: int) -> None:
+        """Persist width/decimals override to gui_config.json under window_key."""
+        if self.window_key is None:
+            return
+        col_name = self._col_name_for_persist(col_idx)
+        if not col_name:
+            return
+        from config.gui_config_manager import get_manager
+        mgr = get_manager()
+        data = mgr.data
+        if "columns" not in data:
+            data["columns"] = {}
+        cols = data["columns"].setdefault(self.window_key, {})
+        entry = cols.setdefault(col_name, {})
+        entry[field] = value
+        mgr.save()
 
     def _add_preset_menu_items(self, menu) -> None:
         """Override in subclasses to add column preset actions to the
