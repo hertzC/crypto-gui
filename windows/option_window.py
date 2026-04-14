@@ -142,7 +142,10 @@ class OptionTradingWindow(ManualOrderMixin, OptionRenderMixin,
                             prev_trading, is_trading_on, expiry)
         self._prev_global_trading_on = is_trading_on
         self.quoter_state_updated.emit(is_trading_on)
-        if expiry not in self.selected_expiry_dates:
+        # Perp (expiry=0) is not a dated instrument — always accept it so
+        # it doesn't get hidden by the expiry dropdown filter. Options and
+        # dated futures still respect the user's expiry selection.
+        if expiry != 0 and expiry not in self.selected_expiry_dates:
             return False
         self.filtered_data[expiry] = {}
         self.futures_info.pop(expiry, None)
