@@ -224,6 +224,19 @@ def generate_vol_fitting(
         vfe.mExpiryDate = exp
         vfe.mErrorFit = random.uniform(0.00001, 0.001)
         vfe.mIsVolFittingAuto = 1
+        # FitStatus enum: 0=GOOD, 1=ACCEPTABLE, 2=POOR, 3=BAD_FIT, 4=TTE_EXPIRED,
+        # 5=LOW_STRIKES, 6=DTE_TOO_LOW, 7=ARB_DETECTED, 8=WARMUP.
+        # Front month gets a flaky LOW_STRIKES once in a while; everything
+        # else is GOOD with the occasional ACCEPTABLE blip.
+        if i == 0 and random.random() < 0.3:
+            vfe.mFitStatus = 5  # LOW_STRIKES
+        elif random.random() < 0.05:
+            vfe.mFitStatus = 1  # ACCEPTABLE
+        else:
+            vfe.mFitStatus = 0  # GOOD
+        # Last fit timestamp ~ now, with a small per-expiry jitter so the
+        # column shows distinct values for staleness checks.
+        vfe.mLastFitTimestampNs = int(time.time_ns()) - random.randint(0, 5_000_000_000)
 
         vfe.mVolParamsFitted.mVolRef = vol_ref
         vfe.mVolParamsFitted.mSlope = -0.08 + random.gauss(0, 0.005)

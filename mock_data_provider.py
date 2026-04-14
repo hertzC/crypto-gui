@@ -85,10 +85,15 @@ class MockDataProvider(QObject):
         self._gui.vol_fitting_window.update_vol_fitting(vf)
         for i in range(int(vf.mCount)):
             vfe = vf.mVolFittingExpiry[i]
+            common = dict(
+                error_fit=float(vfe.mErrorFit),
+                fit_status=int(vfe.mFitStatus),
+                last_fit_ns=int(vfe.mLastFitTimestampNs),
+            )
             self._gui.fitted_vol_window.update_params(
-                vfe.mExpiryDate, vfe.mVolParamsFitted, error_fit=float(vfe.mErrorFit))
+                vfe.mExpiryDate, vfe.mVolParamsFitted, **common)
             self._gui.fair_vol_window.update_params(
-                vfe.mExpiryDate, vfe.mVolParamsFair, error_fit=float(vfe.mErrorFit))
+                vfe.mExpiryDate, vfe.mVolParamsFair, **common)
 
         if self._tick % 3 == 0:
             risk = generate_risk(self._spot, EXPIRIES)
