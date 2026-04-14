@@ -181,38 +181,54 @@ class VolFittingUI(ctypes.LittleEndianStructure):
     def unpack(self, data: bytes) -> None:
         """Unpack, auto-detecting legacy (no FitStatus) vs new wire format.
 
-        The per-expiry record size differs between old (1344) and new
-        (1368) C++ builds. If payload size matches the legacy layout,
-        read each record with the legacy stride and leave mFitStatus /
-        mLastFitTimestampNs zeroed.
+        C++ sends a variable-size payload: `8-byte header + mCount * record_size`.
+        The per-record size differs between legacy (1352) and new (1368) C++
+        builds (16-byte difference from mFitStatus + 7-byte align +
+        mLastFitTimestampNs). We read mCount first, then pick the layout
+        whose `8 + mCount * size` matches the payload length. Legacy
+        records are copied with legacy stride; FitStatus/LastFit stay zero.
         """
-        expected_new = ctypes.sizeof(self)
-        # Legacy layout uses the smaller per-expiry struct
-        legacy_record_size = ctypes.sizeof(_VolFittingExpiryUI_Legacy)
-        # Header on the wire is mCount (uint32) + 4 bytes padding before array
+        # Zero the destination so any unused array slots are clean
+        ctypes.memset(ctypes.addressof(self), 0, ctypes.sizeof(self))
+
+        if len(data) < 8:
+            ctypes.memmove(ctypes.addressof(self), data, len(data))
+            return
+
+        # Peek mCount (uint32 at offset 0)
+        count = int.from_bytes(data[0:4], 'little')
         array_offset = VolFittingUI.mVolFittingExpiry.offset
-        expected_legacy = array_offset + legacy_record_size * 30
+        new_rec = ctypes.sizeof(VolFittingExpiryUI)
+        legacy_rec = ctypes.sizeof(_VolFittingExpiryUI_Legacy)
 
-        if len(data) >= expected_new:
-            ctypes.memmove(ctypes.addressof(self), data, min(len(data), expected_new))
+        expected_new_size = array_offset + max(count, 0) * new_rec
+        expected_legacy_size = array_offset + max(count, 0) * legacy_rec
+
+        # Clamp count to the array capacity to avoid writing past the end
+        max_count = min(max(count, 0), 30)
+
+        if len(data) >= expected_new_size and len(data) >= expected_legacy_size:
+            # Both would fit — new format wins (preferred going forward)
+            pick_new = True
+        elif len(data) >= expected_new_size:
+            pick_new = True
+        elif len(data) >= expected_legacy_size:
+            pick_new = False
+        else:
+            # Neither — fall back to best-effort memmove and bail
+            ctypes.memmove(ctypes.addressof(self), data, min(len(data), ctypes.sizeof(self)))
             return
 
-        if len(data) >= expected_legacy:
-            # Copy mCount
-            ctypes.memmove(ctypes.addressof(self), data, array_offset)
-            # Copy each record with legacy stride; new fields stay zero.
-            new_record_size = ctypes.sizeof(VolFittingExpiryUI)
-            for i in range(30):
-                src_off = array_offset + i * legacy_record_size
-                if src_off + legacy_record_size > len(data):
-                    break
-                dst = ctypes.addressof(self) + array_offset + i * new_record_size
-                ctypes.memmove(dst, data[src_off:src_off + legacy_record_size],
-                               legacy_record_size)
-            return
+        # Copy the header bytes (mCount + padding)
+        ctypes.memmove(ctypes.addressof(self), data, array_offset)
 
-        # Smaller than either — fill what we can.
-        ctypes.memmove(ctypes.addressof(self), data, len(data))
+        rec_size = new_rec if pick_new else legacy_rec
+        for i in range(max_count):
+            src_off = array_offset + i * rec_size
+            if src_off + rec_size > len(data):
+                break
+            dst = ctypes.addressof(self) + array_offset + i * new_rec
+            ctypes.memmove(dst, data[src_off:src_off + rec_size], rec_size)
 
 
 class ParamUpdateUI(ctypes.LittleEndianStructure):
