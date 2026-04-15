@@ -33,6 +33,9 @@ TESTS=(
 # Phase-1 safety (direction widget, price-band, notional, session tracker)
 [[ -f "$REPO/test/test_safety_phase1.py" ]] && TESTS+=("test/test_safety_phase1.py")
 
+# Phase-2 safety (TCP reconnect backoff, safe send/teardown)
+[[ -f "$REPO/test/test_safety_phase2.py" ]] && TESTS+=("test/test_safety_phase2.py")
+
 cd "$REPO"
 
 FAILED=0

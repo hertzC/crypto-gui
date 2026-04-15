@@ -48,7 +48,12 @@ class MultiWindowGUI(
             with open("network_config.json", "r") as f:
                 config = json.load(f)
             self._set_cpu_affinity(config["CPU_NUM"])
-            self.tcp_client = TCPClient(config["TCP_SERVER_IP"], config["TCP_SERVER_PORT"])
+            from config.risk_limits import get_limits
+            self.tcp_client = TCPClient(
+                config["TCP_SERVER_IP"],
+                config["TCP_SERVER_PORT"],
+                reconnect_backoff_ms=get_limits().reconnect_backoff_ms,
+            )
             self.thread = QThread()
             self.tcp_client.moveToThread(self.thread)
             self.thread.started.connect(self.tcp_client.start_connection)
@@ -187,6 +192,14 @@ class MultiWindowGUI(
         text = "\u25cf Connected" if connected else "\u25cf Disconnected"
         self._tcp_status_label.setText(text)
         self._tcp_status_label.setStyleSheet(f"color: {color}; font-size: {FONT_SIZE_STATUS_LABEL}pt;")
+
+        if not connected:
+            # Phase 2.0: pull quotes immediately on any TCP disconnect.
+            # The server-side DMS is a backstop, but we must not wait for it —
+            # a stale connection can leave quotes live while the GUI has lost
+            # visibility of the market.
+            self._disable_quoter_for_safety()
+            self._log_window_event("TCP disconnected — quoter disabled for safety")
 
     def _on_quoter_status_changed(self, is_on: bool) -> None:
         from config.fonts import FONT_SIZE_STATUS_LABEL
