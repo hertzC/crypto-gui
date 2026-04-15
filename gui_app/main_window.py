@@ -195,11 +195,21 @@ class MultiWindowGUI(
 
         if not connected:
             # Phase 2.0: pull quotes immediately on any TCP disconnect.
-            # The server-side DMS is a backstop, but we must not wait for it —
-            # a stale connection can leave quotes live while the GUI has lost
-            # visibility of the market.
+            # NOTE: the disable message cannot be sent while the socket is down —
+            # it will be silently dropped. The server-side DMS is the backstop for
+            # the server. We update local GUI state here so the checkbox reflects
+            # reality, and on reconnect we re-sync the quoter state to the server.
             self._disable_quoter_for_safety()
             self._log_window_event("TCP disconnected — quoter disabled for safety")
+        else:
+            # Re-sync quoter state to server on reconnect: whatever the GUI shows
+            # (always OFF after a disconnect) is pushed to the server so it cannot
+            # be out of step with local state.
+            is_on = self.execution_window.quoter_checkbox.isChecked()
+            self.send_message_to_router(f"global-trade${'true' if is_on else 'false'}")
+            self._log_window_event(
+                f"TCP reconnected — quoter state synced to server ({'ON' if is_on else 'OFF'})"
+            )
 
     def _on_quoter_status_changed(self, is_on: bool) -> None:
         from config.fonts import FONT_SIZE_STATUS_LABEL
