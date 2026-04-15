@@ -79,6 +79,20 @@ class TCPClient(QObject):
         else:
             _logger.warning("Send skipped — socket not connected: %s", message)
 
+    @pyqtSlot(str)
+    def send_blocking(self, message: str, timeout_ms: int = 2000) -> None:
+        """Write a message and block until bytes are flushed or timeout.
+
+        Must be called via BlockingQueuedConnection from another thread so
+        that it executes on the worker thread that owns the socket.
+        """
+        if self.socket and self.socket.state() == QTcpSocket.SocketState.ConnectedState:
+            self.socket.write((message + "/").encode("utf-8"))
+            self.socket.waitForBytesWritten(timeout_ms)
+            _logger.info("send_blocking: flushed %s", message)
+        else:
+            _logger.warning("send_blocking skipped — socket not connected: %s", message)
+
     @pyqtSlot()
     def read_data(self) -> None:
         data = self.socket.readAll().data()

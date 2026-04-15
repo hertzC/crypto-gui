@@ -173,6 +173,23 @@ class MultiWindowGUI(
     def closeEvent(self, event: QCloseEvent) -> None:
         self._disable_quoter_for_safety()
         self._log_window_event("Application closing - Quoter disabled")
+
+        # Send the disable message synchronously before tearing down the socket.
+        # emit() via send_tcp_data_signal is async (queued across thread boundary)
+        # and QTcpSocket.write() only buffers — neither guarantees delivery before
+        # process exit. BlockingQueuedConnection runs send_blocking() on the worker
+        # thread and waits here until the bytes are flushed or timeout.
+        if self.tcp_client is not None and self.thread is not None:
+            from PyQt6.QtCore import QMetaObject, Qt, Q_ARG
+            QMetaObject.invokeMethod(
+                self.tcp_client,
+                "send_blocking",
+                Qt.ConnectionType.BlockingQueuedConnection,
+                Q_ARG(str, "global-trade$false"),
+            )
+            self.thread.quit()
+            self.thread.wait(3000)
+
         for entry in self._window_registry.values():
             win = entry["window"]
             group = self._get_live_group(win)
