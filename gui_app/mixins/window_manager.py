@@ -27,7 +27,9 @@ class WindowManagerMixin:
     # --- Main window UI ---
 
     def _setup_main_window(self) -> None:
-        self.setWindowTitle("GUI Control")
+        mock_mode: bool = getattr(self, "_mock_mode", False)
+        suffix = " \u2014 MOCK" if mock_mode else " \u2014 PROD"
+        self.setWindowTitle(f"GUI Control{suffix}")
         central = QWidget()
         main_lay = QVBoxLayout(central)
         main_lay.setContentsMargins(6, 4, 6, 4)
@@ -39,6 +41,20 @@ class WindowManagerMixin:
             lbl = QLabel(text)
             lbl.setStyleSheet(style)
             return lbl
+
+        if mock_mode:
+            mode_banner = _label(
+                "\u26a0  MOCK \u2014 not routed to exchange",
+                "background:#5a4e00; color:#ffe066; font-weight:bold;"
+                "padding:2px 6px; border-radius:3px;",
+            )
+        else:
+            mode_banner = _label(
+                "\u26a1  PROD \u2014 live trading",
+                "background:#6a0000; color:#ff9999; font-weight:bold;"
+                "padding:2px 6px; border-radius:3px;",
+            )
+        main_lay.addWidget(mode_banner)
 
         self._server_time_label = _label(
             "\U0001f552 --:--:--", f"font-weight: bold; font-size: {FONT_SIZE_STATUS_TIME}pt;"

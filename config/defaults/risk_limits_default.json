@@ -1,0 +1,14 @@
+{
+  "_comment": "Risk limits for order entry. Tracked file = team defaults. Override per-trader via risk_limits.json (gitignored).",
+  "price_band_pct": 5.0,
+  "price_band_warn_pct": 2.0,
+  "price_band_require_ref": true,
+  "price_band_ref_max_age_seconds": 5.0,
+  "max_clip_qty_coin": 1.0,
+  "max_clip_notional_usd": 100000.0,
+  "session_gross_notional_usd": 250000.0,
+  "max_clip_qty_by_symbol": {},
+  "confirm_modal_arm_delay_ms": 300,
+  "ack_timeout_seconds": 5.0,
+  "reconnect_backoff_ms": [500, 1000, 2000, 5000, 10000]
+}

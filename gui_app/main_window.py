@@ -61,6 +61,7 @@ class MultiWindowGUI(
             self.thread = None
 
         self._create_sub_windows()
+        self.instruments_info_window._mock_mode = mock_mode
         self._assign_table_window_keys()
         self._wire_signals()
 
