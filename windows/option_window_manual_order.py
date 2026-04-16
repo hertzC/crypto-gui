@@ -70,6 +70,9 @@ class ManualOrderMixin:
 
         ref_provider = OptionWindowRefPriceProvider(self)
         is_option = self._token_is_option(token_id)
+        # Futures/perp qty is in USD — default to $10,000 rather than 1 USD.
+        if not is_option and abs(initial_size) <= 1.0:
+            initial_size = 10_000.0 if initial_size >= 0 else -10_000.0
         sender_widget = ManualOrderSender(
             token_id=token_id, parent=self,
             initial_size=initial_size, initial_price=initial_price,

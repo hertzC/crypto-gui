@@ -56,8 +56,8 @@ def generate_instrument_info(
     fut.mStrikePrice = 0
     fut.mIsOption = 0
     fut.mIsCall = 0
-    fut.mBidPrice = (forward - 5) / spot
-    fut.mAskPrice = (forward + 5) / spot
+    fut.mBidPrice = forward - 0.5   # USD, matching Deribit $0.5 tick
+    fut.mAskPrice = forward + 0.5
     fut.mBidQty = random.uniform(1, 10)
     fut.mAskQty = random.uniform(1, 10)
     fut.mDelta = 1.0
