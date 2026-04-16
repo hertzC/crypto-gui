@@ -431,7 +431,18 @@ class ManualOrderSender(QWidget):
 
     @staticmethod
     def _aggressive_ref_buy(rp) -> tuple[Optional[float], str]:
-        """Upper reference for a BUY order: ask → mid → fair."""
+        """Upper reference for a BUY order: ask → mid only.
+
+        Bid and ask come directly from the exchange in the instrument's native
+        price unit (BTC for options, USD for futures/perp), so they are always
+        unit-consistent with the order price.
+
+        TV / fair price (mFairPrice) is intentionally excluded: its unit is
+        server-implementation-defined and may differ from the order price unit
+        (e.g. the server could store TV in USD for all instruments). Mixing
+        units in the band check would produce nonsense percentage deviations.
+        If neither side of the book is available, the caller gets no_ref.
+        """
         if rp is None:
             return (None, "ask")
         if rp.ask is not None and rp.ask > 0:
@@ -439,13 +450,14 @@ class ManualOrderSender(QWidget):
         mid = rp.mid
         if mid is not None:
             return (mid, "mid")
-        if rp.fair is not None and rp.fair > 0:
-            return (float(rp.fair), "fair")
         return (None, "ask")
 
     @staticmethod
     def _aggressive_ref_sell(rp) -> tuple[Optional[float], str]:
-        """Lower reference for a SELL order: bid → mid → fair."""
+        """Lower reference for a SELL order: bid → mid only.
+
+        See _aggressive_ref_buy for the rationale on excluding TV/fair price.
+        """
         if rp is None:
             return (None, "bid")
         if rp.bid is not None and rp.bid > 0:
@@ -453,8 +465,6 @@ class ManualOrderSender(QWidget):
         mid = rp.mid
         if mid is not None:
             return (mid, "mid")
-        if rp.fair is not None and rp.fair > 0:
-            return (float(rp.fair), "fair")
         return (None, "bid")
 
     # ─── Helpers ─────────────────────────────────────────────────────

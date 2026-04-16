@@ -1,10 +1,15 @@
 {
   "_comment": [
     "Exchange instrument specifications used for order entry tick sizes.",
-    "price_ticks: ordered list; scan top-to-bottom, use first entry where price < 'below'.",
-    "A null 'below' is a catch-all (must be last in the list).",
+    "price_ticks: ordered list; scan top-to-bottom, use first entry where price <= 'up_to'.",
+    "A null 'up_to' is a catch-all (must be last in the list).",
     "qty_unit / price_unit: 'coin' (BTC/ETH) or 'usd'.",
-    "Verify tier boundaries against each exchange's API docs before adding new instruments."
+    "Verify tier boundaries against each exchange's API docs before adding new instruments.",
+    "",
+    "Deribit BTC inverse option tiers (source: Deribit contract specs):",
+    "  price <= 0.0050 BTC  →  tick 0.0001 BTC",
+    "  price >  0.0050 BTC  →  tick 0.0005 BTC",
+    "ETH option tiers: TBC — verify against Deribit API before trading ETH options."
   ],
   "deribit": {
     "BTC": {
@@ -12,8 +17,8 @@
         "qty_step": 0.1,
         "qty_unit": "coin",
         "price_ticks": [
-          {"below": 0.01,  "tick": 0.0001},
-          {"below": null,  "tick": 0.0005}
+          {"up_to": 0.005,  "tick": 0.0001},
+          {"up_to": null,   "tick": 0.0005}
         ],
         "price_unit": "coin"
       },
@@ -21,7 +26,7 @@
         "qty_step": 10.0,
         "qty_unit": "usd",
         "price_ticks": [
-          {"below": null,  "tick": 0.5}
+          {"up_to": null,   "tick": 0.5}
         ],
         "price_unit": "usd"
       },
@@ -29,18 +34,19 @@
         "qty_step": 10.0,
         "qty_unit": "usd",
         "price_ticks": [
-          {"below": null,  "tick": 0.5}
+          {"up_to": null,   "tick": 0.5}
         ],
         "price_unit": "usd"
       }
     },
     "ETH": {
       "option": {
+        "_comment": "ETH option tick tiers unverified — check Deribit API before use",
         "qty_step": 1.0,
         "qty_unit": "coin",
         "price_ticks": [
-          {"below": 0.01,  "tick": 0.0001},
-          {"below": null,  "tick": 0.0005}
+          {"up_to": 0.005,  "tick": 0.0001},
+          {"up_to": null,   "tick": 0.0005}
         ],
         "price_unit": "coin"
       },
@@ -48,7 +54,7 @@
         "qty_step": 1.0,
         "qty_unit": "usd",
         "price_ticks": [
-          {"below": null,  "tick": 0.05}
+          {"up_to": null,   "tick": 0.05}
         ],
         "price_unit": "usd"
       },
@@ -56,7 +62,7 @@
         "qty_step": 1.0,
         "qty_unit": "usd",
         "price_ticks": [
-          {"below": null,  "tick": 0.05}
+          {"up_to": null,   "tick": 0.05}
         ],
         "price_unit": "usd"
       }

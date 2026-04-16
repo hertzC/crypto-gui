@@ -28,10 +28,14 @@ _CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "exchang
 class PriceTier:
     """One entry in a tiered price-tick schedule.
 
-    ``below``: upper bound (exclusive) for this tier; ``None`` = catch-all.
+    ``up_to``: upper bound (inclusive) for this tier; ``None`` = catch-all.
     ``tick``:  minimum price increment at this tier.
+
+    Example (Deribit BTC inverse options):
+        PriceTier(up_to=0.005, tick=0.0001)  — price ≤ 0.005 BTC
+        PriceTier(up_to=None,  tick=0.0005)  — price > 0.005 BTC (catch-all)
     """
-    below: Optional[float]
+    up_to: Optional[float]
     tick: float
 
 
@@ -59,12 +63,16 @@ class InstrumentSpec:
     def price_tick_for(self, price: float) -> float:
         """Return the price tick size applicable at ``price``.
 
-        Scans tiers top-to-bottom; uses the first tier whose ``below``
-        threshold ``price`` falls under. The last tier must be a catch-all
-        (``below=None``) so this always returns a value.
+        Scans tiers top-to-bottom; uses the first tier whose ``up_to``
+        threshold ``price`` is less than or equal to. The last tier must be
+        a catch-all (``up_to=None``) so this always returns a value.
+
+        Example (Deribit BTC options):
+            price_tick_for(0.005)  → 0.0001  (≤ 0.005)
+            price_tick_for(0.0051) → 0.0005  (> 0.005, catch-all)
         """
         for tier in self.price_tiers:
-            if tier.below is None or price < tier.below:
+            if tier.up_to is None or price <= tier.up_to:
                 return tier.tick
         return self.price_tiers[-1].tick  # safety fallback
 
@@ -107,7 +115,7 @@ class ExchangeInfoManager:
 
         try:
             tiers = tuple(
-                PriceTier(below=t.get("below"), tick=float(t["tick"]))
+                PriceTier(up_to=t.get("up_to"), tick=float(t["tick"]))
                 for t in inst["price_ticks"]
             )
             return InstrumentSpec(
