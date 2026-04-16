@@ -20,6 +20,18 @@ from cpp_structs import (
 # ── Helpers ──────────────────────────────────────────────────────
 
 
+def _round_opt_btc(price_btc: float) -> float:
+    """Round a BTC-denominated option price to the nearest valid Deribit tick.
+
+    Deribit BTC inverse option tick schedule:
+        price ≤ 0.005 BTC  →  0.0001 BTC/tick
+        price > 0.005 BTC  →  0.0005 BTC/tick
+    """
+    tick = 0.0001 if price_btc <= 0.005 else 0.0005
+    rounded = round(price_btc / tick) * tick
+    return max(rounded, tick)   # floor at 1 tick; never return 0.0
+
+
 def _days_to_expiry(expiry: int) -> float:
     exp_date = datetime.strptime(str(expiry), "%Y%m%d")
     now = datetime.now()
@@ -107,11 +119,18 @@ def generate_instrument_info(
             spread = min(spread, price * 0.95)
             bid = max(price - spread / 2, 0.01)
             ask = price + spread / 2
-            inst.mBidPrice = bid / spot
-            inst.mAskPrice = ask / spot
+
+            bid_btc = _round_opt_btc(bid / spot)
+            ask_btc = _round_opt_btc(ask / spot)
+            # Guarantee bid < ask after rounding; add one tick if equal or inverted.
+            if ask_btc <= bid_btc:
+                ask_btc = bid_btc + (0.0001 if bid_btc <= 0.005 else 0.0005)
+            inst.mBidPrice = bid_btc
+            inst.mAskPrice = ask_btc
             inst.mBidQty = random.uniform(0.1, 5.0)
             inst.mAskQty = random.uniform(0.1, 5.0)
             inst.mFittedPrice = price / spot
+
             fair = max(price + random.gauss(0, 0.5), 0.01)
             inst.mFairPrice = fair / spot
             inst.mFairBidPrice = max(fair - spread / 2, 0.01) / spot

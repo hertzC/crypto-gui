@@ -43,13 +43,14 @@ Run: `bash tools/run_tests.sh`
 | # | Test | Expected | Status |
 |---|---|---|---|
 | M8 | Open manual order panel (option) | Qty label "Qty (BTC)", step 0.1; Price label "Price (BTC)", step 0.0001 | ✅ |
-| M8b | Open manual order panel (fut/perp) | Qty label "Qty (USD)", step $10; Price label "Price (USD)", step $0.50 | ⬜ |
+| M8b | Open manual order panel (fut/perp) | Qty label "Qty (USD)", step $10; Price label "Price (USD)", step $0.50 | ✅ |
 | M9 | Click BUY → check dialog | Direction shows BUY (green), qty is positive | ✅ |
 | M10 | Click SELL → check dialog | Direction shows SELL (red), qty is positive; wire message has negative qty | ✅ |
 | M11 | Toggle BUY→SELL→BUY | Buttons are mutually exclusive, color updates correctly | ✅ |
-| M12 | Set qty to 0, click Send | Blocked with "Quantity must be greater than zero" error before any other check | ⬜ |
-| M13 | Arrow-key step on qty spinbox (option) | Steps by 0.1 BTC | ⬜ |
-| M14 | Arrow-key step on price spinbox (option) | Steps by 0.0001 BTC | ⬜ |
+| M12 | Set qty to 0, click Send | Blocked with "Quantity must be greater than zero" error before any other check | ✅ |
+| M12b | Set price to 0, click Send | Blocked with "Price must be greater than zero" error | ✅ |
+| M13 | Arrow-key step on qty spinbox (option) | Steps by 0.1 BTC | ✅ |
+| M14 | Arrow-key step on price spinbox (option) | Steps by 0.0001 BTC; at 0.0050 up-arrow gives 0.0055 (tier boundary) | ✅ |
 
 ---
 

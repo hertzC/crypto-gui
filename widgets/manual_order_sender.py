@@ -46,6 +46,51 @@ _FALLBACK_PRICE_STEP_OPTION: float = 0.0001
 _FALLBACK_PRICE_STEP_FUTURE: float = 0.5
 
 
+class TieredPriceSpinBox(QDoubleSpinBox):
+    """Price spinbox that steps by the correct tick at each price tier boundary.
+
+    Overrides ``stepBy`` so pressing Up at a tier boundary immediately applies
+    the *next* tier's step instead of stepping by the current (smaller) tick
+    and only switching on the following keypress.
+
+    Direction rule:
+        Up   (steps > 0): look up tick at ``price + ε`` — at boundary, the
+                          new (larger) tier applies immediately.
+        Down (steps < 0): look up tick at ``price`` — step down stays in the
+                          current tier until crossing below its lower edge.
+
+    ``valueChanged`` is connected internally to keep ``singleStep`` and
+    ``decimals`` in sync when the user types a price manually.
+    """
+
+    def __init__(self, spec: InstrumentSpec, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._spec = spec
+        self._price_is_coin = spec.price_unit == "coin"
+        self.valueChanged.connect(self._sync_step)
+
+    def stepBy(self, steps: int) -> None:  # type: ignore[override]
+        price = self.value()
+        # Look ahead for up-steps so the next tier takes effect at its boundary.
+        tick = self._spec.price_tick_for(price + 1e-9 if steps > 0 else price)
+        new_price = price + steps * tick
+        # Re-snap to the tick grid to prevent floating-point drift over many steps.
+        new_price = round(new_price / tick) * tick
+        new_price = max(self.minimum(), min(self.maximum(), new_price))
+        self.setValue(new_price)
+
+    def _sync_step(self, price: float) -> None:
+        """Keep singleStep and decimals in sync with the current price tier."""
+        tick = self._spec.price_tick_for(price)
+        if tick == self.singleStep():
+            return
+        self.setSingleStep(tick)
+        decimals = (max(4, _decimal_places(tick)) if self._price_is_coin
+                    else max(2, _decimal_places(tick)))
+        self.setDecimals(decimals)
+        self.setToolTip(f"Limit price. Tick: {tick:g} (tiered by price level)")
+
+
 class ManualOrderSender(QWidget):
     """Small popup used to send a manual order for one token.
 
@@ -175,20 +220,19 @@ class ManualOrderSender(QWidget):
         )
         form.addRow(qty_label, self.size_spinbox)
 
-        self.price_spinbox = QDoubleSpinBox()
+        if self._spec and len(self._spec.price_tiers) > 1:
+            self.price_spinbox: QDoubleSpinBox = TieredPriceSpinBox(self._spec)
+        else:
+            self.price_spinbox = QDoubleSpinBox()
         self.price_spinbox.setDecimals(price_decimals)
         self.price_spinbox.setRange(0.0, 1_000_000_000.0)
-        self.price_spinbox.setValue(self._initial_price)
         self.price_spinbox.setSingleStep(init_price_step)
+        self.price_spinbox.setValue(self._initial_price)
         self.price_spinbox.setToolTip(
             f"Limit price. Tick: {init_price_step:g}"
             + (" (tiered by price level)" if self._spec and len(self._spec.price_tiers) > 1 else "")
         )
         form.addRow(price_label, self.price_spinbox)
-
-        # Keep price spinbox step in sync with tiered tick schedule as user types.
-        if self._spec and len(self._spec.price_tiers) > 1:
-            self.price_spinbox.valueChanged.connect(self._update_price_step)
 
         self.tif_combo = QComboBox()
         self.tif_combo.addItems(["GTC", "IOC"])
@@ -265,6 +309,16 @@ class ManualOrderSender(QWidget):
             return
 
         price = float(self.price_spinbox.value())
+
+        # Step 0b: Reject zero price regardless of direction.
+        if price <= 0.0:
+            QMessageBox.critical(
+                self,
+                "Invalid price",
+                "Price must be greater than zero.",
+            )
+            return
+
         tif = self.tif_combo.currentText()
         direction = self._direction
         # Wire format uses signed qty: positive = BUY, negative = SELL.
@@ -504,20 +558,6 @@ class ManualOrderSender(QWidget):
                 return f"~${notional:,.0f} USD"
             return f"{notional:g} BTC (spot unavailable)"
         return f"${notional:,.0f} USD"
-
-    def _update_price_step(self, price: float) -> None:
-        """Dynamically adjust the price spinbox step when the price tier changes."""
-        if self._spec is None:
-            return
-        tick = self._spec.price_tick_for(price)
-        if tick != self.price_spinbox.singleStep():
-            self.price_spinbox.setSingleStep(tick)
-            price_is_coin = self._spec.price_unit == "coin"
-            decimals = max(4, _decimal_places(tick)) if price_is_coin else max(2, _decimal_places(tick))
-            self.price_spinbox.setDecimals(decimals)
-            self.price_spinbox.setToolTip(
-                f"Limit price. Tick: {tick:g} (tiered by price level)"
-            )
 
     # ─── Size persistence ────────────────────────────────────────────
 
