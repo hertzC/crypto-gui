@@ -29,6 +29,14 @@ _STYLE_BUY_OFF = "background:#2a2a2a; color:#888;    font-weight:bold; border-ra
 _STYLE_SELL_ON  = "background:#6a1a1a; color:#ffaaaa; font-weight:bold; border-radius:3px;"
 _STYLE_SELL_OFF = "background:#2a2a2a; color:#888;    font-weight:bold; border-radius:3px;"
 
+# Deribit BTC instrument tick sizes (fixed by exchange).
+# Options:      qty in BTC  — min lot 0.1 BTC,  price tick 0.0001 BTC
+# Futures/Perp: qty in USD  — min lot $10 USD,  price tick $0.50 USD
+_QTY_STEP_OPTION:   float = 0.1
+_QTY_STEP_FUTURE:   float = 10.0
+_PRICE_STEP_OPTION: float = 0.0001
+_PRICE_STEP_FUTURE: float = 0.5
+
 
 class ManualOrderSender(QWidget):
     """Small popup used to send a manual order for one token.
@@ -121,21 +129,31 @@ class ManualOrderSender(QWidget):
         form.setContentsMargins(0, 0, 0, 0)
         form.setSpacing(3)
 
+        qty_step   = _QTY_STEP_OPTION   if self._is_option else _QTY_STEP_FUTURE
+        price_step = _PRICE_STEP_OPTION if self._is_option else _PRICE_STEP_FUTURE
+        qty_label  = "Qty (BTC)"        if self._is_option else "Qty (USD)"
+        price_label = "Price (BTC)"     if self._is_option else "Price (USD)"
+
         self.size_spinbox = QDoubleSpinBox()
-        self.size_spinbox.setDecimals(4)
+        self.size_spinbox.setDecimals(4 if self._is_option else 1)
         self.size_spinbox.setRange(0.0, 1_000_000_000.0)
         self.size_spinbox.setValue(self._initial_abs_size)
-        self.size_spinbox.setSingleStep(1.0)
-        self.size_spinbox.setToolTip("Order quantity (always positive; direction set above)")
-        form.addRow("Qty", self.size_spinbox)
+        self.size_spinbox.setSingleStep(qty_step)
+        self.size_spinbox.setToolTip(
+            f"Order quantity (always positive; direction set above). "
+            f"Min lot: {qty_step:g}"
+        )
+        form.addRow(qty_label, self.size_spinbox)
 
         self.price_spinbox = QDoubleSpinBox()
-        self.price_spinbox.setDecimals(8)
+        self.price_spinbox.setDecimals(4 if self._is_option else 2)
         self.price_spinbox.setRange(0.0, 1_000_000_000.0)
         self.price_spinbox.setValue(self._initial_price)
-        self.price_spinbox.setSingleStep(1.0)
-        self.price_spinbox.setToolTip("Limit price in coin terms (not USD) for options")
-        form.addRow("Price", self.price_spinbox)
+        self.price_spinbox.setSingleStep(price_step)
+        self.price_spinbox.setToolTip(
+            f"Limit price. Tick size: {price_step:g}"
+        )
+        form.addRow(price_label, self.price_spinbox)
 
         self.tif_combo = QComboBox()
         self.tif_combo.addItems(["GTC", "IOC"])
@@ -194,6 +212,18 @@ class ManualOrderSender(QWidget):
                 return
 
         abs_qty = float(self.size_spinbox.value())
+
+        # Step 0: Reject zero qty before any further check.
+        qty_step = _QTY_STEP_OPTION if self._is_option else _QTY_STEP_FUTURE
+        if abs_qty <= 0.0:
+            QMessageBox.critical(
+                self,
+                "Invalid quantity",
+                f"Quantity must be greater than zero.\n\n"
+                f"Minimum lot size: {qty_step:g} {'BTC' if self._is_option else 'USD'}",
+            )
+            return
+
         price = float(self.price_spinbox.value())
         tif = self.tif_combo.currentText()
         direction = self._direction

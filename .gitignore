@@ -20,5 +20,3 @@ config/gui_state.json
 config/visual_config.json
 config/*.json.bak
 config/risk_limits.json
-
-docs/*.md
