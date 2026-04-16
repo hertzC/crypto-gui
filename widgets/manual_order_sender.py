@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from config.exchange_info import InstrumentSpec
 from config.gui_config_manager import get_manager as get_config_manager
 from config.instrument_symbol_registry import get_registry as get_symbol_registry
 from config.risk_limits import get_limits
@@ -24,18 +25,25 @@ from widgets.session_risk_tracker import get_tracker
 
 _SIZE_CONFIG_KEY = "manual_order_sender"
 
+
+def _decimal_places(step: float) -> int:
+    """Return the number of decimal places needed to represent ``step``."""
+    if step >= 1.0:
+        return 0
+    s = f"{step:.10f}".rstrip("0")
+    return len(s) - s.index(".") - 1
+
 _STYLE_BUY_ON  = "background:#1a5c1a; color:#aaffaa; font-weight:bold; border-radius:3px;"
 _STYLE_BUY_OFF = "background:#2a2a2a; color:#888;    font-weight:bold; border-radius:3px;"
 _STYLE_SELL_ON  = "background:#6a1a1a; color:#ffaaaa; font-weight:bold; border-radius:3px;"
 _STYLE_SELL_OFF = "background:#2a2a2a; color:#888;    font-weight:bold; border-radius:3px;"
 
-# Deribit BTC instrument tick sizes (fixed by exchange).
-# Options:      qty in BTC  — min lot 0.1 BTC,  price tick 0.0001 BTC
-# Futures/Perp: qty in USD  — min lot $10 USD,  price tick $0.50 USD
-_QTY_STEP_OPTION:   float = 0.1
-_QTY_STEP_FUTURE:   float = 10.0
-_PRICE_STEP_OPTION: float = 0.0001
-_PRICE_STEP_FUTURE: float = 0.5
+# Fallback tick sizes used when no InstrumentSpec is available.
+# These match Deribit BTC defaults so existing behaviour is preserved.
+_FALLBACK_QTY_STEP_OPTION:   float = 0.1
+_FALLBACK_QTY_STEP_FUTURE:   float = 10.0
+_FALLBACK_PRICE_STEP_OPTION: float = 0.0001
+_FALLBACK_PRICE_STEP_FUTURE: float = 0.5
 
 
 class ManualOrderSender(QWidget):
@@ -72,6 +80,7 @@ class ManualOrderSender(QWidget):
         ref_price_provider: Optional[RefPriceProvider] = None,
         spot_usd: Optional[float] = None,
         is_option: bool = True,
+        instrument_spec: Optional[InstrumentSpec] = None,
     ) -> None:
         super().__init__(parent)
         self.token_id = int(token_id)
@@ -83,6 +92,7 @@ class ManualOrderSender(QWidget):
         self._ref_price_provider = ref_price_provider
         self._spot_usd = spot_usd
         self._is_option = is_option
+        self._spec = instrument_spec
         self.setWindowTitle("Manual Order")
         self.setMinimumWidth(210)
         self._build_ui()
@@ -129,31 +139,56 @@ class ManualOrderSender(QWidget):
         form.setContentsMargins(0, 0, 0, 0)
         form.setSpacing(3)
 
-        qty_step   = _QTY_STEP_OPTION   if self._is_option else _QTY_STEP_FUTURE
-        price_step = _PRICE_STEP_OPTION if self._is_option else _PRICE_STEP_FUTURE
-        qty_label  = "Qty (BTC)"        if self._is_option else "Qty (USD)"
-        price_label = "Price (BTC)"     if self._is_option else "Price (USD)"
+        if self._spec is not None:
+            qty_step    = self._spec.qty_step
+            qty_unit    = self._spec.qty_unit.upper()   # "COIN" or "USD"
+            price_unit  = self._spec.price_unit.upper()
+            coin        = self._spec.coin               # e.g. "BTC"
+            qty_label   = f"Qty ({coin})"   if qty_unit   == "COIN" else "Qty (USD)"
+            price_label = f"Price ({coin})" if price_unit == "COIN" else "Price (USD)"
+            init_price_step = self._spec.price_tick_for(self._initial_price)
+        else:
+            # Fallback: Deribit BTC defaults, preserved for backward compat.
+            qty_step        = _FALLBACK_QTY_STEP_OPTION   if self._is_option else _FALLBACK_QTY_STEP_FUTURE
+            init_price_step = _FALLBACK_PRICE_STEP_OPTION if self._is_option else _FALLBACK_PRICE_STEP_FUTURE
+            qty_label       = "Qty (BTC)"   if self._is_option else "Qty (USD)"
+            price_label     = "Price (BTC)" if self._is_option else "Price (USD)"
+
+        # Coin quantities need more precision than the step (e.g. 0.1 BTC step
+        # but users may enter 0.15 BTC). USD quantities only need step precision.
+        if self._spec is not None:
+            qty_is_coin = self._spec.qty_unit == "coin"
+            price_is_coin = self._spec.price_unit == "coin"
+        else:
+            qty_is_coin = self._is_option
+            price_is_coin = self._is_option
+        qty_decimals   = max(4, _decimal_places(qty_step))   if qty_is_coin   else max(1, _decimal_places(qty_step))
+        price_decimals = max(4, _decimal_places(init_price_step)) if price_is_coin else max(2, _decimal_places(init_price_step))
 
         self.size_spinbox = QDoubleSpinBox()
-        self.size_spinbox.setDecimals(4 if self._is_option else 1)
+        self.size_spinbox.setDecimals(qty_decimals)
         self.size_spinbox.setRange(0.0, 1_000_000_000.0)
         self.size_spinbox.setValue(self._initial_abs_size)
         self.size_spinbox.setSingleStep(qty_step)
         self.size_spinbox.setToolTip(
-            f"Order quantity (always positive; direction set above). "
-            f"Min lot: {qty_step:g}"
+            f"Order quantity (always positive; direction set above). Step: {qty_step:g}"
         )
         form.addRow(qty_label, self.size_spinbox)
 
         self.price_spinbox = QDoubleSpinBox()
-        self.price_spinbox.setDecimals(4 if self._is_option else 2)
+        self.price_spinbox.setDecimals(price_decimals)
         self.price_spinbox.setRange(0.0, 1_000_000_000.0)
         self.price_spinbox.setValue(self._initial_price)
-        self.price_spinbox.setSingleStep(price_step)
+        self.price_spinbox.setSingleStep(init_price_step)
         self.price_spinbox.setToolTip(
-            f"Limit price. Tick size: {price_step:g}"
+            f"Limit price. Tick: {init_price_step:g}"
+            + (" (tiered by price level)" if self._spec and len(self._spec.price_tiers) > 1 else "")
         )
         form.addRow(price_label, self.price_spinbox)
+
+        # Keep price spinbox step in sync with tiered tick schedule as user types.
+        if self._spec and len(self._spec.price_tiers) > 1:
+            self.price_spinbox.valueChanged.connect(self._update_price_step)
 
         self.tif_combo = QComboBox()
         self.tif_combo.addItems(["GTC", "IOC"])
@@ -214,13 +249,18 @@ class ManualOrderSender(QWidget):
         abs_qty = float(self.size_spinbox.value())
 
         # Step 0: Reject zero qty before any further check.
-        qty_step = _QTY_STEP_OPTION if self._is_option else _QTY_STEP_FUTURE
+        if self._spec is not None:
+            qty_step = self._spec.qty_step
+            qty_unit_label = self._spec.coin if self._spec.qty_unit == "coin" else "USD"
+        else:
+            qty_step = _FALLBACK_QTY_STEP_OPTION if self._is_option else _FALLBACK_QTY_STEP_FUTURE
+            qty_unit_label = "BTC" if self._is_option else "USD"
         if abs_qty <= 0.0:
             QMessageBox.critical(
                 self,
                 "Invalid quantity",
                 f"Quantity must be greater than zero.\n\n"
-                f"Minimum lot size: {qty_step:g} {'BTC' if self._is_option else 'USD'}",
+                f"Minimum lot size: {qty_step:g} {qty_unit_label}",
             )
             return
 
@@ -454,6 +494,20 @@ class ManualOrderSender(QWidget):
                 return f"~${notional:,.0f} USD"
             return f"{notional:g} BTC (spot unavailable)"
         return f"${notional:,.0f} USD"
+
+    def _update_price_step(self, price: float) -> None:
+        """Dynamically adjust the price spinbox step when the price tier changes."""
+        if self._spec is None:
+            return
+        tick = self._spec.price_tick_for(price)
+        if tick != self.price_spinbox.singleStep():
+            self.price_spinbox.setSingleStep(tick)
+            price_is_coin = self._spec.price_unit == "coin"
+            decimals = max(4, _decimal_places(tick)) if price_is_coin else max(2, _decimal_places(tick))
+            self.price_spinbox.setDecimals(decimals)
+            self.price_spinbox.setToolTip(
+                f"Limit price. Tick: {tick:g} (tiered by price level)"
+            )
 
     # ─── Size persistence ────────────────────────────────────────────
 

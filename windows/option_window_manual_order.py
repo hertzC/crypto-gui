@@ -16,9 +16,10 @@ from typing import Optional
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCursor
 
+from config.exchange_info import get_spec, InstrumentSpec
+from config.option_window import COLUMN_CONFIG
 from widgets.manual_order_sender import ManualOrderSender
 from widgets.pricing.ref_price import OptionWindowRefPriceProvider
-from config.option_window import COLUMN_CONFIG
 
 _logger = logging.getLogger(__name__)
 
@@ -68,13 +69,15 @@ class ManualOrderMixin:
             return
 
         ref_provider = OptionWindowRefPriceProvider(self)
+        is_option = self._token_is_option(token_id)
         sender_widget = ManualOrderSender(
             token_id=token_id, parent=self,
             initial_size=initial_size, initial_price=initial_price,
             mock_mode=getattr(self, "_mock_mode", False),
             ref_price_provider=ref_provider,
             spot_usd=self._get_spot_usd(),
-            is_option=self._token_is_option(token_id),
+            is_option=is_option,
+            instrument_spec=self._get_instrument_spec(token_id, is_option),
         )
         sender_widget.setWindowFlag(Qt.WindowType.Window, True)
         sender_widget.move(QCursor.pos())
@@ -110,6 +113,40 @@ class ManualOrderMixin:
                     if info is not None and int(getattr(info, "mToken", -1)) == token_id:
                         return bool(getattr(info, "mIsOption", 1))
         return True  # default: assume option
+
+    def _coin_from_token(self, token_id: int) -> str:
+        """Extract the base coin from the symbol (e.g. 'BTC-...' → 'BTC').
+
+        Falls back to 'BTC' when the symbol is unavailable, since that is
+        the only coin currently traded.
+        """
+        from config.instrument_symbol_registry import get_registry
+        symbol = get_registry().get(token_id)
+        if symbol and "-" in symbol:
+            return symbol.split("-")[0].upper()
+        return "BTC"
+
+    def _get_instrument_spec(self, token_id: int, is_option: bool) -> Optional[InstrumentSpec]:
+        """Look up the exchange InstrumentSpec for this token.
+
+        Instrument type is determined by:
+          - ``is_option=True``  → ``"option"``
+          - expiry == 0         → ``"perp"``
+          - expiry != 0         → ``"future"``
+        """
+        coin = self._coin_from_token(token_id)
+        if is_option:
+            inst_type = "option"
+        else:
+            # Distinguish perp (expiry=0) from dated future.
+            futures_info = getattr(self, "futures_info", {})
+            inst_type = "future"
+            for fi in futures_info.values():
+                if fi is not None and int(getattr(fi, "mToken", -1)) == token_id:
+                    expiry = int(getattr(fi, "mExpiryDate", 1))
+                    inst_type = "perp" if expiry == 0 else "future"
+                    break
+        return get_spec("deribit", coin, inst_type)
 
     def _get_spot_usd(self) -> Optional[float]:
         """Best-effort spot price from the perp futures_info (expiry=0).

@@ -1,0 +1,65 @@
+{
+  "_comment": [
+    "Exchange instrument specifications used for order entry tick sizes.",
+    "price_ticks: ordered list; scan top-to-bottom, use first entry where price < 'below'.",
+    "A null 'below' is a catch-all (must be last in the list).",
+    "qty_unit / price_unit: 'coin' (BTC/ETH) or 'usd'.",
+    "Verify tier boundaries against each exchange's API docs before adding new instruments."
+  ],
+  "deribit": {
+    "BTC": {
+      "option": {
+        "qty_step": 0.1,
+        "qty_unit": "coin",
+        "price_ticks": [
+          {"below": 0.01,  "tick": 0.0001},
+          {"below": null,  "tick": 0.0005}
+        ],
+        "price_unit": "coin"
+      },
+      "future": {
+        "qty_step": 10.0,
+        "qty_unit": "usd",
+        "price_ticks": [
+          {"below": null,  "tick": 0.5}
+        ],
+        "price_unit": "usd"
+      },
+      "perp": {
+        "qty_step": 10.0,
+        "qty_unit": "usd",
+        "price_ticks": [
+          {"below": null,  "tick": 0.5}
+        ],
+        "price_unit": "usd"
+      }
+    },
+    "ETH": {
+      "option": {
+        "qty_step": 1.0,
+        "qty_unit": "coin",
+        "price_ticks": [
+          {"below": 0.01,  "tick": 0.0001},
+          {"below": null,  "tick": 0.0005}
+        ],
+        "price_unit": "coin"
+      },
+      "future": {
+        "qty_step": 1.0,
+        "qty_unit": "usd",
+        "price_ticks": [
+          {"below": null,  "tick": 0.05}
+        ],
+        "price_unit": "usd"
+      },
+      "perp": {
+        "qty_step": 1.0,
+        "qty_unit": "usd",
+        "price_ticks": [
+          {"below": null,  "tick": 0.05}
+        ],
+        "price_unit": "usd"
+      }
+    }
+  }
+}
