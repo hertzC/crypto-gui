@@ -101,3 +101,5 @@ Run: `bash tools/run_tests.sh`
 |---|---|
 | Ack timeout tracking | `ConnectionStateBus.note_order_sent/acked` wired but not yet used to trigger quote pull |
 | Ref price staleness | `RefPrice.queried_at_monotonic` is query time only — no per-token data-arrival timestamp yet |
+| USD price mode for option orders | Allow entering option price in USD; band check would convert via `spot_usd` before comparing against BTC bid/ask. `spot_usd` already available on `ManualOrderSender`. |
+| ETH option tick tiers | Verify Deribit ETH option `up_to` threshold against API — currently using same 0.005 as BTC (unconfirmed) |
