@@ -32,6 +32,7 @@ EXECUTOR_REQUEST_FIELD_TYPES = {
     "time": (ValueType.STRING, FontStyle.NONE, None),
     "id": (ValueType.FLOAT, FontStyle.NONE, None),
     "token": (ValueType.FLOAT, FontStyle.NONE, None),
+    "request_type": (ValueType.STRING, FontStyle.NONE, None),
     "side": (ValueType.STRING, FontStyle.NONE, None),
     "qty": (ValueType.FLOAT, FontStyle.NONE, None),
     "seconds": (ValueType.FLOAT, FontStyle.NONE, None),
@@ -44,6 +45,7 @@ EXECUTOR_REQUEST_COLUMN_CONFIG = [
     ColumnConfig(name="Recv Time", field_type="time", width=100, decimals=0),
     ColumnConfig(name="Request ID", field_type="id", width=90, decimals=0),
     ColumnConfig(name="Token", field_type="token", width=130, decimals=0),
+    ColumnConfig(name="Type", field_type="request_type", width=70, decimals=0),
     ColumnConfig(name="Side", field_type="side", width=80, decimals=0),
     ColumnConfig(name="Open Qty", field_type="qty", width=90, decimals=2),
     ColumnConfig(name="Filled Qty", field_type="qty", width=90, decimals=2),
@@ -59,6 +61,7 @@ TWAP_EXECUTOR_COLUMN_CONFIG = [
     ColumnConfig(name="Recv Time", field_type="time", width=100, decimals=0),
     ColumnConfig(name="Group ID", field_type="id", width=90, decimals=0),
     ColumnConfig(name="Token", field_type="token", width=130, decimals=0),
+    ColumnConfig(name="Type", field_type="request_type", width=70, decimals=0),
     ColumnConfig(name="Side", field_type="side", width=80, decimals=0),
     ColumnConfig(name="Open Qty", field_type="qty", width=90, decimals=2),
     ColumnConfig(name="Filled Qty", field_type="qty", width=90, decimals=2),
@@ -175,6 +178,10 @@ class ExecutorRequestWindow(BaseTableWindow):
         return "Buy" if int(request.mOrderSide) == 1 else "Sell"
 
     @staticmethod
+    def _get_request_type_text(request: ExecutorRequestUI) -> str:
+        return "IBIT" if bool(request.mIsIBIT) else "OMM"
+
+    @staticmethod
     def _get_status_details(request: ExecutorRequestUI) -> tuple[int, str, QColor | None]:
         status_code = int(request.mOrderStatus)
         status_text = _STATUS_TEXT.get(status_code, f"Unknown ({status_code})")
@@ -184,10 +191,18 @@ class ExecutorRequestWindow(BaseTableWindow):
     def add_request_update(self, request: ExecutorRequestUI) -> None:
         request_id = int(request.mId)
         side_text = self._get_side_text(request)
+        request_type_text = self._get_request_type_text(request)
         recv_time = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
         status_code, status_text, status_color = self._get_status_details(request)
         if status_code == TWAP_EXECUTOR_UPDATE_STATUS:
-            self._add_twap_update(request, recv_time, side_text, status_text, status_color)
+            self._add_twap_update(
+                request,
+                recv_time,
+                side_text,
+                request_type_text,
+                status_text,
+                status_color,
+            )
             return
         decimals_by_name = {
             col.name: col.decimals or 0 for col in EXECUTOR_REQUEST_COLUMN_CONFIG
@@ -218,6 +233,11 @@ class ExecutorRequestWindow(BaseTableWindow):
                 int(request.mToken),
                 "token",
                 decimals=decimals_by_name["Token"],
+            ),
+            self.table_widget.create_styled_item(
+                request_type_text,
+                "request_type",
+                decimals=decimals_by_name["Type"],
             ),
             self.table_widget.create_styled_item(
                 side_text,
@@ -276,6 +296,7 @@ class ExecutorRequestWindow(BaseTableWindow):
         request: ExecutorRequestUI,
         recv_time: str,
         side_text: str,
+        request_type_text: str,
         status_text: str,
         status_color: QColor | None,
     ) -> None:
@@ -313,6 +334,11 @@ class ExecutorRequestWindow(BaseTableWindow):
                 token,
                 "token",
                 decimals=decimals_by_name["Token"],
+            ),
+            self.twap_table_widget.create_styled_item(
+                request_type_text,
+                "request_type",
+                decimals=decimals_by_name["Type"],
             ),
             self.twap_table_widget.create_styled_item(
                 side_text,

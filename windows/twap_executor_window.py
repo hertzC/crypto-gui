@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QSpinBox,
     QVBoxLayout,
     QWidget,
+    QRadioButton,
 )
 
 from config.gui_config_manager import get_window_position
@@ -32,6 +33,7 @@ class TwapExecutorWindow(QWidget):
         self._instrument_rows: list[tuple[QComboBox, QLabel, QDoubleSpinBox]] = []
         self._build_ui()
         self.set_request_id(0)
+        self.reqType="OMM"
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
@@ -57,6 +59,18 @@ class TwapExecutorWindow(QWidget):
         )
         form_layout.addRow("Request ID", self.request_id_label)
         layout.addLayout(form_layout)
+
+        radio_layout = QHBoxLayout()
+        self.omm_radio = QRadioButton("OMM")
+        self.ibit_radio = QRadioButton("IBIT")
+        self.omm_radio.setChecked(True)  # Default to OMM
+
+        self.omm_radio.toggled.connect(lambda checked: setattr(self, "reqType", "OMM" if checked else "IBIT"))
+
+        radio_layout.addWidget(self.omm_radio)
+        radio_layout.addWidget(self.ibit_radio)
+        form_layout.addRow("Request Type", radio_layout)
+   
 
         grid_layout = QGridLayout()
         grid_layout.addWidget(QLabel("#"), 0, 0)
@@ -273,7 +287,7 @@ class TwapExecutorWindow(QWidget):
         request_id = self._next_request_id
         message_parts = [
             "executor",
-            "twap-executor",
+            "twap-executor" if self.reqType == "OMM" else "twap-executor-ibit",
             str(int(self.seconds_spinbox.value())),
             str(request_id),
         ]

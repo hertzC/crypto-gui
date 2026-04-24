@@ -356,6 +356,7 @@ class ExecutorRequestUI(ctypes.LittleEndianStructure):
         ("mFilledQty", ctypes.c_double),
         ("mOrderStatus", ctypes.c_uint8),  # Corresponds to OrderStatus enum
         ("mOrderSide", ctypes.c_uint8),  # Corresponds to side enum
+        ("mIsIBIT", ctypes.c_uint8),
         ("mSecondsRemaining", ctypes.c_int32),
         ("mAverageFillPrice", ctypes.c_double),
     ]
