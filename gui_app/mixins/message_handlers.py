@@ -7,6 +7,7 @@ each message type to the appropriate window update method.
 import struct
 import time
 import traceback
+
 from datetime import datetime, timezone
 from typing import Any
 
@@ -177,6 +178,7 @@ class MessageHandlerMixin:
                 expiry, vfe.mVolParamsFair, error_fit=error_fit,
                 fit_status=fit_status, last_fit_ns=last_fit_ns
             )
+            self.base_price_window.update_df_fit_status(expiry, fit_status)
 
     def _handle_executor_request(self, payload: bytes) -> None:
         executor_request = ExecutorRequestUI()

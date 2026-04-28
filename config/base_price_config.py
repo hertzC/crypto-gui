@@ -17,8 +17,7 @@ FIELD_TYPES = {
     "actual_rate":      (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "annualized_rate":  (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "time":             (ValueType.FLOAT,      FontStyle.NONE,                              None),
-    "set_carry":        (ValueType.STRING,     FontStyle.NONE,                              None),
-    "clear_carry":      (ValueType.STRING,     FontStyle.NONE,                              None),
+    "enable_fitting":   (ValueType.STRING,     FontStyle.NONE,                              None),
 }
 
 # Column configuration using ColumnConfig dataclass
@@ -29,11 +28,11 @@ COLUMN_CONFIG = [
         width=75, decimals=0, color=COL_EXPIRY, tooltip="Option expiry date (YYYYMMDD)"
     ),
     display_column(
-        name="Spot Price", field_type="price", field_name="mSpotPrice",
+        name="Spot", field_type="price", field_name="mSpotPrice",
         width=100, decimals=1, tooltip="Current spot price of the underlying (USD)"
     ),
     display_column(
-        name="Forward Price", field_type="price", field_name="mForwardPrice",
+        name="Forward", field_type="price", field_name="mForwardPrice",
         width=100, decimals=1, tooltip="Forward price at this expiry, reflecting funding/carry (USD)"
     ),
     calculated_column(
@@ -42,29 +41,25 @@ COLUMN_CONFIG = [
         width=100, decimals=2, tooltip="Forward minus spot: reflects funding/carry cost (USD)"
     ),
     display_column(
-        name="Discount Factor", field_type="discount_factor", field_name="mDiscountFactor",
+        name="DF", field_type="discount_factor", field_name="mDiscountFactor",
         width=120, decimals=4, tooltip="PV discount factor (e.g., 0.9950 = 0.50% discount to present value)"
     ),
     calculated_column(
-        name="Actual Rate", field_type="actual_rate",
+        name="Raw R", field_type="actual_rate",
         calculator=lambda obj: (obj.mForwardPrice - obj.mSpotPrice) / obj.mSpotPrice if obj.mSpotPrice != 0 else 0,
         width=110, decimals=2, tooltip="Implied rate for this tenor: (Forward - Spot) / Spot (%)"
     ),
     display_column(
-        name="Annualized Rate", field_type="annualized_rate", field_name="mInterestRate",
+        name="Annual R", field_type="annualized_rate", field_name="mInterestRate",
         width=110, decimals=2, tooltip="Implied interest rate annualized to 365-day basis (%)"
     ),
     display_column(
-        name="Time to Expiry", field_type="time", field_name="mTimeToExpiry",
+        name="Tte", field_type="time", field_name="mTimeToExpiry",
         width=120, decimals=4, tooltip="Time remaining until expiry (years, e.g., 0.0833 = ~1 month)"
     ),
-    ColumnConfig(
-        name="Set Carry", field_type="set_carry", field_name=None,
-        width=110, tooltip="Enter a carry value and press Enter to apply (df-fit$set-carry)",
-    ),
-    ColumnConfig(
-        name="Clear Carry", field_type="clear_carry", field_name=None,
-        width=90, tooltip="Clear manual carry (enabled only when manual fit is active)",
+    display_column(
+        name="Enable", field_type="enable_fitting", field_name=None,
+        width=55, decimals=0, tooltip="Enable/disable discount factor autofit for this expiry"
     ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "base_price")

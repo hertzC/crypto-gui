@@ -32,7 +32,7 @@ COLUMN_CONFIG = [
     ),
     display_column(
         name="Manual", field_type="manual_fitting", field_name=None,
-        width=45, decimals=0, tooltip="Enable/disable manual vol fitting for this expiry"
+        width=45, decimals=0, tooltip="Enable manual vol fitting override for this expiry"
     ),
     spinbox_column(
         name="Vol Ref", field_type="vol_ref", field_name="mVolRef",

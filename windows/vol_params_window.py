@@ -11,7 +11,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from PyQt6.QtWidgets import QTableWidgetItem, QVBoxLayout
+from PyQt6.QtWidgets import QTableWidgetItem, QVBoxLayout, QWidget, QHBoxLayout, QCheckBox
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 
@@ -249,11 +249,45 @@ class FairVolParamsWindow(BaseVolParamsWindow):
     """Read-only window displaying fair volatility parameters.
 
     Shows the final vol parameters after vol retreat.
-    No editing capabilities - just displays values.
+    Mirrors the Manual checkbox state from FittedVolParamsWindow (read-only indicator).
     """
 
     def __init__(self, title="Fair Vol Parameters"):
+        self._manual_checkboxes: dict[int, QCheckBox] = {}
         super().__init__(title=title, window_name="fair_vol_params")
+
+    def _setup_expiry_row(self, row: int, expiry: int) -> None:
+        """Create read-only row with a disabled Manual checkbox mirroring Fitted."""
+        manual_col = next(i for i, c in enumerate(COLUMN_CONFIG) if c.name == "Manual")
+        for col_idx, col_config in enumerate(COLUMN_CONFIG):
+            if col_idx == manual_col:
+                checkbox_widget = QWidget()
+                checkbox_layout = QHBoxLayout(checkbox_widget)
+                checkbox_layout.setContentsMargins(0, 0, 0, 0)
+                checkbox_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                checkbox = QCheckBox()
+                checkbox.setChecked(False)
+                checkbox.setEnabled(False)
+                checkbox.setStyleSheet("QCheckBox::indicator { border: 1px solid #888; background: #2a2a3a; }"
+                                       "QCheckBox::indicator:checked { background: #4CAF50; }")
+                checkbox_layout.addWidget(checkbox)
+                self.table_widget.setCellWidget(row, col_idx, checkbox_widget)
+                self._manual_checkboxes[expiry] = checkbox
+            else:
+                col_name = col_config.name
+                item = QTableWidgetItem(str(expiry) if col_name == "Expiry" else "")
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if col_config.color:
+                    item.setBackground(col_config.color)
+                self.table_widget.setItem(row, col_idx, item)
+
+    def sync_manual_state(self, expiry: int, is_manual: bool) -> None:
+        """Mirror the Manual checkbox state from FittedVolParamsWindow."""
+        checkbox = self._manual_checkboxes.get(expiry)
+        if checkbox is None:
+            return
+        checkbox.setChecked(is_manual)
 
 
 # Backwards compatibility alias

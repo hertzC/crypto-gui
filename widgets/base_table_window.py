@@ -197,6 +197,9 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             table = self.get_table_widget()
             state["column_widths"] = table.save_column_widths()
             state["column_order"] = table.save_column_order()
+            state["column_visibility"] = {
+                i: not table.isColumnHidden(i) for i in range(table.columnCount())
+            }
         except (NotImplementedError, AttributeError):
             pass
         return state
@@ -216,6 +219,13 @@ class BaseTableWindow(QWidget, ABC, metaclass=QWidgetABCMeta):
             try:
                 table = self.get_table_widget()
                 table.restore_column_order(state["column_order"])
+            except (NotImplementedError, AttributeError):
+                pass
+        if "column_visibility" in state:
+            try:
+                table = self.get_table_widget()
+                for col_idx, is_visible in state["column_visibility"].items():
+                    table.setColumnHidden(int(col_idx), not is_visible)
             except (NotImplementedError, AttributeError):
                 pass
         if "settings" in state:

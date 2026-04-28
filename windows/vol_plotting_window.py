@@ -109,7 +109,6 @@ class VolPlottingWindow(QWidget):
                 vol_fitting = vol_fitting_all.mVolFittingExpiry[vol_fitting_expiry]
                 break
         if vol_fitting is None:
-            print(f"Vol fitting not found for expiry date: {self.selected_expiry_date} {vol_fitting_all.mCount}")
             return
         self.error_label.setText(f"Error: {vol_fitting.mErrorFit:0.5f}")
         if vol_fitting.mCount > 59:
