@@ -61,5 +61,9 @@ COLUMN_CONFIG = [
         name="Enable", field_type="enable_fitting", field_name=None,
         width=55, decimals=0, tooltip="Enable/disable discount factor autofit for this expiry"
     ),
+    display_column(
+        name="Carry", field_type="basis", field_name=None,
+        width=90, decimals=2, tooltip="Carry in USD (Forward−Spot). Editable when autofit is off; converts to annualised rate."
+    ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "base_price")

@@ -34,7 +34,7 @@ TRADE_COLUMN_CONFIG = [
 ]
 TRADE_COLUMN_CONFIG = apply_width_overrides(TRADE_COLUMN_CONFIG, "trade")
 
-MAX_TRADE_ROWS = 10000
+MAX_TRADE_ROWS = 500
 
 class TradeWindow(BaseTableWindow):
     """A window to display trades, newest at the top, scrollable."""
