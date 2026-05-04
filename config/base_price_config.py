@@ -17,6 +17,8 @@ FIELD_TYPES = {
     "actual_rate":      (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "annualized_rate":  (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "time":             (ValueType.FLOAT,      FontStyle.NONE,                              None),
+    "set_carry":        (ValueType.STRING,     FontStyle.NONE,                              None),
+    "clear_carry":      (ValueType.STRING,     FontStyle.NONE,                              None),
 }
 
 # Column configuration using ColumnConfig dataclass
@@ -55,6 +57,14 @@ COLUMN_CONFIG = [
     display_column(
         name="Time to Expiry", field_type="time", field_name="mTimeToExpiry",
         width=120, decimals=4, tooltip="Time remaining until expiry (years, e.g., 0.0833 = ~1 month)"
+    ),
+    ColumnConfig(
+        name="Set Carry", field_type="set_carry", field_name=None,
+        width=110, tooltip="Enter a carry value and press Enter to apply (df-fit$set-carry)",
+    ),
+    ColumnConfig(
+        name="Clear Carry", field_type="clear_carry", field_name=None,
+        width=90, tooltip="Clear manual carry (enabled only when manual fit is active)",
     ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "base_price")

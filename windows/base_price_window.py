@@ -1,11 +1,15 @@
+import logging
 from datetime import datetime
 from typing import Any
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QVBoxLayout, QSplitter, QHeaderView, QTableWidgetItem, QToolTip
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import (
+    QVBoxLayout, QSplitter, QHeaderView, QTableWidgetItem, QToolTip,
+    QLineEdit, QPushButton,
+)
 import pyqtgraph as pg
 from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
-from PyQt6.QtGui import QFont, QCursor, QColor, QBrush
+from PyQt6.QtGui import QFont, QCursor, QColor, QBrush, QDoubleValidator
 
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
@@ -18,8 +22,13 @@ from config.palette import (
     PLOT_ANNUALIZED, PLOT_ACTUAL,
 )
 
+_logger = logging.getLogger(__name__)
+
 
 class BasePriceWindow(BaseTableWindow):
+    # Format: "df-fit$set-carry${expiry}${value}" or "df-fit$clear-carry${expiry}"
+    carry_changed_signal = pyqtSignal(str)
+
     def __init__(self):
         x_pos, y_pos, width, height = get_window_position("base_price")
         super().__init__(window_title_name="Base Price", x_pos=x_pos, y_pos=y_pos, width=width, height=height)
@@ -27,6 +36,11 @@ class BasePriceWindow(BaseTableWindow):
         # Initialize instance-level data storage (avoid mutable class-level defaults)
         self.data = {}
         self._render_throttler = RenderThrottler(interval=1.0)
+        # Per-expiry widgets for the Set Carry / Clear Carry columns. Cached
+        # so signal connections persist across re-renders and the widgets
+        # only get reparented when their row position changes.
+        self._set_carry_edits: dict[int, QLineEdit] = {}
+        self._clear_carry_buttons: dict[int, QPushButton] = {}
 
         self.base_price_layout = QVBoxLayout(self)
         self.base_price_layout.setContentsMargins(0, 0, 0, 0)
@@ -175,9 +189,25 @@ class BasePriceWindow(BaseTableWindow):
             actual_rate_list = []
             for expiry_date in sorted_data:
                 data_obj = self.data[expiry_date]
+                expiry_int = int(data_obj.mExpiryDate)
 
                 # Iterate through all columns using COLUMN_CONFIG
                 for col_idx, col_config in enumerate(COLUMN_CONFIG):
+                    # Special-case widget columns: Set Carry (editable) and
+                    # Clear Carry (button). These use cell widgets instead
+                    # of QTableWidgetItems.
+                    if col_config.field_type == "set_carry":
+                        edit = self._get_or_create_set_carry_edit(expiry_int)
+                        if self.table_widget.cellWidget(index, col_idx) is not edit:
+                            self.table_widget.setCellWidget(index, col_idx, edit)
+                        continue
+                    if col_config.field_type == "clear_carry":
+                        btn = self._get_or_create_clear_carry_button(expiry_int)
+                        if self.table_widget.cellWidget(index, col_idx) is not btn:
+                            self.table_widget.setCellWidget(index, col_idx, btn)
+                        btn.setEnabled(data_obj.mManualFit == 1)
+                        continue
+
                     # Get value using the abstraction method
                     value = self.get_cell_value(col_config, data_obj)
                     if value is None:
@@ -225,6 +255,52 @@ class BasePriceWindow(BaseTableWindow):
             # Update plot range with hysteresis to prevent flickering
             all_y = annualized_rate_list + actual_rate_list
             self._update_plot_range(x_timestamps, all_y)
+
+    # ─── Carry-control widgets ───────────────────────────────────────
+
+    def _get_or_create_set_carry_edit(self, expiry: int) -> QLineEdit:
+        """Return the QLineEdit for entering a manual carry value for *expiry*."""
+        edit = self._set_carry_edits.get(expiry)
+        if edit is None:
+            edit = QLineEdit()
+            edit.setPlaceholderText("carry")
+            edit.setValidator(QDoubleValidator(edit))
+            edit.setAlignment(Qt.AlignmentFlag.AlignRight)
+            edit.returnPressed.connect(
+                lambda e=expiry, le=edit: self._on_set_carry_submitted(e, le)
+            )
+            self._set_carry_edits[expiry] = edit
+        return edit
+
+    def _get_or_create_clear_carry_button(self, expiry: int) -> QPushButton:
+        """Return the 'Clear' button for clearing manual carry for *expiry*."""
+        btn = self._clear_carry_buttons.get(expiry)
+        if btn is None:
+            btn = QPushButton("Clear")
+            btn.setEnabled(False)
+            btn.clicked.connect(lambda _checked=False, e=expiry: self._on_clear_carry_clicked(e))
+            self._clear_carry_buttons[expiry] = btn
+        return btn
+
+    def _on_set_carry_submitted(self, expiry: int, line_edit: QLineEdit) -> None:
+        """User pressed Enter in the Set Carry edit — emit set-carry message."""
+        text = line_edit.text().strip()
+        if not text:
+            return
+        try:
+            value = float(text)
+        except ValueError:
+            _logger.warning("Invalid carry value %r for expiry %s", text, expiry)
+            return
+        message = f"df-fit$set-carry${expiry}${value}"
+        _logger.info("Setting carry: %s", message)
+        self.carry_changed_signal.emit(message)
+
+    def _on_clear_carry_clicked(self, expiry: int) -> None:
+        """User clicked Clear — emit clear-carry message."""
+        message = f"df-fit$clear-carry${expiry}"
+        _logger.info("Clearing carry: %s", message)
+        self.carry_changed_signal.emit(message)
 
     def _on_rate_plot_mouse_moved(self, pos):
         # Show tooltip when hovering near a scatter point

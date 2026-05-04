@@ -124,6 +124,10 @@ class MultiWindowGUI(
         self.fitted_vol_window.vol_param_changed_signal.connect(
             lambda _: self.execution_window.register_activity("vol-fit-change")
         )
+        self.base_price_window.carry_changed_signal.connect(self.send_message_to_router)
+        self.base_price_window.carry_changed_signal.connect(
+            lambda _: self.execution_window.register_activity("df-fit-change")
+        )
         self.instruments_info_window.tab_change_signal.connect(self.send_message_to_router)
         self.parameter_window.parameter_changed_signal.connect(self.send_message_to_router)
         self.parameter_window.parameter_changed_signal.connect(
