@@ -3,10 +3,10 @@ from datetime import datetime
 from typing import Any
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QVBoxLayout, QSplitter, QHeaderView, QTableWidgetItem, QToolTip, QWidget, QHBoxLayout, QCheckBox
+from PyQt6.QtWidgets import QVBoxLayout, QSplitter, QHeaderView, QTableWidgetItem, QToolTip, QWidget, QHBoxLayout, QCheckBox, QLineEdit, QPushButton
 import pyqtgraph as pg
 from pyqtgraph import PlotWidget, DateAxisItem, ScatterPlotItem, AxisItem
-from PyQt6.QtGui import QFont, QCursor, QColor, QBrush
+from PyQt6.QtGui import QCursor, QColor, QBrush, QDoubleValidator
 
 from widgets.copyable_table_widget import CopyableTableWidget
 from widgets.base_table_window import BaseTableWindow
@@ -32,12 +32,11 @@ class BasePriceWindow(BaseTableWindow):
         # Initialize instance-level data storage (avoid mutable class-level defaults)
         self.data = {}
         self.df_fit_checkboxes: dict[int, QCheckBox] = {}
+        self._set_carry_edits: dict[int, QLineEdit] = {}
+        self._clear_carry_buttons: dict[int, QPushButton] = {}
         self._df_fit_pending: dict[int, bool] = {}  # expiry → intended state, cleared on backend confirmation
         self._df_fit_bootstrapped: set[int] = set()  # expiries we've already sent autofit$true to on startup
-        self._expiry_row: dict[int, int] = {}  # expiry → table row index
-        self._carry_updating: bool = False  # suppress itemChanged during programmatic carry updates
         self._enable_col = next(i for i, c in enumerate(COLUMN_CONFIG) if c.name == "Enable")
-        self._carry_col = next(i for i, c in enumerate(COLUMN_CONFIG) if c.name == "Carry")
         self._render_throttler = RenderThrottler(interval=1.0)
 
         self.base_price_layout = QVBoxLayout(self)
@@ -46,7 +45,6 @@ class BasePriceWindow(BaseTableWindow):
         # Splitter: table (top) | plot (bottom) — draggable divider
         self._splitter = QSplitter(Qt.Orientation.Vertical)
         self.table_widget = self.create_table_widget()
-        self.table_widget.itemChanged.connect(self._on_carry_item_changed)
         self._splitter.addWidget(self.table_widget)
 
         self.rate_plot = self.create_rate_plot()
@@ -197,26 +195,21 @@ class BasePriceWindow(BaseTableWindow):
                     self._setup_expiry_row(index, expiry_date)
 
                 # Iterate through all columns using COLUMN_CONFIG
+                expiry_int = int(data_obj.mExpiryDate)
                 for col_idx, col_config in enumerate(COLUMN_CONFIG):
                     # Enable checkbox managed by _setup_expiry_row — skip
                     if col_config.name == "Enable":
                         continue
-                    if col_config.name == "Carry":
-                        # Only update from backend when autofit is ON (don't clobber user edits)
-                        checkbox = self.df_fit_checkboxes.get(expiry_date)
-                        autofit_on = checkbox.isChecked() if checkbox is not None else True
-                        if autofit_on:
-                            basis = data_obj.mForwardPrice - data_obj.mSpotPrice
-                            item = self.table_widget.item(index, col_idx)
-                            if item is None:
-                                item = QTableWidgetItem()
-                                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                                item.setData(Qt.ItemDataRole.UserRole, expiry_date)
-                                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                                self.table_widget.setItem(index, col_idx, item)
-                            self._carry_updating = True
-                            item.setText(f"{basis:.2f}")
-                            self._carry_updating = False
+                    if col_config.field_type == "set_carry":
+                        edit = self._get_or_create_set_carry_edit(expiry_int)
+                        if self.table_widget.cellWidget(index, col_idx) is not edit:
+                            self.table_widget.setCellWidget(index, col_idx, edit)
+                        continue
+                    if col_config.field_type == "clear_carry":
+                        btn = self._get_or_create_clear_carry_button(expiry_int)
+                        if self.table_widget.cellWidget(index, col_idx) is not btn:
+                            self.table_widget.setCellWidget(index, col_idx, btn)
+                        btn.setEnabled(data_obj.mManualFit == 1)
                         continue
 
                     # Get value using the abstraction method
@@ -295,49 +288,53 @@ class BasePriceWindow(BaseTableWindow):
         """Send df-fit autofit command when the Enable checkbox is toggled."""
         is_checked = state == Qt.CheckState.Checked.value
         self._df_fit_pending[expiry] = is_checked
-        self._set_carry_editable(expiry, editable=not is_checked)
         if is_checked:
+            # Clear manual carry before re-enabling autofit
             self.base_price_changed_signal.emit(f"df-fit$clear-carry${expiry}")
         self.base_price_changed_signal.emit(f"df-fit$autofit${expiry}${'true' if is_checked else 'false'}")
 
-    def _set_carry_editable(self, expiry: int, editable: bool) -> None:
-        """Set the Carry cell editable or read-only for the given expiry."""
-        row = self._expiry_row.get(expiry)
-        if row is None:
-            return
-        item = self.table_widget.item(row, self._carry_col)
-        if item is None:
-            return
-        if editable:
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
-        else:
-            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+    def _get_or_create_set_carry_edit(self, expiry: int) -> QLineEdit:
+        edit = self._set_carry_edits.get(expiry)
+        if edit is None:
+            edit = QLineEdit()
+            edit.setPlaceholderText("carry")
+            edit.setValidator(QDoubleValidator(edit))
+            edit.setAlignment(Qt.AlignmentFlag.AlignRight)
+            edit.returnPressed.connect(
+                lambda e=expiry, le=edit: self._on_set_carry_submitted(e, le)
+            )
+            self._set_carry_edits[expiry] = edit
+        return edit
 
-    def _on_carry_item_changed(self, item: QTableWidgetItem) -> None:
-        """Handle user edits to the Carry cell: convert USD basis → annualised rate and send."""
-        if self._carry_updating or item.column() != self._carry_col:
+    def _get_or_create_clear_carry_button(self, expiry: int) -> QPushButton:
+        btn = self._clear_carry_buttons.get(expiry)
+        if btn is None:
+            btn = QPushButton("Clear")
+            btn.setEnabled(False)
+            btn.clicked.connect(lambda _=False, e=expiry: self._on_clear_carry_clicked(e))
+            self._clear_carry_buttons[expiry] = btn
+        return btn
+
+    def _on_set_carry_submitted(self, expiry: int, line_edit: QLineEdit) -> None:
+        text = line_edit.text().strip()
+        if not text:
             return
-        expiry = item.data(Qt.ItemDataRole.UserRole)
-        if expiry is None:
-            return
-        checkbox = self.df_fit_checkboxes.get(expiry)
-        if checkbox is None or checkbox.isChecked():
-            return  # autofit ON — not a user edit
         try:
-            basis_usd = float(item.text())
+            value = float(text)
         except ValueError:
             return
-        data_obj = self.data.get(expiry)
-        if data_obj is None or data_obj.mSpotPrice == 0 or data_obj.mTimeToExpiry == 0:
-            return
-        rate = basis_usd / (data_obj.mSpotPrice * data_obj.mTimeToExpiry)
-        self.base_price_changed_signal.emit(f"df-fit$set-carry${expiry}${rate}")
+        self.base_price_changed_signal.emit(f"df-fit$set-carry${expiry}${value}")
+        _logger.info("Set carry: expiry=%s value=%s", expiry, value)
+
+    def _on_clear_carry_clicked(self, expiry: int) -> None:
+        self.base_price_changed_signal.emit(f"df-fit$clear-carry${expiry}")
+        _logger.info("Clear carry: expiry=%s", expiry)
 
     def update_df_fit_status(self, expiry: int, fit_status: int) -> None:
-        """Sync DF Fit checkbox from backend DfStatus (5 = DISABLED → unchecked; else → checked)."""
+        """Sync Enable checkbox from backend DfStatus (5 = DISABLED → unchecked; else → checked)."""
         checkbox = self.df_fit_checkboxes.get(expiry)
         if checkbox is None:
-            # No base price row yet — send enable once so the backend publishes data and rows appear.
+            # No base price row yet — bootstrap autofit so the backend publishes data.
             if expiry not in self._df_fit_bootstrapped:
                 self._df_fit_bootstrapped.add(expiry)
                 self.base_price_changed_signal.emit(f"df-fit$autofit${expiry}$true")
@@ -353,7 +350,6 @@ class BasePriceWindow(BaseTableWindow):
             checkbox.blockSignals(True)
             checkbox.setChecked(backend_checked)
             checkbox.blockSignals(False)
-            self._set_carry_editable(expiry, editable=not backend_checked)
         except RuntimeError:
             self.df_fit_checkboxes.pop(expiry, None)
 

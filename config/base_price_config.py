@@ -18,6 +18,8 @@ FIELD_TYPES = {
     "annualized_rate":  (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "time":             (ValueType.FLOAT,      FontStyle.NONE,                              None),
     "enable_fitting":   (ValueType.STRING,     FontStyle.NONE,                              None),
+    "set_carry":        (ValueType.STRING,     FontStyle.NONE,                              None),
+    "clear_carry":      (ValueType.STRING,     FontStyle.NONE,                              None),
 }
 
 # Column configuration using ColumnConfig dataclass
@@ -61,9 +63,13 @@ COLUMN_CONFIG = [
         name="Enable", field_type="enable_fitting", field_name=None,
         width=55, decimals=0, tooltip="Enable/disable discount factor autofit for this expiry"
     ),
-    display_column(
-        name="Carry", field_type="basis", field_name=None,
-        width=90, decimals=2, tooltip="Carry in USD (Forward−Spot). Editable when autofit is off; converts to annualised rate."
+    ColumnConfig(
+        name="Set Carry", field_type="set_carry", field_name=None,
+        width=90, tooltip="Enter carry value and press Enter to apply (df-fit$set-carry)",
+    ),
+    ColumnConfig(
+        name="Clear Carry", field_type="clear_carry", field_name=None,
+        width=80, tooltip="Clear manual carry override (enabled when manual carry is active)",
     ),
 ]
 COLUMN_CONFIG = apply_width_overrides(COLUMN_CONFIG, "base_price")
