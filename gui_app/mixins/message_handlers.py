@@ -7,6 +7,7 @@ each message type to the appropriate window update method.
 import struct
 import time
 import traceback
+
 from datetime import datetime, timezone
 from typing import Any
 

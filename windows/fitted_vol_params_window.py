@@ -53,6 +53,8 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
     # Signal emitted when a vol parameter is changed
     # Format: "vol-fit$set${expiry}${field_name}${value}"
     vol_param_changed_signal = pyqtSignal(str)
+    # Signal emitted when Manual state changes: (expiry, is_manual)
+    manual_state_changed = pyqtSignal(int, bool)
 
     def __init__(self, title: str = "Fitted Vol Parameters", param_type: str = "fitted"):
         self.param_type = param_type
@@ -311,7 +313,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 self.table_widget.setItem(row, col_idx, item)
 
             elif col_name == "Manual":
-                # Checkbox for manual fitting
+                # Checkbox for manual fitting override (checked = manual ON = autofit OFF)
                 checkbox_widget = QWidget()
                 checkbox_layout = QHBoxLayout(checkbox_widget)
                 checkbox_layout.setContentsMargins(0, 0, 0, 0)
@@ -326,6 +328,9 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
 
                 self.table_widget.setCellWidget(row, col_idx, checkbox_widget)
                 self.manual_fitting_checkboxes[expiry] = checkbox
+                # Reset autofit to ON whenever a row is (re)created, so stale backend state is cleared.
+                self.vol_param_changed_signal.emit(f"vol-fit$autofit${expiry}$true")
+                self.manual_state_changed.emit(expiry, False)
 
             elif is_spinbox:
                 # Create dual spinbox widget with config-based decimals
@@ -339,7 +344,7 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
                 # Set increment
                 dual_widget.set_increment(self.column_increments.get(col_name, 0.01))
 
-                # Initially disabled (manual fitting is off)
+                # Initially disabled (autofit on by default)
                 dual_widget.value_spinbox.setEnabled(False)
 
                 # Connect signals
@@ -363,16 +368,16 @@ class FittedVolParamsWindow(BaseVolParamsWindow):
 
     def _toggle_manual_fitting(self, expiry, state):
         """Enable or disable spinboxes for an expiry based on manual fitting toggle."""
-        is_enabled = state == Qt.CheckState.Checked.value
+        is_manual = state == Qt.CheckState.Checked.value
 
         if expiry in self.dual_widgets:
             for col_name, dual_widget in self.dual_widgets[expiry].items():
-                dual_widget.value_spinbox.setEnabled(is_enabled)
+                dual_widget.value_spinbox.setEnabled(is_manual)
 
-        _logger.info("Manual fitting %s for expiry %s", "enabled" if is_enabled else "disabled", expiry)
+        _logger.info("Vol autofit %s for expiry %s", "disabled" if is_manual else "enabled", expiry)
 
-        # Emit signal for autofit toggle
-        self.vol_param_changed_signal.emit(f"vol-fit$autofit${expiry}${'false' if is_enabled else 'true'}")
+        self.vol_param_changed_signal.emit(f"vol-fit$autofit${expiry}${'false' if is_manual else 'true'}")
+        self.manual_state_changed.emit(expiry, is_manual)
 
     def _on_value_changed(self, expiry, col_name, value):
         """Handle when a parameter value is changed."""

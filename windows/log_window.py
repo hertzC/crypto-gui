@@ -17,7 +17,7 @@ LOG_COLUMN_CONFIG = [
     ColumnConfig(name="Content", field_type="log_message", width=500, decimals=0),
 ]
 
-MAX_LOG_ROWS = 5000
+MAX_LOG_ROWS = 500
 
 class LogWindow(BaseTableWindow):
     def __init__(self):
