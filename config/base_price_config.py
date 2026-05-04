@@ -17,7 +17,6 @@ FIELD_TYPES = {
     "actual_rate":      (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "annualized_rate":  (ValueType.PERCENTAGE, FontStyle.NONE,                              None),
     "time":             (ValueType.FLOAT,      FontStyle.NONE,                              None),
-    "enable_fitting":   (ValueType.STRING,     FontStyle.NONE,                              None),
     "set_carry":        (ValueType.STRING,     FontStyle.NONE,                              None),
     "clear_carry":      (ValueType.STRING,     FontStyle.NONE,                              None),
 }
@@ -58,10 +57,6 @@ COLUMN_CONFIG = [
     display_column(
         name="Tte", field_type="time", field_name="mTimeToExpiry",
         width=120, decimals=4, tooltip="Time remaining until expiry (years, e.g., 0.0833 = ~1 month)"
-    ),
-    display_column(
-        name="Enable", field_type="enable_fitting", field_name=None,
-        width=55, decimals=0, tooltip="Enable/disable discount factor autofit for this expiry"
     ),
     ColumnConfig(
         name="Set Carry", field_type="set_carry", field_name=None,
