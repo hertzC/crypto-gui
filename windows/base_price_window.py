@@ -36,6 +36,7 @@ class BasePriceWindow(BaseTableWindow):
         self._clear_carry_buttons: dict[int, QPushButton] = {}
         self._df_fit_pending: dict[int, bool] = {}  # expiry → intended state, cleared on backend confirmation
         self._df_fit_bootstrapped: set[int] = set()  # expiries we've already sent autofit$true to on startup
+        self._expiry_row: dict[int, int] = {}  # expiry → table row index
         self._enable_col = next(i for i, c in enumerate(COLUMN_CONFIG) if c.name == "Enable")
         self._render_throttler = RenderThrottler(interval=1.0)
 
