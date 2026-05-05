@@ -188,14 +188,28 @@ class BasePriceWindow(BaseTableWindow):
                 for col_idx, col_config in enumerate(COLUMN_CONFIG):
                     if col_config.field_type == "set_carry":
                         edit = self._get_or_create_set_carry_edit(expiry_int)
-                        if self.table_widget.cellWidget(index, col_idx) is not edit:
-                            self.table_widget.setCellWidget(index, col_idx, edit)
+                        existing = self.table_widget.cellWidget(index, col_idx)
+                        if existing is not edit:
+                            if existing is not None:
+                                self._set_carry_edits.pop(existing.property("expiry"), None)
+                                self._clear_carry_buttons.pop(existing.property("expiry"), None)
+                            try:
+                                self.table_widget.setCellWidget(index, col_idx, edit)
+                            except RuntimeError:
+                                self._set_carry_edits.pop(expiry_int, None)
                         continue
                     if col_config.field_type == "clear_carry":
                         btn = self._get_or_create_clear_carry_button(expiry_int)
-                        if self.table_widget.cellWidget(index, col_idx) is not btn:
-                            self.table_widget.setCellWidget(index, col_idx, btn)
-                        btn.setEnabled(data_obj.mManualFit == 1)
+                        existing = self.table_widget.cellWidget(index, col_idx)
+                        if existing is not btn:
+                            try:
+                                self.table_widget.setCellWidget(index, col_idx, btn)
+                            except RuntimeError:
+                                self._clear_carry_buttons.pop(expiry_int, None)
+                        try:
+                            btn.setEnabled(data_obj.mManualFit == 1)
+                        except RuntimeError:
+                            self._clear_carry_buttons.pop(expiry_int, None)
                         continue
 
                     # Get value using the abstraction method
@@ -250,6 +264,7 @@ class BasePriceWindow(BaseTableWindow):
         edit = self._set_carry_edits.get(expiry)
         if edit is None:
             edit = QLineEdit()
+            edit.setProperty("expiry", expiry)
             edit.setPlaceholderText("carry")
             edit.setValidator(QDoubleValidator(edit))
             edit.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -263,6 +278,7 @@ class BasePriceWindow(BaseTableWindow):
         btn = self._clear_carry_buttons.get(expiry)
         if btn is None:
             btn = QPushButton("Clear")
+            btn.setProperty("expiry", expiry)
             btn.setEnabled(False)
             btn.clicked.connect(lambda _=False, e=expiry: self._on_clear_carry_clicked(e))
             self._clear_carry_buttons[expiry] = btn
