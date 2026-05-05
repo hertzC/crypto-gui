@@ -45,10 +45,6 @@ class TCPClient(QObject):
             ui_header.unpack(bytes(self.pending_data[:UIHeader.size]))
             _logger.debug("Parsing header: %d %d", ui_header.message_code, ui_header.message_length)
             packet_length = ui_header.message_length
-            if packet_length < 0 or packet_length > 1_000_000:
-                _logger.error("Corrupt header: message_length=%d — resetting buffer", packet_length)
-                self.pending_data.clear()
-                return
             total = packet_length + UIHeader.size
             if len(self.pending_data) < total:
                 return
