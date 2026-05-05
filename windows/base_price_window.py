@@ -211,7 +211,7 @@ class BasePriceWindow(BaseTableWindow):
                             except RuntimeError:
                                 self._clear_carry_buttons.pop(expiry_int, None)
                         try:
-                            btn.setEnabled(data_obj.mManualFit == 1)
+                            btn.setEnabled(True)
                         except RuntimeError:
                             self._clear_carry_buttons.pop(expiry_int, None)
                         continue
