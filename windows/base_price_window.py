@@ -172,7 +172,10 @@ class BasePriceWindow(BaseTableWindow):
             return
         with self.batch_table_updates():
             for expiry in range(base_price.mCount):
-                self.data[base_price.mBasePriceExpiry[expiry].mExpiryDate] = base_price.mBasePriceExpiry[expiry]
+                entry = base_price.mBasePriceExpiry[expiry]
+                if entry.mExpiryDate == 0:
+                    continue  # skip perp
+                self.data[entry.mExpiryDate] = entry
             if self.table_widget.rowCount() < len(self.data):
                 self.table_widget.setRowCount(len(self.data))
             sorted_data = sorted(self.data.keys())
