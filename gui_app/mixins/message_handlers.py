@@ -111,8 +111,6 @@ class MessageHandlerMixin:
             return
         base_price = BasePriceUI()
         base_price.unpack(payload)
-        import ctypes
-        print(f"DEBUG base_price: payload={len(payload)}B struct={ctypes.sizeof(BasePriceUI)}B mCount={base_price.mCount} expiries={[base_price.mBasePriceExpiry[i].mExpiryDate for i in range(min(base_price.mCount,5))]}")
         self.base_price_window.update_base_price(base_price)
 
     def _handle_risk_update(self, payload: bytes) -> None:
