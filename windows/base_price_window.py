@@ -180,6 +180,7 @@ class BasePriceWindow(BaseTableWindow):
             if self.table_widget.rowCount() < len(self.data):
                 self.table_widget.setRowCount(len(self.data))
             sorted_data = sorted(self.data.keys())
+            print(f"DEBUG render: data={len(self.data)} rows={self.table_widget.rowCount()} sorted={sorted_data}")
             index = 0
             x_timestamps = []
             annualized_rate_list = []
