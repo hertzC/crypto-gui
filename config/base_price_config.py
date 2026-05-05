@@ -29,8 +29,8 @@ COLUMN_CONFIG = [
         width=75, decimals=0, color=COL_EXPIRY, tooltip="Option expiry date (YYYYMMDD)"
     ),
     display_column(
-        name="Spot", field_type="price", field_name="mSpotPrice",
-        width=100, decimals=1, tooltip="Current spot price of the underlying (USD)"
+        name="Base", field_type="price", field_name="mSpotPrice",
+        width=100, decimals=1, tooltip="perpMid + EMA(spot - perp)"
     ),
     display_column(
         name="Forward", field_type="price", field_name="mForwardPrice",
