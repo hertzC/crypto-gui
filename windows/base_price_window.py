@@ -173,8 +173,9 @@ class BasePriceWindow(BaseTableWindow):
         with self.batch_table_updates():
             for expiry in range(base_price.mCount):
                 entry = base_price.mBasePriceExpiry[expiry]
-                if entry.mExpiryDate == 0:
-                    continue  # skip perp
+                year = entry.mExpiryDate // 10000
+                if not (2020 <= year <= 2099):
+                    continue  # skip perp (0) and any garbage/malformed entries
                 self.data[entry.mExpiryDate] = entry
             if self.table_widget.rowCount() < len(self.data):
                 self.table_widget.setRowCount(len(self.data))
