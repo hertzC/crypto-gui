@@ -19,6 +19,7 @@ FIELD_TYPES = {
     "time":             (ValueType.FLOAT,      FontStyle.NONE,                              None),
     "set_carry":        (ValueType.STRING,     FontStyle.NONE,                              None),
     "clear_carry":      (ValueType.STRING,     FontStyle.NONE,                              None),
+    "df_status":        (ValueType.STRING,     FontStyle.BOLD,                              None),
 }
 
 # Column configuration using ColumnConfig dataclass
@@ -57,6 +58,10 @@ COLUMN_CONFIG = [
     display_column(
         name="Tte", field_type="time", field_name="mTimeToExpiry",
         width=120, decimals=4, tooltip="Time remaining until expiry (years, e.g., 0.0833 = ~1 month)"
+    ),
+    display_column(
+        name="DF Status", field_type="df_status", field_name="mDfStatus",
+        width=70, decimals=0, tooltip="BO discount-factor fit status (GOOD/STALE/LOW STK/BAD FIT/NO PRIOR/DISABLED/LOW DISP)"
     ),
     ColumnConfig(
         name="Set Carry", field_type="set_carry", field_name=None,

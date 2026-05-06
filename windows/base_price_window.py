@@ -190,6 +190,18 @@ class BasePriceWindow(BaseTableWindow):
                 # Iterate through all columns using COLUMN_CONFIG
                 expiry_int = int(data_obj.mExpiryDate)
                 for col_idx, col_config in enumerate(COLUMN_CONFIG):
+                    if col_config.field_type == "df_status":
+                        label, color = self._df_status_label(int(data_obj.mDfStatus))
+                        item = self.table_widget.item(index, col_idx)
+                        if item is None:
+                            item = QTableWidgetItem(label)
+                            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                            self.table_widget.setItem(index, col_idx, item)
+                        else:
+                            item.setText(label)
+                        item.setForeground(color)
+                        continue
                     if col_config.field_type == "set_carry":
                         edit = self._get_or_create_set_carry_edit(expiry_int)
                         existing = self.table_widget.cellWidget(index, col_idx)
@@ -302,6 +314,29 @@ class BasePriceWindow(BaseTableWindow):
     def _on_clear_carry_clicked(self, expiry: int) -> None:
         self.base_price_changed_signal.emit(f"df-fit$clear-carry${expiry}")
         _logger.info("Clear carry: expiry=%s", expiry)
+        edit = self._set_carry_edits.get(expiry)
+        if edit is not None:
+            try:
+                edit.clear()
+            except RuntimeError:
+                pass
+
+    # DfStatus enum: GOOD=0 STALE=1 LOW_STRIKES=2 BAD_FIT=3 NO_PRIOR=4 DISABLED=5 LOW_DISP=6
+    _DF_STATUS_LABELS = ["GOOD", "STALE", "LOW STK", "BAD FIT", "NO PRIOR", "DISABLED", "LOW DISP"]
+    _DF_STATUS_COLORS = [
+        QColor(0, 180, 0),      # GOOD        — green
+        QColor(200, 200, 0),    # STALE       — yellow
+        QColor(220, 40, 40),    # LOW STK     — red
+        QColor(220, 40, 40),    # BAD FIT     — red
+        QColor(220, 140, 0),    # NO PRIOR    — orange
+        QColor(150, 150, 150),  # DISABLED    — grey
+        QColor(220, 40, 40),    # LOW DISP    — red
+    ]
+
+    def _df_status_label(self, status: int) -> tuple[str, QColor]:
+        if 0 <= status < len(self._DF_STATUS_LABELS):
+            return self._DF_STATUS_LABELS[status], self._DF_STATUS_COLORS[status]
+        return f"?{status}", QColor(150, 150, 150)
 
     def _on_rate_plot_mouse_moved(self, pos):
         # Show tooltip when hovering near a scatter point
