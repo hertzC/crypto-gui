@@ -47,13 +47,13 @@ COLUMN_CONFIG = [
         width=120, decimals=4, tooltip="PV discount factor (e.g., 0.9950 = 0.50% discount to present value)"
     ),
     calculated_column(
-        name="Raw R", field_type="actual_rate",
+        name="ImpliedR", field_type="actual_rate",
         calculator=lambda obj: (obj.mForwardPrice - obj.mSpotPrice) / obj.mSpotPrice if obj.mSpotPrice != 0 else 0,
-        width=110, decimals=2, tooltip="Implied rate for this tenor: (Forward - Spot) / Spot (%)"
+        width=110, decimals=2, tooltip="(Forward - Base) / Base: implied carry rate for this tenor (%)"
     ),
     display_column(
         name="Annual R", field_type="annualized_rate", field_name="mInterestRate",
-        width=110, decimals=2, tooltip="Implied interest rate annualized to 365-day basis (%)"
+        width=110, decimals=2, tooltip="WLS-fitted rate: −ln(DF) / TTE where DF is from put-call parity fit (%)"
     ),
     display_column(
         name="Tte", field_type="time", field_name="mTimeToExpiry",

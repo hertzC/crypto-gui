@@ -142,7 +142,7 @@ class BasePriceWindow(BaseTableWindow):
             # Fallback for backwards compatibility (shouldn't be needed with new config)
             if col_config.name == "Basis":
                 return data_obj.mForwardPrice - data_obj.mSpotPrice
-            elif col_config.name == "Raw R":
+            elif col_config.name == "ImpliedR":
                 return (data_obj.mForwardPrice - data_obj.mSpotPrice) / data_obj.mSpotPrice if data_obj.mSpotPrice != 0 else 0
             return 0
 
