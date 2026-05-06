@@ -37,7 +37,6 @@ class BasePriceExpiryUI(ctypes.LittleEndianStructure):
         ("mDiscountFactor", ctypes.c_double),
         ("mInterestRate", ctypes.c_double),
         ("mTimeToExpiry", ctypes.c_double),
-        ("mManualFit", ctypes.c_uint8),  # added in origin/master aefdca7
     ]
 
 
